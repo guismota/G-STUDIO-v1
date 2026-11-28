@@ -1,5 +1,5 @@
 import { late } from '../app/late.js';
-import { $, CHN, GENRES, STYLES, engine, enterGenre, pageWipe } from '../app/all.js';
+import { $, CHN, GENRES, STYLES, engine, enterGenre, pageWipe, tr } from '../app/all.js';
 late({get prevOn(){return prevOn},set prevOn(v){prevOn=v}});
 // ---------- botões de prévia da tela inicial e entrada nos canais (o som da prévia fica no motor: engine/preview.js) ----------
 // uma prévia de cada vez: o motor avisa (preview.state) quando ela termina sozinha
@@ -14,11 +14,11 @@ function homeToast(m){let t=$('#htoast');if(!t){t=document.createElement('div');
 function stopPreview(){if(!prevOn)return;prevOn.b.classList.remove('playing');if(prevOn.stop)prevOn.stop();prevOn=null}
 function togglePreview(b,k){
   const was=prevOn&&prevOn.b===b;stopPreview();if(was)return;
-  if(!PREVIEW[k]){b.classList.add('playing');prevOn={b};setTimeout(()=>{if(prevOn&&prevOn.b===b)stopPreview()},1400);homeToast('Prévia no forno. Já já sai');return}
+  if(!PREVIEW[k]){b.classList.add('playing');prevOn={b};setTimeout(()=>{if(prevOn&&prevOn.b===b)stopPreview()},1400);homeToast(tr('home.previewSoon'));return}
   engine.send({type:'audio.unlock'});b.classList.add('playing');prevOn={b};prevOn.stop=PREVIEW[k](b);
 }
 let tuning=false;
-function tuneInX(b,fn,w,sk){if(tuning)return;tuning=true;stopPreview();engine.send({type:'audio.unlock'});engine.send({type:'sting.play',genre:sk||'novo'});b&&b.classList.add('tune');pageWipe(w||{c:'#EDEDED',ch:b&&b.querySelector('.ch')?b.querySelector('.ch').textContent:'',nm:'Criar <em>novo</em>',art:true},()=>{b&&b.classList.remove('tune');tuning=false;fn()})}
+function tuneInX(b,fn,w,sk){if(tuning)return;tuning=true;stopPreview();engine.send({type:'audio.unlock'});engine.send({type:'sting.play',genre:sk||'novo'});b&&b.classList.add('tune');pageWipe(w||{c:'#EDEDED',ch:b&&b.querySelector('.ch')?b.querySelector('.ch').textContent:'',nm:tr('home.newWipe'),art:true},()=>{b&&b.classList.remove('tune');tuning=false;fn()})}
 function tuneIn(b,k){
   if(tuning)return;tuning=true;stopPreview();engine.send({type:'audio.unlock'});engine.send({type:'sting.play',genre:k});
   b.classList.add('tune');

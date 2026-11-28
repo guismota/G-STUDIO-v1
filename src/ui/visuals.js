@@ -1,5 +1,5 @@
 import { LATE } from '../app/late.js';
-import { $, CFG, CHN, PREVIEW, coverOf, drawCover, drawCoverCtx, engine, enterUgen, hRnd, hexA, prevOn, reduceMotion, togglePreview, tuneInX, ugenPreview, ugenStingKey } from '../app/all.js';
+import { $, CFG, CHN, PREVIEW, coverOf, drawCover, drawCoverCtx, engine, enterUgen, hRnd, hexA, prevOn, reduceMotion, togglePreview, tr, tuneInX, ugenPreview, ugenStingKey } from '../app/all.js';
 // desenha um quadro do visual do canal. modo: 'hero' (lento e sem repetir), 'amb' (cards: quase parado), 'live' (prévia tocando, no tempo)
 function drawArt(cv,sp,t0,mode,W,H){
   const dpr=W?1:Math.min(2,window.devicePixelRatio||1),w=W||cv.clientWidth,h=H||cv.clientHeight;if(!w||!h)return;
@@ -104,7 +104,7 @@ function drawVinyl(cv,sp,t,mode){
   x.beginPath();x.arc(0,0,R*.62,-.3,.3);x.strokeStyle='rgba(255,255,255,.11)';x.lineWidth=R*.16;x.stroke();
   const lr=R*.33;x.beginPath();x.arc(0,0,lr,0,Math.PI*2);x.fillStyle=C.vl||(C.blk===C.bg?C.ink:C.blk);x.fill();
   x.fillStyle=C.vt||(C.blk===C.bg||C.lay==='side'?C.bg:(C.lay==='block'||C.lay==='outline'?'#0c0c0c':C.bg));x.font='800 '+Math.max(7,Math.round(lr*.2))+'px "Archivo",sans-serif';x.textAlign='center';
-  x.fillText('G-STUDIO',0,-lr*.42);x.fillText('LADO A',0,lr*.58);
+  x.fillText('G-STUDIO',0,-lr*.42);x.fillText(tr('home.sideA'),0,lr*.58);
   x.fillRect(-lr*.62,-1,lr*.4,2);x.fillRect(lr*.22,-1,lr*.4,2);
   x.restore();
   x.beginPath();x.arc(dcx,dcy,Math.max(2,R*.025),0,Math.PI*2);x.fillStyle=HERO_BG;x.fill();
@@ -144,14 +144,14 @@ function hUgPreview(g){PREVIEW[g.id]=bb=>{ugenPreview(g.id,()=>{if(prevOn&&prevO
 function hTile(o){
   const b=document.createElement('div');b.className='htile'+(o.cls?' '+o.cls:'');b.setAttribute('role','button');b.tabIndex=0;
   b.style.setProperty('--gc',o.gc);b.style.setProperty('--d',o.d+'ms');b.dataset.ch=o.ch;
-  b.innerHTML='<canvas aria-hidden="true"></canvas><span class="tv" aria-hidden="true"></span><span class="tprev" role="button" aria-label="Ouvir prévia">'+ICO_SPK+'</span><span class="tin"><span class="thd"><span class="tch"></span><span class="tb"></span></span><span class="tn"></span></span>';
+  b.innerHTML='<canvas aria-hidden="true"></canvas><span class="tv" aria-hidden="true"></span><span class="tprev" role="button" aria-label="'+tr('home.preview')+'">'+ICO_SPK+'</span><span class="tin"><span class="thd"><span class="tch"></span><span class="tb"></span></span><span class="tn"></span></span>';
   b.querySelector('.tch').textContent=o.ch;if(o.trend)b.querySelector('.tch').insertAdjacentHTML('afterend','<span class="ttag">Trending</span>');b.querySelector('.tn').innerHTML=o.name;if(o.art)b.querySelector('.tn').classList.add('art');b.querySelector('.tb').textContent=o.sub;
   b.setAttribute('aria-label',o.label);
   b.onclick=()=>o.enter(b);b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();o.enter(b)}};
   if(o.noprev)b.querySelector('.tprev').remove();else b.querySelector('.tprev').onclick=e=>{e.stopPropagation();togglePreview(b,o.pk)};
   return b;
 }
-function hRow(title,n){const s=document.createElement('section');s.className='hrow';s.innerHTML='<div class="hrh"><h2></h2><span></span><i class="spacer"></i><button class="hra" data-d="-1" aria-label="Voltar">‹</button><button class="hra" data-d="1" aria-label="Avançar">›</button></div><div class="hscroll"></div>';
+function hRow(title,n){const s=document.createElement('section');s.className='hrow';s.innerHTML='<div class="hrh"><h2></h2><span></span><i class="spacer"></i><button class="hra" data-d="-1" aria-label="'+tr('home.rowBack')+'">‹</button><button class="hra" data-d="1" aria-label="'+tr('home.rowNext')+'">›</button></div><div class="hscroll"></div>';
   const sc=s.querySelector('.hscroll'),upd=()=>{const a=s.querySelectorAll('.hra');a[0].disabled=sc.scrollLeft<4;a[1].disabled=sc.scrollLeft+sc.clientWidth>=sc.scrollWidth-4;s.classList.toggle('noscroll',sc.scrollWidth<=sc.clientWidth+4)};
-  s.querySelectorAll('.hra').forEach(b=>b.onclick=()=>sc.scrollBy({left:+b.dataset.d*sc.clientWidth*.8,behavior:'smooth'}));sc.addEventListener('scroll',upd,{passive:true});s._upd=upd;s.querySelector('h2').textContent=title;if(title==='PRO'){s.classList.add('pro');s.querySelector('h2').insertAdjacentHTML('beforeend',ICO_LOCK());s.querySelector('h2').title=PRO_LOCK?'Exclusivo do plano PRO':'PRO liberado'}s.querySelector('.hrh span').textContent=n?String(n):'';return s}
+  s.querySelectorAll('.hra').forEach(b=>b.onclick=()=>sc.scrollBy({left:+b.dataset.d*sc.clientWidth*.8,behavior:'smooth'}));sc.addEventListener('scroll',upd,{passive:true});s._upd=upd;s.querySelector('h2').textContent=title;if(title==='PRO'){s.classList.add('pro');s.querySelector('h2').insertAdjacentHTML('beforeend',ICO_LOCK());s.querySelector('h2').title=tr(PRO_LOCK?'home.proLocked':'home.proOpen')}s.querySelector('.hrh span').textContent=n?String(n):'';return s}
 export { HART, ICO_SPK, hEnterUg, hEsc, hNameHTML, hRow, hTile, hartReg, hartStart };

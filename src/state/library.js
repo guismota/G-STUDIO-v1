@@ -1,5 +1,5 @@
 import { LATE } from '../app/late.js';
-import { $, CC0, GENRES, LANECAT, LIBM, NOVO, NOVO_STY, NV, STYLES, TYPES, XCATN, XS, buildSession, engine, guessHit, laneDefs, novoLane, novoLoadDraft, openNovoSession, playing, previewPlay, refreshPads, saveNovo, saveUser, screen, sortByKind, stopPreview, undoReset, userPats, xRender, xToast } from '../app/all.js';
+import { $, CC0, GENRES, LANECAT, LIBM, NOVO, NOVO_STY, NV, STYLES, TYPES, XCATN, XS, buildSession, engine, fmtNum, guessHit, laneDefs, novoLane, novoLoadDraft, openNovoSession, playing, previewPlay, refreshPads, saveNovo, saveUser, screen, sortByKind, stopPreview, tr, undoReset, userPats, xRender, xToast } from '../app/all.js';
 // ---------- IndexedDB ----------
 var IDBP=null;
 function idb(){if(IDBP)return IDBP;IDBP=new Promise((res,rej)=>{try{const r=indexedDB.open('gstudio',1);r.onupgradeneeded=()=>{r.result.createObjectStore('files')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});return IDBP}
@@ -8,7 +8,7 @@ const idbPut=(id,ab)=>idbDo('readwrite',st=>st.put(ab,id));
 const idbGet=id=>idbDo('readonly',st=>st.get(id));
 const idbDel=id=>idbDo('readwrite',st=>st.delete(id));
 function loadLib(){try{const j=JSON.parse(localStorage.getItem('gstudio_lib'));if(j){LIBM.items=Array.isArray(j.items)?j.items:[];LIBM.folders=Array.isArray(j.folders)?j.folders:[];LIBM.favs=Array.isArray(j.favs)?j.favs:[]}}catch(e){}}
-function saveLib(){try{localStorage.setItem('gstudio_lib',JSON.stringify(LIBM))}catch(e){xToast('Sem espaço para salvar a biblioteca')}}
+function saveLib(){try{localStorage.setItem('gstudio_lib',JSON.stringify(LIBM))}catch(e){xToast(tr('x.noSpace'))}}
 
 // ---------- itens da biblioteca ----------
 function genreName(g){return g==='solomun'?'Afterparty':STYLES[g].name}
@@ -23,8 +23,8 @@ function libAll(){
 function libFind(id){return libAll().find(x=>x.id===id)}
 function libSub(it){
   if(it.kind==='inst')return genreName(it.g)+' · '+it.bpm+' BPM · '+it.loops.filter(Boolean).length+' loops';
-  const a=[it.src==='u'?(it.rec?'Gravado':'Importado'):'G-STUDIO',XCATN[it.cat]||'Outros'];
-  if(it.kind==='loop')a.push('Loop · '+(it.bars||1)+(it.bars>1?' compassos':' compasso')+' · '+Math.round(it.bpm||0)+' BPM');else a.push('Som curto'+(it.dur?' · '+it.dur.toFixed(1).replace('.',',')+' s':''));
+  const a=[it.src==='u'?tr(it.rec?'x.recorded':'x.imported'):'G-STUDIO',XCATN[it.cat]||tr('cat.other')];
+  if(it.kind==='loop')a.push('Loop · '+tr(it.bars>1?'x.barN':'x.bar1',{n:it.bars||1})+' · '+Math.round(it.bpm||0)+' BPM');else a.push(tr('x.oneshot')+(it.dur?' · '+fmtNum(it.dur,1)+' s':''));
   return a.join(' · ');
 }
 function libVisible(){
@@ -70,14 +70,14 @@ async function importFiles(files){
       await idbPut(id,ab);
       const r=await engine.request({type:'sample.load',id},'sample.loaded'); // o motor abre e prepara o som
       if(!r.ok){idbDel(id).catch(()=>{});throw new Error('decode')}
-      const base=f.name.replace(/\.[a-z0-9]+$/i,'').replace(/[_]+/g,' ').trim().slice(0,40)||'Som';
+      const base=f.name.replace(/\.[a-z0-9]+$/i,'').replace(/[_]+/g,' ').trim().slice(0,40)||tr('x.defName');
       const c=classify(f.name,r.duration);
       LIBM.items.push({id,name:base,cat:c.cat,kind:c.kind,bpm:c.bpm,bars:c.bars,dur:+r.duration.toFixed(2),added:Date.now(),size:f.size});added.push(id);ok++;
     }catch(e){bad++}
   }
   saveLib();
   if(ok){XS.view='mine';XS.type='all';XS.genre='all';XS.q='';$('#xq').value='';XS.flash=added}
-  xToast(ok?(ok===1?'1 som importado':ok+' sons importados')+(bad?' · '+bad+' não abriram':''):'Não deu para abrir esse arquivo. Use WAV, MP3, M4A ou AIFF.');
+  xToast(ok?tr(ok===1?'x.imported1':'x.importedN',{n:ok})+(bad?' · '+tr('x.failedN',{n:bad}):''):tr('x.importFail'));
   xRender();
 }
 
@@ -96,7 +96,7 @@ function xAudition(it,li,btn){
   engine.send({type:'sample.audition',id:it.id,kind:it.kind,token});
 }
 let AUDN=0;
-engine.on('sample.audition',e=>{if(!e.ok&&XS.aud&&XS.aud.token===e.token){xToast('Som indisponível');xStopAud()}});
+engine.on('sample.audition',e=>{if(!e.ok&&XS.aud&&XS.aud.token===e.token){xToast(tr('x.unavailable'));xStopAud()}});
 engine.on('sample.auditionEnded',e=>{if(XS.aud&&XS.aud.token===e.token)xStopAud()});
 
 
@@ -111,7 +111,7 @@ function novoAdd(it){
   engine.send({type:'lanes.sync',lanes:laneDefs()});
   saveNovo();saveUser();
   if(screen==='novo')buildSession();
-  xToast(l.name+' entrou na página');xRender();
+  xToast(tr('x.addedToPage',{name:l.name}));xRender();
 }
 function enterNovo(){
   if(playing)engine.send({type:'transport.stop'});

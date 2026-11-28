@@ -1,4 +1,4 @@
-import { GENRES, gAcid, gAcidtechno, gAfro, gCumbia, gDeep, gDnb, gFunk, gHouse, gSolomun, gTechno, gVice, ugenList } from '../app/all.js';
+import { GENRES, gAcid, gAcidtechno, gAfro, gCumbia, gDeep, gDnb, gFunk, gHouse, gSolomun, gTechno, gVice, tr, ugenList } from '../app/all.js';
 // ---------- Capas tipográficas dos cards (estilo capa de disco de selo) ----------
 // lay: band (faixa de cor em cima), block (bloco de cor na lateral), side (palavra deitada), outline (contorno), stack (duas linhas)
 const COVER={house:gHouse.cover,deep:gDeep.cover,acid:gAcid.cover,techno:gTechno.cover,acidtechno:gAcidtechno.cover,funk:gFunk.cover,dnb:gDnb.cover,solomun:gSolomun.cover,afro:gAfro.cover,vice:gVice.cover,cumbia:gCumbia.cover};
@@ -6,7 +6,7 @@ const COVF='"Big Shoulders Display","Archivo",sans-serif';
 let COVG=null;function coverGrain(){if(COVG)return COVG;const c=document.createElement('canvas');c.width=c.height=180;const g=c.getContext('2d'),d=g.createImageData(180,180);for(let i=0;i<d.data.length;i+=4){const v=Math.random()<.5?0:255;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=Math.random()*200|0}g.putImageData(d,0,0);return COVG=c}
 function coverOf(sp){
   if(COVER[sp.style])return COVER[sp.style];
-  const lays=['band','block','outline'],L=lays[sp.seed%3],w=(String(sp.name||'MEU').trim().split(/\s+/)[0]||'MEU').toUpperCase().slice(0,8);
+  const lays=['band','block','outline'],L=lays[sp.seed%3],w=(String(sp.name||tr('home.myCover')).trim().split(/\s+/)[0]||tr('home.myCover')).toUpperCase().slice(0,8);
   return {lay:L,bg:L==='block'?'#ECE9E1':'#0c0c0c',blk:'#2F5BEA',ink:L==='block'?'#0c0c0c':(L==='outline'?'#5B86FF':'#f2f2ee'),lab:L==='band'?'#f2f2ee':(L==='block'?'#0c0c0c':'#f2f2ee'),w,user:true};
 }
 function coverCat(sp){let i=-1;if(sp.style==='user'){const u=ugenList();i=GENRES.length+u.findIndex(x=>x.id===sp.id)}else i=GENRES.findIndex(x=>x.k===sp.style);return 'G—'+String(Math.max(1,i+1)).padStart(3,'0')}

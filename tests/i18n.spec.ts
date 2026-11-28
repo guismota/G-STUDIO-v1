@@ -68,6 +68,7 @@ test.describe('idiomas', () => {
       document.querySelectorAll('[data-i18n]').forEach(el => { const k = (el as HTMLElement).dataset.i18n!; if (!d[k]) out.push(`${k}: falta no dicionário`); else if (el.textContent !== d[k].pt) out.push(`${k}: "${el.textContent}" no HTML`) });
       document.querySelectorAll('[data-i18n-html]').forEach(el => { const k = (el as HTMLElement).dataset.i18nHtml!; if (!d[k]) out.push(`${k}: falta no dicionário`); else if (el.innerHTML !== d[k].pt) out.push(`${k}: marcação diferente no HTML`) });
       document.querySelectorAll('[data-i18n-attr]').forEach(el => (el as HTMLElement).dataset.i18nAttr!.split(',').forEach(p => { const [a, k] = p.split(':').map(x => x.trim()); if (!d[k]) out.push(`${k}: falta no dicionário`); else if (el.getAttribute(a) !== d[k].pt) out.push(`${k}: atributo ${a} diferente no HTML`) }));
+      document.querySelectorAll('[data-i18n-text]').forEach(el => { const k = (el as HTMLElement).dataset.i18nText!, n = [...el.childNodes].find(c => c.nodeType === 3 && c.textContent!.trim()); if (!d[k]) out.push(`${k}: falta no dicionário`); else if (!n || n.textContent!.trim() !== d[k].pt) out.push(`${k}: "${n && n.textContent}" no HTML`) });
       return out;
     });
     expect(bad).toEqual([]);
@@ -95,6 +96,17 @@ test.describe('idiomas', () => {
       expect(await stored(page)).toBe('auto');
       expect(await page.evaluate(() => document.documentElement.lang)).toBe('en');
     });
+  });
+
+  test('frases dos gêneros: o português do dicionário é igual ao do arquivo do gênero', async ({ page }, info) => {
+    test.skip(!isMainView(info) || browserOf(info) !== 'chromium', 'basta uma vez');
+    await prepare(page, info);
+    await page.goto('/');
+    await ready(page);
+    const d = await gs<Record<string, { pt: string; en: string }>>(page, 'dict');
+    const g = await gs<any>(page, 'genreData');
+    expect(g.genres.length).toBe(11);
+    for (const x of g.genres) expect(d['genre.' + x.k + '.desc']?.pt, x.k).toBe(x.desc);
   });
 
   test('aparelho em português: quem chega agora abre em português', async ({ page }, info) => {
@@ -216,6 +228,86 @@ test.describe('idiomas', () => {
     await checkEnglish(page, '#docv', ptPriv);
   });
 
+  test('tela inicial em inglês: sem português, nada saindo da caixa e capturas', async ({ page }, info) => {
+    await openFrozen(page, info);
+    const ks = await gs<string[]>(page, 'genres');
+    // o destaque mostra o último gênero tocado: passa por todos, para conferir as 11 frases
+    const heroOf = async (k: string) => { await page.evaluate(k => localStorage.setItem('gstudio_last', k), k); await gs(page, 'goHome'); await page.clock.runFor(600) };
+    const ptHome = await overflowing(page, '#home');
+    const ptHero: Record<string, number[]> = {};
+    const GK = ks.filter(k => k !== 'novo');
+    for (const k of GK) { await heroOf(k); ptHero[k] = await overflowing(page, '#hero') }
+    await page.evaluate(() => { localStorage.removeItem('gstudio_last'); localStorage.setItem('gstudio_lang', 'en') });
+    await page.reload();
+    await page.clock.runFor(4000);
+    expect(await gs(page, 'lang')).toBe('en');
+    await expect(page.locator('#hero .hchip')).toContainText('Start here');
+    await shot(page, 'en-inicio.png');
+    await checkEnglish(page, '#home', ptHome);
+    const d = await gs<Record<string, { pt: string; en: string }>>(page, 'dict');
+    for (const k of GK) {
+      await heroOf(k);
+      await expect(page.locator('#hero .hdesc')).toHaveText(d['genre.' + k + '.desc'].en);
+      await checkEnglish(page, '#hero', ptHero[k]);
+    }
+    await shot(page, 'en-destaque.png', page.locator('#hero'));
+  });
+
+  test('Explorar em inglês: sem português, nada saindo da caixa e capturas', async ({ page }, info) => {
+    await openFrozen(page, info);
+    const side = (t: string) => page.locator('#xSide .xsi', { hasText: t });
+    // passa pelas partes do Explorar e devolve, de cada uma, o que sai da caixa
+    const walk = async (en: boolean) => {
+      const o: Record<string, number[]> = {};
+      await page.locator('#expOpen').click();
+      await page.clock.runFor(900);
+      await expect(page.locator('#explore')).toHaveClass(/open/);
+      if (en) { await expect(page.locator('#xTitle')).toHaveText('Explore'); await shot(page, 'en-explorar.png') }
+      o.main = await overflowing(page, '#explore');
+      if (en) {
+        // os nomes dos instrumentos dos gêneros ficam para a área da Sessão: aqui, fora da conta
+        const st = await page.addStyleTag({ content: '.xinfo b,.xloops{display:none!important}' });
+        expect(leftovers(await page.locator('#explore').innerText()), 'português sobrando no Explorar').toEqual([]);
+        await st.evaluate(e => e.remove());
+      }
+      await side(en ? 'My sounds' : 'Meus sons').click();
+      await page.clock.runFor(300);
+      if (en) { await shot(page, 'en-explorar-meus-sons.png'); expect(leftovers(await page.locator('#explore').innerText())).toEqual([]) }
+      o.mine = await overflowing(page, '#explore');
+      await side(en ? 'Favorites' : 'Favoritos').click();
+      await page.clock.runFor(300);
+      o.fav = await overflowing(page, '#explore');
+      if (en) expect(leftovers(await page.locator('#explore').innerText())).toEqual([]);
+      await side(en ? 'All' : 'Tudo').first().click();
+      await page.clock.runFor(300);
+      await page.locator('#xList .xrow .xmore').first().dispatchEvent('click');
+      await page.clock.runFor(300);
+      o.menu = await overflowing(page, '#xMenu');
+      if (en) expect(leftovers(await page.locator('#xMenu').innerText())).toEqual([]);
+      await page.mouse.click(5, 5);
+      await page.locator('#xSide .xnew').click();
+      await page.clock.runFor(300);
+      o.ask = await overflowing(page, '#xAsk');
+      if (en) expect(leftovers(await page.locator('#xAsk').innerText())).toEqual([]);
+      await page.locator('#xAsk .no').click();
+      await page.locator('#xRecBtn').click();
+      await page.clock.runFor(400);
+      await expect(page.locator('#xRec')).toHaveClass(/open/);
+      o.rec = await overflowing(page, '#xRec');
+      if (en) { await shot(page, 'en-gravar-som.png'); expect(leftovers(await page.locator('#xRec').innerText())).toEqual([]) }
+      await page.locator('#xRecX').click();
+      await page.clock.runFor(300);
+      return o;
+    };
+    const pt = await walk(false);
+    await page.evaluate(() => localStorage.setItem('gstudio_lang', 'en'));
+    await page.reload();
+    await page.clock.runFor(4000);
+    expect(await gs(page, 'lang')).toBe('en');
+    const en = await walk(true);
+    for (const k of Object.keys(pt)) expect(en[k].filter(i => !pt[k].includes(i)), `texto saindo da caixa (${k})`).toEqual([]);
+  });
+
   // a tela de abertura (logo) cobre tudo desde o primeiro quadro; quando ela sai, os textos já estão traduzidos
   test('sem piscar português ao abrir em inglês', async ({ page }, info) => {
     test.skip(!isMainView(info), 'roda no tamanho principal');
@@ -233,6 +325,12 @@ test.describe('idiomas', () => {
     test.skip(!isMainView(info) && info.project.name !== 'webkit-mac-1440x900', 'no tamanho principal e no Mac');
     await openFrozen(page, info, { tours: false, extra: { gstudio_lang: 'en' } });
     await page.clock.runFor(2000);
+    // a entrada da tela inicial é uma animação de CSS, que corre no tempo real (o relógio parado do teste não a controla):
+    // conforme a carga do computador, o tour mede o destaque no meio dela e o cartão sai alguns pixels fora do lugar.
+    // Espera a animação terminar e pede ao tour que recalcule a posição (o app faz isso quando a janela muda de tamanho).
+    await page.evaluate(() => Promise.all(document.getAnimations().filter(a => isFinite(Number(a.effect?.getComputedTiming().endTime))).map(a => a.finished.catch(() => null))));
+    await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+    await page.clock.runFor(100);
     const tour = page.locator('#tour');
     await expect(tour).toHaveClass(/on/);
     await shot(page, 'en-tour.png');

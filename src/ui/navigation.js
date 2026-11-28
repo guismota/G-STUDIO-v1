@@ -1,5 +1,5 @@
 import { LATE } from '../app/late.js';
-import { $, FX, FXKEYS, LASTK, MAIN, RECU, RL, SC, buildHome, closeFx, closeOs, closeRmx, closeRoll, engine, enterNovo, histPush, maybeTour, playing, powerOnHome, reduceMotion, saveNovo, screen, setScreen, setStyle, szClose, undoReset } from '../app/all.js';
+import { $, FX, FXKEYS, LASTK, MAIN, RECU, RL, SC, buildHome, closeFx, closeOs, closeRmx, closeRoll, engine, enterNovo, histPush, maybeTour, playing, powerOnHome, reduceMotion, saveNovo, screen, setScreen, setStyle, szClose, tr, undoReset } from '../app/all.js';
 // troca de página: uma faixa na cor do canal atravessa a tela
 function pageWipe(o,mid){
   const w=$('#wipe');if(reduceMotion()||!w){mid();return}
@@ -28,7 +28,7 @@ function goHome(){
   const d=document.querySelector('.dev');
   const done=()=>{d.classList.remove('crtoff');document.body.classList.remove('in-session','th-art','th-afro','th-vice','th-cumbia');buildHome();powerOnHome()};
   if(reduceMotion()||!document.body.classList.contains('in-session'))return done();
-  pageWipe({c:'#FFE600',ch:'G-STUDIO',nm:'Início'},()=>{done();const h=$('#home');h.scrollTop=0});
+  pageWipe({c:'#FFE600',ch:'G-STUDIO',nm:tr('home.wipe')},()=>{done();const h=$('#home');h.scrollTop=0});
 }
 // desfazer: entrar num gênero zera o histórico (estava em state/history.js; fica junto da função que modifica)
 {const eg=enterGenre;enterGenre=function(){const r=eg.apply(this,arguments);undoReset();return r}}
