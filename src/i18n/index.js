@@ -4,11 +4,11 @@
 // No index.html: data-i18n="chave" (troca o texto), data-i18n-html="chave" (texto com marcação) e
 // data-i18n-attr="aria-label:chave,title:chave" (atributos). Em português o HTML fica exatamente como está.
 // A escolha fica salva em gstudio_lang: 'auto' (segue o aparelho), 'pt' ou 'en'. Ela não entra no backup.
-import { TX_SETTINGS } from '../app/all.js';
+import { TX_COMMON, TX_SETTINGS, TX_WELCOME } from '../app/all.js';
 const LANG_KEY='gstudio_lang';
 const I18N_READY=__I18N_READY__; // false no build final até a tradução terminar (package.json "i18nReady")
 const LANG_NAMES={pt:'Português',en:'English'};
-const DICT=Object.assign({},TX_SETTINGS);
+const DICT=Object.assign({},TX_COMMON,TX_SETTINGS,TX_WELCOME);
 function langChoice(){try{const v=localStorage.getItem(LANG_KEY);return v==='auto'||v==='pt'||v==='en'?v:null}catch(e){return null}}
 // aparelho em português (de qualquer país) abre em português; em qualquer outro idioma, em inglês
 function deviceLang(){const l=(navigator.languages&&navigator.languages[0])||navigator.language||'';return /^pt\b/i.test(l)?'pt':'en'}

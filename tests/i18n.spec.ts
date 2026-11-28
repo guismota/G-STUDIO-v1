@@ -25,12 +25,19 @@ async function openSettings(page: Page) {
   await page.evaluate(() => document.querySelectorAll('#cfgModal details').forEach(d => (d as HTMLDetailsElement).open = true));
   await page.clock.runFor(300);
 }
-// elementos de Ajustes cujo texto passa da largura da caixa (pela posição na tela, que é igual nos dois idiomas)
-const overflowing = (page: Page) => page.evaluate(() => [...document.querySelectorAll('#cfgModal *')].map((el, i) => {
+// elementos cujo texto passa da largura da caixa, dentro de uma tela (pela posição, que é igual nos dois idiomas)
+const overflowing = (page: Page, root = '#cfgModal') => page.evaluate(root => [...document.querySelectorAll(root + ' *')].map((el, i) => {
   const e = el as HTMLElement, cs = getComputedStyle(e);
   if (cs.display === 'inline' || cs.display === 'none' || e.clientWidth === 0) return -1;
   return e.scrollWidth > e.clientWidth + 1 ? i : -1;
-}).filter(i => i >= 0));
+}).filter(i => i >= 0), root);
+// confere uma tela em inglês: nada de português e nenhum texto saindo da caixa além dos que já saem em português
+async function checkEnglish(page: Page, root: string, ptOver: number[]) {
+  expect(leftovers(await page.locator(root).innerText()), `português sobrando em ${root}`).toEqual([]);
+  expect((await overflowing(page, root)).filter(i => !ptOver.includes(i)), `texto saindo da caixa em ${root}`).toEqual([]);
+}
+const UA_IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+const UA_INSTAGRAM = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15 Instagram 300.0';
 
 test.describe('idiomas', () => {
   test('dicionário: todo texto tem português e inglês', async ({ page }, info) => {
@@ -153,5 +160,102 @@ test.describe('idiomas', () => {
     await page.evaluate(() => { const b = document.querySelector('#cfgBody')!; b.scrollTop = b.scrollHeight });
     await page.clock.runFor(300);
     await shot(page, 'en-ajustes-fim.png');
+  });
+
+  test('primeira vez em inglês: Antes de começar e boas-vindas', async ({ page }, info) => {
+    await openFrozen(page, info, { onboarded: false, terms: false });
+    await expect(page.locator('#terms')).toHaveClass(/show/);
+    const ptTerms = await overflowing(page, '#terms');
+    await page.locator('#tgOk').check();
+    await page.locator('#tgGo').click();
+    await page.clock.runFor(800);
+    await expect(page.locator('#onb')).toHaveClass(/show/);
+    const ptOnb = await overflowing(page, '#onb');
+    await page.evaluate(() => { localStorage.removeItem('gstudio_terms'); localStorage.removeItem('gstudio_onboarded'); localStorage.setItem('gstudio_lang', 'en') });
+    await page.reload();
+    await page.clock.runFor(4000);
+    await expect(page.locator('#terms')).toHaveClass(/show/);
+    await expect(page.locator('#tgH')).toHaveText('Before you start');
+    await shot(page, 'en-termos.png');
+    await checkEnglish(page, '#terms', ptTerms);
+    await page.locator('#tgOk').check();
+    await page.locator('#tgGo').click();
+    await page.clock.runFor(800);
+    await expect(page.locator('#onb')).toHaveClass(/show/);
+    await shot(page, 'en-boas-vindas.png');
+    await checkEnglish(page, '#onb', ptOnb);
+  });
+
+  // a tela de abertura (logo) cobre tudo desde o primeiro quadro; quando ela sai, os textos já estão traduzidos
+  test('sem piscar português ao abrir em inglês', async ({ page }, info) => {
+    test.skip(!isMainView(info), 'roda no tamanho principal');
+    await prepare(page, info, { onboarded: false, terms: false, extra: { gstudio_lang: 'en' } });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    const st = await page.evaluate(() => {
+      const w = document.getElementById('welcome')!, r = w.getBoundingClientRect(), cs = getComputedStyle(w);
+      return { cover: cs.display !== 'none' && cs.visibility !== 'hidden' && r.width >= innerWidth && r.height >= innerHeight,
+        hello: document.querySelector('#onb .obh .l1')!.textContent, h: document.getElementById('tgH')!.textContent };
+    });
+    expect(st).toEqual({ cover: true, hello: 'Welcome', h: 'Before you start' });
+  });
+
+  test('tour em inglês: tela inicial e sessão', async ({ page }, info) => {
+    test.skip(!isMainView(info) && info.project.name !== 'webkit-mac-1440x900', 'no tamanho principal e no Mac');
+    await openFrozen(page, info, { tours: false, extra: { gstudio_lang: 'en' } });
+    await page.clock.runFor(2000);
+    const tour = page.locator('#tour');
+    await expect(tour).toHaveClass(/on/);
+    await shot(page, 'en-tour.png');
+    for (let i = 0; i < 5 && await tour.evaluate(e => e.classList.contains('on')); i++) {
+      await checkEnglish(page, '#tour .tcard', []);
+      await page.locator('#tour .tgo').click();
+      await page.clock.runFor(400);
+    }
+    await expect(tour).not.toHaveClass(/on/);
+    await gs(page, 'enterGenre', 'house');
+    await page.clock.runFor(2500);
+    await expect(tour).toHaveClass(/on/);
+    for (let i = 0; i < 5 && await tour.evaluate(e => e.classList.contains('on')); i++) {
+      await checkEnglish(page, '#tour .tcard', []);
+      await page.locator('#tour .tgo').click();
+      await page.clock.runFor(400);
+    }
+    await expect(tour).not.toHaveClass(/on/);
+  });
+
+  test.describe('aparelho incompatível em inglês', () => {
+    test.use({ userAgent: UA_IPHONE, locale: 'en-US' });
+
+    test('tela de compatibilidade bloqueada', async ({ page }, info) => {
+      await openFrozen(page, info, { onboarded: false, terms: false, tours: false, iphone: true });
+      await expect(page.locator('#onb')).toHaveClass(/bloq/);
+      await expect(page.locator('#obCompat')).toContainText('This device is not compatible');
+      await shot(page, 'en-compat-bloqueada.png');
+      expect(leftovers(await page.locator('#onb').innerText())).toEqual([]);
+    });
+
+    test('navegador antigo, sem o app carregar: o aviso sai em inglês', async ({ page }, info) => {
+      test.skip(!isMainView(info), 'roda no tamanho principal');
+      await prepare(page, info, { onboarded: false, terms: false, tours: false, iphone: true });
+      await page.route('**/assets/*.js', r => r.abort()); // só o script de compatibilidade roda
+      await page.goto('/');
+      await expect(page.locator('#onb')).toHaveClass(/bloq/);
+      const text = await page.locator('#onb').innerText();
+      expect(text).toContain('iPhone is not supported');
+      expect(text.toLowerCase()).toContain('welcome');
+      expect(leftovers(text)).toEqual([]);
+    });
+  });
+
+  test.describe('navegador dentro de outro app', () => {
+    test.use({ userAgent: UA_INSTAGRAM });
+    test('aviso de limitações em inglês', async ({ page }, info) => {
+      test.skip(!isMainView(info), 'roda no tamanho principal');
+      await openFrozen(page, info, { onboarded: false, extra: { gstudio_lang: 'en' } });
+      await expect(page.locator('#onb')).toHaveClass(/lim/);
+      await expect(page.locator('#obCompat')).toContainText('Works, with limitations');
+      await expect(page.locator('#obCompat')).toContainText('inside another app');
+      expect(leftovers(await page.locator('#onb').innerText())).toEqual([]);
+    });
   });
 });

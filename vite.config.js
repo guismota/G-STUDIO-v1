@@ -26,6 +26,8 @@ function gstudio(mode) {
     name: 'gstudio',
     // gancho de teste window.__gs (src/debug.js): entra em desenvolvimento e teste; no build final vira um módulo vazio
     resolveId(id) { if (id === DEBUG_ID) return withHook ? path.resolve('src/debug.js') : DEBUG_RID },
+    // o script de compatibilidade (ES5, inline) não passa pelo Vite: ele lê no <html> se o inglês já está liberado
+    transformIndexHtml(html) { return I18N_READY || mode !== 'production' ? html.replace('<html lang="pt-BR" data-i18n-ready="0">', '<html lang="pt-BR" data-i18n-ready="1">') : html },
     load(id) { if (id === DEBUG_RID) return 'export {};' },
     configureServer(server) {
       // em desenvolvimento não há cache offline: este service worker só se desinstala

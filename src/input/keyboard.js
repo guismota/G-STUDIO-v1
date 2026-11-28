@@ -1,4 +1,4 @@
-import { $, CFG, DEV, FX, FXKEYS, OS, RL, RX, TOUR, XS, act, bkClose, bkSheet, closeDoc, closeExplore, closeFx, closeOnb, closeOs, closeRmx, closeXMenu, cols } from '../app/all.js';
+import { $, CFG, DEV, FX, FXKEYS, OS, RL, RX, TOUR, XS, act, bkClose, bkSheet, closeDoc, closeExplore, closeFx, closeOnb, closeOs, closeRmx, closeXMenu, cols, tr } from '../app/all.js';
 // ---------- Aparelho, instalação e atalhos de teclado ----------
 const MODK=DEV.apple?'⌘':'Ctrl',SHK=DEV.apple?'⇧':'Shift';
 let BIP=null; // pedido de instalação do Chrome/Edge/Android
@@ -8,17 +8,17 @@ async function installNow(){if(!BIP)return false;const e=BIP;BIP=null;try{e.prom
 const ICO_SH='<svg viewBox="0 0 20 20" class="obi"><path d="M10 2v11M6 6l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 9H3v9h14V9h-2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
 function installSteps(){
   const o=DEV.os,b=DEV.br;
-  if(o==='ipados'||o==='ios')return {t:'Instale em 3 passos'+(b==='Safari'?' pelo Safari':''),s:['Toque em '+ICO_SH+' <em>Compartilhar</em>'+(o==='ipados'?' no topo da tela':' na barra de baixo'),'Role a lista e toque em <em>Adicionar à Tela de Início</em>','Toque em <em>Adicionar</em> e abra o G-STUDIO pelo ícone']};
-  if(o==='android')return {t:'Instale em 2 passos',s:['Toque no menu <em>⋮</em> do navegador','Toque em <em>Instalar app</em> ou <em>Adicionar à tela inicial</em>']};
-  if(b==='Firefox')return {t:'Use direto no navegador',s:['O Firefox não instala sites como app','Para instalar, abra o link no <em>Chrome</em>, no <em>Edge</em>'+(o==='mac'?' ou no <em>Safari</em>':'')]};
-  if(o==='mac'&&b==='Safari')return {t:'Instale em 2 passos pelo Safari',s:['No menu, clique em <em>Arquivo</em> e depois em <em>Adicionar ao Dock</em>','Clique em <em>Adicionar</em> e abra o G-STUDIO pelo Dock']};
-  return {t:'Instale em 2 passos pelo '+b,s:['Na barra de endereço, clique no ícone de <em>Instalar</em> (ou no menu <em>'+(b==='Edge'?'…':'⋮')+'</em>, em <em>Instalar G-STUDIO</em>)','Clique em <em>Instalar</em> e abra o G-STUDIO como um app']};
+  if(o==='ipados'||o==='ios')return {t:tr(b==='Safari'?'onb.ios.tSafari':'onb.ios.t'),s:[tr(o==='ipados'?'onb.ios.s1pad':'onb.ios.s1phone',{icon:ICO_SH}),tr('onb.ios.s2'),tr('onb.ios.s3')]};
+  if(o==='android')return {t:tr('onb.and.t'),s:[tr('onb.and.s1'),tr('onb.and.s2')]};
+  if(b==='Firefox')return {t:tr('onb.ff.t'),s:[tr('onb.ff.s1'),tr(o==='mac'?'onb.ff.s2mac':'onb.ff.s2')]};
+  if(o==='mac'&&b==='Safari')return {t:tr('onb.mac.t'),s:[tr('onb.mac.s1'),tr('onb.mac.s2')]};
+  return {t:tr('onb.pc.t',{browser:b}),s:[tr('onb.pc.s1',{menu:b==='Edge'?'…':'⋮'}),tr('onb.pc.s2')]};
 }
 function onbAdapt(){
   const st=installSteps(),ol=document.querySelector('#onb .obos');if(!ol)return;
   $('#obTitle').textContent=st.t;ol.innerHTML=st.s.map((x,i)=>'<li><b>'+(i+1)+'</b><span>'+x+'</span></li>').join('');
-  if(BIP)ol.insertAdjacentHTML('beforeend','<li class="obinst"><button class="oblite obinstb">Instalar agora</button></li>'),ol.querySelector('.obinstb').onclick=async()=>{await installNow();onbAdapt()};
-  $('#obNote').textContent='Este aparelho: '+DEV.label+' · '+DEV.br+'.';
+  if(BIP)ol.insertAdjacentHTML('beforeend','<li class="obinst"><button class="oblite obinstb">'+tr('onb.installNow')+'</button></li>'),ol.querySelector('.obinstb').onclick=async()=>{await installNow();onbAdapt()};
+  $('#obNote').textContent=tr('onb.device',{device:DEV.label,browser:DEV.br});
   if(window.gsCompatUI)gsCompatUI();
 }
 onbAdapt();

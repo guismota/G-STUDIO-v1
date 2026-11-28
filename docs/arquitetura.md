@@ -28,6 +28,8 @@ O app é feito de duas partes que só conversam por mensagens: as **telas** (HTM
 - `auto` segue o aparelho: português de qualquer país abre em português; os outros idiomas, em inglês. Quem já usava o app antes dos idiomas continua em português.
 - No código das telas: `tr('chave')`, ou `tr('chave', { nome: valor })` para preencher `{nome}`. No `index.html`: `data-i18n="chave"` (texto), `data-i18n-html` (texto com marcação) e `data-i18n-attr="title:chave"` (atributos). Em português o HTML fica como está.
 - A troca de idioma vale quando o app reabre (Ajustes oferece reabrir na hora).
+- O script de compatibilidade (ES5, inline no `index.html`) não usa o dicionário: tem os seus poucos textos em inglês ao lado do português, porque roda até em navegador antigo, onde o app nem carrega. Ele segue a mesma regra de idioma e lê no `<html>` (`data-i18n-ready`, preenchido pelo build) se o inglês já está liberado.
+- A tela de abertura (logo) cobre tudo desde o primeiro quadro, e os textos são traduzidos antes de ela sair: quem abre em inglês não vê português piscar.
 - Enquanto a tradução não termina, o build final fica só em português (`"i18nReady": false` no `package.json`); em desenvolvimento e nos testes o inglês já aparece.
 
 ## O protocolo (src/engine/protocol.ts)

@@ -3,7 +3,6 @@
 const TX_SETTINGS={
  // cabeçalho e rodapé (index.html)
  'cfg.title':{pt:'Configurações',en:'Settings'},
- 'cfg.close':{pt:'Fechar',en:'Close'},
  // idioma
  'lang.sec':{pt:'Idioma',en:'Language'},
  'lang.row':{pt:'Idioma do app',en:'App language'},
@@ -86,7 +85,6 @@ const TX_SETTINGS={
  'cfg.warn':{pt:'Atenção',en:'Warning'},
  'cfg.reset.msg':{pt:'Isso vai apagar seus loops M1 a M4, as cenas que você editou, os ajustes de efeitos e os tamanhos das linhas da tela Principal. Projetos salvos, gêneros criados e sons importados não são afetados.',en:'This will erase your loops M1 to M4, the scenes you edited, the effect settings and the lane sizes of the Main screen. Saved projects, created genres and imported sounds are not affected.'},
  'cfg.reset.ask':{pt:'Não dá para desfazer. Deseja continuar?',en:"This can't be undone. Do you want to continue?"},
- 'cfg.cancel':{pt:'Cancelar',en:'Cancel'},
  'cfg.reset.ok':{pt:'Voltar ao original',en:'Reset'},
  // aviso de apagar tudo
  'cfg.wipe.head':{pt:'Isso apagará todos os dados do G-STUDIO neste aparelho',en:'This will erase all G-STUDIO data on this device'},

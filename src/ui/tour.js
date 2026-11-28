@@ -1,18 +1,18 @@
-import { $, XS, screen } from '../app/all.js';
+import { $, XS, screen, tr } from '../app/all.js';
 // ===================== TOUR RÁPIDO (primeiro uso, pode pular) =====================
 const TOURS={
  home:[
-  {sel:'#hero',t:'Seu canal',d:'Aqui fica o último gênero que você tocou. Toque em Entrar para abrir o estúdio.'},
-  {sel:'#hero .hprev',t:'Ouça antes de entrar',d:'O alto-falante toca uma prévia de uns 18 segundos. Toque de novo para parar.'},
-  {sel:'.hrow .htile',t:'Todos os canais',d:'Deslize as fileiras para o lado. Toque num card para entrar ou no alto-falante para ouvir.'},
-  {sel:'#expOpen',t:'Explorar',d:'Sua biblioteca: os sons do G-STUDIO, arquivos que você importar e gravações pelo microfone.'},
-  {sel:'#hxNew',t:'Criar do zero',d:'Uma página em branco para misturar sons de qualquer gênero e salvar como um gênero seu.'}],
+  {sel:'#hero',t:tr('tour.h1'),d:tr('tour.h1.d')},
+  {sel:'#hero .hprev',t:tr('tour.h2'),d:tr('tour.h2.d')},
+  {sel:'.hrow .htile',t:tr('tour.h3'),d:tr('tour.h3.d')},
+  {sel:'#expOpen',t:tr('tour.h4'),d:tr('tour.h4.d')},
+  {sel:'#hxNew',t:tr('tour.h5'),d:tr('tour.h5.d')}],
  sess:[
-  {sel:'#session .lane .clip',t:'Toque um loop',d:'Cada pad é um loop. Toque para soltar: ele entra no tempo certo, no começo do próximo compasso.'},
-  {sel:'#scenes .sc',t:'Cenas',d:'Uma cena solta várias linhas de uma vez. Comece pela 1 e depois experimente a 3.'},
-  {sel:'.fxc',t:'Efeitos',d:'Escolha o efeito em cima, ajuste nos knobs, troque o estilo e ligue no botão. Toque de novo na aba para abrir todos os ajustes.'},
-  {sel:'#recBtn',t:'Gravar',d:'Grava tudo o que sai do app. No fim, você salva ou compartilha o áudio.'},
-  {sel:'#editTog',t:'Editar',d:'Com Editar ligado, você cria seus próprios loops e monta suas cenas.'}]
+  {sel:'#session .lane .clip',t:tr('tour.s1'),d:tr('tour.s1.d')},
+  {sel:'#scenes .sc',t:tr('tour.s2'),d:tr('tour.s2.d')},
+  {sel:'.fxc',t:tr('tour.s3'),d:tr('tour.s3.d')},
+  {sel:'#recBtn',t:tr('tour.s4'),d:tr('tour.s4.d')},
+  {sel:'#editTog',t:tr('tour.s5'),d:tr('tour.s5.d')}]
 };
 var TOUR={on:false,k:null,i:0};
 function tourDone(k){try{return localStorage.getItem('gstudio_tour_'+k)==='1'}catch(e){return true}}
@@ -30,9 +30,9 @@ function showTourStep(){
   if(!el||!el.getBoundingClientRect().width){TOUR.i++;showTourStep();return}
   if(TOUR.k==='home'){const r0=el.getBoundingClientRect();if(r0.top<60||r0.bottom>innerHeight-40)el.scrollIntoView({block:'center',behavior:'auto'})}
   const T=$('#tour'),card=T.querySelector('.tcard');
-  T.querySelector('.tn').textContent=(TOUR.i+1)+' de '+L.length;
+  T.querySelector('.tn').textContent=tr('tour.count',{i:TOUR.i+1,n:L.length});
   T.querySelector('.tt').textContent=st.t;T.querySelector('.td').textContent=st.d;
-  T.querySelector('.tgo').textContent=TOUR.i===L.length-1?'Começar':'Próximo';
+  T.querySelector('.tgo').textContent=TOUR.i===L.length-1?tr('tour.start'):tr('tour.next');
   T.querySelector('.tdots').innerHTML=L.map((_,j)=>'<i'+(j===TOUR.i?' class="on"':'')+'></i>').join('');
   placeTour(el);
   card.classList.remove('pop');void card.offsetWidth;card.classList.add('pop');

@@ -2,7 +2,9 @@
 // Os módulos importam daqui os nomes de outros arquivos; assim o navegador carrega cada arquivo na ordem desta lista,
 // e as funções de todos já existem antes de qualquer um rodar, como no script único da 1.7.8.1.
 // idiomas: os dicionários e a escolha do idioma vêm antes de tudo (as telas montam os textos ao carregar)
+export * from '../i18n/common.js';
 export * from '../i18n/settings.js';
+export * from '../i18n/welcome.js';
 export * from '../i18n/index.js';
 export * from './core/prelude.js';
 export * from '../genres/notation.js';

@@ -100,10 +100,10 @@ function renderCfg(){
   $('#cfgBkE').onclick=bkExport;$('#cfgBkR').onclick=bkPick;
   $('#cfgReset').onclick=()=>bkSheet(tr('cfg.reset.title'),'',
     '<div class="bkmsg warn"><b>'+tr('cfg.warn')+'</b><span>'+tr('cfg.reset.msg')+'</span><span>'+tr('cfg.reset.ask')+'</span></div>',
-    [{l:tr('cfg.cancel'),f:bkClose},{l:tr('cfg.reset.ok'),dz:true,f:cfgResetMain}]);
+    [{l:tr('ui.cancel'),f:bkClose},{l:tr('cfg.reset.ok'),dz:true,f:cfgResetMain}]);
   $('#cfgWipe').onclick=()=>bkSheet(tr('cfg.wipe'),'',
     '<div class="bkmsg warn"><b>'+tr('cfg.wipe.head')+'</b><span>'+tr('cfg.wipe.msg')+'</span><span>'+tr('cfg.wipe.undo')+'</span><span>'+tr('cfg.wipe.ask')+'</span></div>',
-    [{l:tr('cfg.cancel'),f:bkClose},{l:tr('cfg.wipe.bk'),f:bkExport},{l:tr('cfg.wipe'),dz:true,f:cfgWipe}]);
+    [{l:tr('ui.cancel'),f:bkClose},{l:tr('cfg.wipe.bk'),f:bkExport},{l:tr('cfg.wipe'),dz:true,f:cfgWipe}]);
   $('#cfgTour').onclick=()=>{try{localStorage.removeItem('gstudio_tour_home');localStorage.removeItem('gstudio_tour_sess')}catch(e){}closeModal('cfgModal');if(document.body.classList.contains('in-session'))startTour('sess');else setTimeout(()=>startTour('home'),250)};
   updCfgBk();cfgSpace();
 }
