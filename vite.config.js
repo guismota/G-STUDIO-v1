@@ -7,7 +7,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 // a versão fica num lugar só: package.json, campo appVersion (formato x.y.z.w)
-const VERSION = JSON.parse(fs.readFileSync('package.json', 'utf8')).appVersion;
+const PKG = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+const VERSION = PKG.appVersion;
+// inglês pronto: enquanto a tradução não termina (package.json "i18nReady": false), o build final fica só em português;
+// em desenvolvimento e nos testes o inglês já aparece, para conferir cada área traduzida
+const I18N_READY = PKG.i18nReady === true;
 if (!/^\d+\.\d+\.\d+(\.\d+)?$/.test(VERSION)) throw new Error('appVersion inválida no package.json: ' + VERSION);
 
 const DEBUG_ID = 'virtual:gstudio-debug', DEBUG_RID = '\0gstudio-debug';
@@ -45,7 +49,7 @@ function gstudio(mode) {
 
 export default defineConfig(({ mode }) => ({
   base: './', // caminhos relativos: o site fica em /G-STUDIO-v1/, não na raiz do domínio
-  define: { __APP_VERSION__: JSON.stringify(VERSION) },
+  define: { __APP_VERSION__: JSON.stringify(VERSION), __I18N_READY__: JSON.stringify(I18N_READY || mode !== 'production') },
   plugins: [gstudio(mode)],
   build: {
     outDir: mode === 'test' ? 'dist-test' : 'dist',

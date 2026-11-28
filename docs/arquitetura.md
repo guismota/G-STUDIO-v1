@@ -8,6 +8,7 @@ O app é feito de duas partes que só conversam por mensagens: as **telas** (HTM
 |---|---|
 | `index.html` | Estrutura da página e o script de compatibilidade ES5 (inline, roda antes de tudo, até em navegador antigo). |
 | `src/main.js` | Ponto de entrada: carrega `src/app/all.js`. |
+| `src/i18n/` | Idiomas: `index.js` (escolha do idioma e a função `tr`) e um dicionário por área (`settings.js`...), com o português e o inglês lado a lado. |
 | `src/app/` | `all.js` (índice de todos os módulos, na ordem de carregamento), `late.js` (ponte para atribuições entre arquivos, da transição) e `core/` (utilidades e estado compartilhado). |
 | `src/engine/` | O motor: `protocol.ts` (o contrato), `index.ts` (a porta de entrada), contexto de áudio, limpeza de vozes, relógio, sintetizadores, amostras, efeitos, Remix FX, One Shots, prévia, gravação, microfone, notas e laço de quadros (posição e medidores). |
 | `src/genres/` | Um arquivo por gênero (`house.js`, `cumbia.js`...): andamento, tom, cenas, sons, loops, card, paleta, capa e símbolo. `notation.js` é a "linguagem" para escrever os loops; `styles.js` só monta a lista. |
@@ -20,6 +21,14 @@ O app é feito de duas partes que só conversam por mensagens: as **telas** (HTM
 | `legacy/` | A 1.7.8.1 intocada, usada como referência pelos testes. |
 | `tests/` | Testes Playwright (veja `tests/README.md`). |
 | `tools/` | Ferramentas: `fix-imports.mjs` (manutenção dos imports) e as ferramentas, já usadas, que fizeram a modularização. |
+
+## Idiomas (src/i18n/)
+
+- O app fala português e inglês. A escolha fica em `gstudio_lang` (`auto`, `pt` ou `en`) e não entra no backup.
+- `auto` segue o aparelho: português de qualquer país abre em português; os outros idiomas, em inglês. Quem já usava o app antes dos idiomas continua em português.
+- No código das telas: `tr('chave')`, ou `tr('chave', { nome: valor })` para preencher `{nome}`. No `index.html`: `data-i18n="chave"` (texto), `data-i18n-html` (texto com marcação) e `data-i18n-attr="title:chave"` (atributos). Em português o HTML fica como está.
+- A troca de idioma vale quando o app reabre (Ajustes oferece reabrir na hora).
+- Enquanto a tradução não termina, o build final fica só em português (`"i18nReady": false` no `package.json`); em desenvolvimento e nos testes o inglês já aparece.
 
 ## O protocolo (src/engine/protocol.ts)
 

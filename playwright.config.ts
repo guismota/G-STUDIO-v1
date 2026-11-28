@@ -32,6 +32,8 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}/`,
     deviceScaleFactor: 2,
+    // navegador em português do Brasil, como o aparelho de quem já usa o app (a versão nova segue o idioma do aparelho)
+    locale: 'pt-BR',
     serviceWorkers: 'block',
     actionTimeout: 15_000,
     launchOptions: {},

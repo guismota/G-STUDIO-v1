@@ -1,5 +1,5 @@
 import { late } from '../late.js';
-import { xToast } from '../all.js';
+import { tr, xToast } from '../all.js';
 late({get bar(){return bar},set bar(v){bar=v},get barOff(){return barOff},set barOff(v){barOff=v},get bpm(){return bpm},set bpm(v){bpm=v},get cur(){return cur},set cur(v){cur=v},get curBar(){return curBar},set curBar(v){curBar=v},get lastKey(){return lastKey},set lastKey(v){lastKey=v},get nextTime(){return nextTime},set nextTime(v){nextTime=v},get playing(){return playing},set playing(v){playing=v},get step(){return step},set step(v){step=v},get tT0(){return tT0},set tT0(v){tT0=v},get timer(){return timer},set timer(v){timer=v}});
 const $=s=>document.querySelector(s);
 const m2f=m=>440*Math.pow(2,(m-69)/12);
@@ -18,8 +18,8 @@ const DEV=(()=>{const ua=navigator.userAgent||'',pf=navigator.platform||'',tp=na
   const ipad=/iPad/.test(ua)||((pf==='MacIntel'||/Macintosh/.test(ua))&&tp>1),iphone=/iPhone|iPod/.test(ua),android=/Android/.test(ua);
   const os=ipad?'ipados':iphone?'ios':android?'android':(/Mac/.test(pf)||/Macintosh/.test(ua))?'mac':(/Win/.test(pf)||/Windows/.test(ua))?'windows':/CrOS/.test(ua)?'chromeos':/Linux/.test(ua)?'linux':'other';
   const kind=iphone||(android&&/Mobile/.test(ua))?'phone':(ipad||android)?'tablet':'desktop';
-  const br=/Edg\//.test(ua)?'Edge':/OPR\//.test(ua)?'Opera':/SamsungBrowser/.test(ua)?'Samsung Internet':/CriOS/.test(ua)?'Chrome':/FxiOS|Firefox\//.test(ua)?'Firefox':/Chrome\//.test(ua)?'Chrome':/Safari\//.test(ua)?'Safari':'navegador';
-  const label={ipados:'iPad',ios:'iPhone',android:kind==='phone'?'Celular Android':'Tablet Android',mac:'Mac',windows:'PC com Windows',chromeos:'Chromebook',linux:'PC com Linux',other:'Computador'}[os];
+  const br=/Edg\//.test(ua)?'Edge':/OPR\//.test(ua)?'Opera':/SamsungBrowser/.test(ua)?'Samsung Internet':/CriOS/.test(ua)?'Chrome':/FxiOS|Firefox\//.test(ua)?'Firefox':/Chrome\//.test(ua)?'Chrome':/Safari\//.test(ua)?'Safari':tr('dev.browser');
+  const label={ipados:'iPad',ios:'iPhone',android:kind==='phone'?tr('dev.androidPhone'):tr('dev.androidTablet'),mac:'Mac',windows:tr('dev.windows'),chromeos:'Chromebook',linux:tr('dev.linux'),other:tr('dev.other')}[os];
   return {os,kind,br,label,apple:os==='mac'||os==='ipados'||os==='ios'}})();
 document.body.classList.add('dev-'+DEV.kind,'os-'+DEV.os);
 let barOff=0,tT0=0;const MET={on:false};

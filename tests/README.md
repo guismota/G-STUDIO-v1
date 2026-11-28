@@ -12,6 +12,7 @@ Os navegadores de teste rodam **mudos** (nada sai pelos alto-falantes; o som é 
 | `npm run test:legacy` | Roda os testes contra a própria 1.7.8.1 (para conferir a régua). |
 | `npm run test:baseline` | Gera a referência a partir da 1.7.8.1: capturas de tela e níveis de áudio (3 rodadas). |
 | `npm run test:fixtures` | Gera de novo os dados salvos de referência (projeto, gênero criado, som importado e backup) na 1.7.8.1. Só é preciso uma vez. |
+| `npm run test:baseline:en` | Gera as capturas de referência em inglês a partir da versão nova (só depois de o visual em inglês ser aprovado). |
 | `npm run levels:report` | Resumo dos níveis: variação entre rodadas, clipagem, faixas mudas e faixas no topo do medidor. |
 | `npm run serve:legacy` | Abre a 1.7.8.1 em http://localhost:4173/ para conferir no navegador. |
 
@@ -24,11 +25,13 @@ Os navegadores de teste rodam **mudos** (nada sai pelos alto-falantes; o som é 
 - `genres.spec.ts`: os dados de todos os gêneros (padrões, sons, card, paleta, capa e símbolo, e a ordem) têm que sair iguais aos da 1.7.8.1 (`fixtures/generos-1.7.8.1.json`).
 - `console.spec.ts`: percorre o app inteiro com som tocando e não pode aparecer nenhum erro no console.
 - `data.spec.ts`: o projeto, o gênero criado e o som importado feitos na 1.7.8.1 (`fixtures/dados-1.7.8.1.json`) abrem iguais, e o backup exportado por ela (`fixtures/backup-1.7.8.1.json`) restaura igual, tanto em "Juntar" quanto em "Substituir tudo".
+- `i18n.spec.ts` (só na versão nova): todo texto do dicionário existe em português e em inglês, com os mesmos campos; o português do HTML é igual ao do dicionário; aparelho em inglês abre em inglês para quem chega e continua em português para quem já usava; aparelho em português abre em português; o idioma não entra no backup; a troca em Ajustes reabre o app no idioma escolhido; e, em inglês, Ajustes não mostra sobra de português, nenhum texto sai da caixa e as capturas batem com a referência em inglês.
 - `offline.spec.ts`: depois de abrir com internet (e esperar o service worker guardar as fontes), o app abre, carrega as 5 fontes e toca sem internet. No WebKit pode repetir até 2 vezes, porque o service worker do navegador de teste às vezes demora a guardar (acontece igual na 1.7.8.1).
 
 ## Onde ficam as referências
 
-- `baseline/screens/`: capturas da 1.7.8.1. Não vão para o git, porque são grandes e podem ser geradas de novo a qualquer momento com `npm run test:baseline`, já que a 1.7.8.1 está em `legacy/`.
+- Todos os testes rodam com o navegador em português do Brasil (`locale: 'pt-BR'`), como o aparelho de quem já usa o app.
+- `baseline/screens/`: capturas da 1.7.8.1 e, com o nome `en-*.png`, as capturas de referência em inglês. Não vão para o git, porque são grandes e podem ser geradas de novo a qualquer momento com `npm run test:baseline`, já que a 1.7.8.1 está em `legacy/`.
 - `baseline/levels/` e `baseline/controls/`: níveis medidos na 1.7.8.1 (um arquivo por gênero, ou por controle, e por navegador). Vão para o git.
 - `fixtures/`: dados salvos e dados dos gêneros de referência. Vão para o git.
 

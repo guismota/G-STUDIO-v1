@@ -1,5 +1,5 @@
 import { LATE } from '../app/late.js';
-import { $, ALL, FREE, FX, FXKEYS, K, NOVO, NOVO_STY, NV, OS, SC, STYLES, TYPES, bpm, engine, enterGenre, flash, freeN, fxSyncAll, kFiltK, kMstK, kPump, makeLane, novoFill, novoSer, playing, refreshFx, saveAsGenre, saveFree, saveFx, saveNovo, saveOs, saveScenes, saveUser, screen, setBpm, setScreen, showXMenu, style, ugenList, updOsUI, userPats } from '../app/all.js';
+import { $, ALL, FREE, FX, FXKEYS, K, LANG, NOVO, NOVO_STY, NV, OS, SC, STYLES, TYPES, bpm, engine, enterGenre, flash, freeN, fxSyncAll, kFiltK, kMstK, kPump, makeLane, novoFill, novoSer, playing, refreshFx, saveAsGenre, saveFree, saveFx, saveNovo, saveOs, saveScenes, saveUser, screen, setBpm, setScreen, showXMenu, style, ugenList, updOsUI, userPats } from '../app/all.js';
 // ---------- Projetos: guardar e abrir ideias com nome ----------
 const PROJ={list:[],cur:null};
 (()=>{try{const a=JSON.parse(localStorage.getItem('gstudio_projects'));if(Array.isArray(a))PROJ.list=a.filter(x=>x&&x.id&&x.data)}catch(e){}
@@ -7,7 +7,8 @@ const PROJ={list:[],cur:null};
 function saveProjList(){try{localStorage.setItem('gstudio_projects',JSON.stringify(PROJ.list));localStorage.setItem('gstudio_cur',PROJ.cur||'');return true}catch(e){return false}}
 const curProj=()=>PROJ.cur?PROJ.list.find(x=>x.id===PROJ.cur)||null:null;
 const two=n=>String(n).padStart(2,'0');
-const fmtDate=ms=>{const d=new Date(ms);return two(d.getDate())+'/'+two(d.getMonth()+1)+' '+two(d.getHours())+':'+two(d.getMinutes())};
+// data e hora curtas: em português dd/mm hh:mm (como sempre); em inglês, mês abreviado (Nov 25, 2:05 PM)
+const fmtDate=ms=>{const d=new Date(ms);if(LANG==='en')return d.toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});return two(d.getDate())+'/'+two(d.getMonth()+1)+' '+two(d.getHours())+':'+two(d.getMinutes())};
 function snapshot(){
   const fx={};FXKEYS.forEach(k=>{const F=FX[k];fx[k]={on:F.on,style:F.style,p:F.p,links:F.links,master:F.master,mode:F.mode}});
   return JSON.parse(JSON.stringify({v:1,style,bpm,user:userPats,scenes:{main:SC.main,free:SC.free,novo:SC.novo},novo:{nv:NV,lanes:NOVO.map(novoSer)},

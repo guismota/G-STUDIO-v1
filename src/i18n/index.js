@@ -1,0 +1,40 @@
+// ---------- Idiomas do app (português e inglês) ----------
+// Os textos ficam nos dicionários de cada área (src/i18n/<área>.js), com o português e o inglês lado a lado.
+// No código das telas: tr('chave') ou tr('chave', {nome: valor}) para preencher {nome} no texto.
+// No index.html: data-i18n="chave" (troca o texto), data-i18n-html="chave" (texto com marcação) e
+// data-i18n-attr="aria-label:chave,title:chave" (atributos). Em português o HTML fica exatamente como está.
+// A escolha fica salva em gstudio_lang: 'auto' (segue o aparelho), 'pt' ou 'en'. Ela não entra no backup.
+import { TX_SETTINGS } from '../app/all.js';
+const LANG_KEY='gstudio_lang';
+const I18N_READY=__I18N_READY__; // false no build final até a tradução terminar (package.json "i18nReady")
+const LANG_NAMES={pt:'Português',en:'English'};
+const DICT=Object.assign({},TX_SETTINGS);
+function langChoice(){try{const v=localStorage.getItem(LANG_KEY);return v==='auto'||v==='pt'||v==='en'?v:null}catch(e){return null}}
+// aparelho em português (de qualquer país) abre em português; em qualquer outro idioma, em inglês
+function deviceLang(){const l=(navigator.languages&&navigator.languages[0])||navigator.language||'';return /^pt\b/i.test(l)?'pt':'en'}
+const langOf=c=>c==='auto'?deviceLang():c;
+// primeira vez com idiomas: quem já usava o app (tem dados salvos) continua em português; quem chega agora segue o aparelho
+function startLang(){
+  if(!I18N_READY)return 'pt';
+  let c=langChoice();
+  if(!c){let old=false;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&(k.startsWith('gstudio_')||k.startsWith('looppads_'))){old=true;break}}}catch(e){}
+    c=old?'pt':'auto';try{localStorage.setItem(LANG_KEY,c)}catch(e){}}
+  return langOf(c);
+}
+const LANG=startLang();
+function tr(k,v){const e=DICT[k];let s=e?(e[LANG]!=null?e[LANG]:e.pt):k;if(v)s=s.replace(/\{(\w+)\}/g,(m,n)=>n in v?String(v[n]):m);return s}
+// datas: em português do jeito de sempre (dd/mm/aaaa); em inglês, mês abreviado (Nov 25, 2026)
+const two2=n=>String(n).padStart(2,'0');
+function fmtDay(d){return LANG==='en'?d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):two2(d.getDate())+'/'+two2(d.getMonth()+1)+'/'+d.getFullYear()}
+function applyI18n(root){
+  if(LANG==='pt')return;
+  const r=root||document;
+  r.querySelectorAll('[data-i18n]').forEach(el=>{el.textContent=tr(el.dataset.i18n)});
+  r.querySelectorAll('[data-i18n-html]').forEach(el=>{el.innerHTML=tr(el.dataset.i18nHtml)});
+  r.querySelectorAll('[data-i18n-attr]').forEach(el=>{el.dataset.i18nAttr.split(',').forEach(p=>{const [a,k]=p.split(':');if(a&&k)el.setAttribute(a.trim(),tr(k.trim()))})});
+}
+// troca o idioma: salva a escolha e diz em que idioma o app vai abrir (a troca vale quando o app reabre)
+function setLangChoice(c){try{localStorage.setItem(LANG_KEY,c)}catch(e){}return langOf(c)}
+if(LANG!=='pt')document.documentElement.lang=LANG;
+applyI18n();
+export { DICT, I18N_READY, LANG, LANG_NAMES, fmtDay, langChoice, setLangChoice, tr };

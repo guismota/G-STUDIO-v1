@@ -1,13 +1,14 @@
-import { $, closeModal, engine, fmtDate, idb, idbDo, idbPut, playing, two } from '../app/all.js';
+import { $, LANG, closeModal, engine, fmtDate, idb, idbDo, idbPut, playing, two } from '../app/all.js';
 // ---------- Backup: tudo num arquivo (projetos, gêneros criados, biblioteca, sons do usuário) ----------
 const BK={file:null,data:null,busy:false};
-const BK_SKIP=k=>k.startsWith('gstudio_tour_')||k==='gstudio_onboarded'||k==='gstudio_terms';
+// fora do backup: o que é do aparelho (tour visto, boas-vindas, aceite dos termos e o idioma)
+const BK_SKIP=k=>k.startsWith('gstudio_tour_')||k==='gstudio_onboarded'||k==='gstudio_terms'||k==='gstudio_lang';
 const bkKeys=()=>{const a=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&(k.startsWith('gstudio_')||k.startsWith('looppads_'))&&!BK_SKIP(k))a.push(k)}return a};
 function idbEntries(){return idb().then(db=>new Promise((res,rej)=>{const out=[],tx=db.transaction('files','readonly'),cur=tx.objectStore('files').openCursor();
   cur.onsuccess=()=>{const c=cur.result;if(c){out.push([c.key,c.value]);c.continue()}};tx.oncomplete=()=>res(out);tx.onerror=()=>rej(tx.error)}))}
 const ab2b64=ab=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=()=>rej(r.error);r.readAsDataURL(new Blob([ab]))});
 const b642ab=b=>fetch('data:application/octet-stream;base64,'+b).then(r=>r.arrayBuffer());
-const fmtMB=n=>n<1048576?Math.max(1,Math.round(n/1024))+' KB':(n/1048576).toFixed(1).replace('.',',')+' MB';
+const fmtMB=n=>n<1048576?Math.max(1,Math.round(n/1024))+' KB':(n/1048576).toFixed(1).replace('.',LANG==='en'?'.':',')+' MB';
 function bkCounts(ls,nf){
   const P=x=>{try{return JSON.parse(x)}catch(e){return null}};
   const pr=P(ls.gstudio_projects),ug=P(ls.gstudio_ugen),lb=P(ls.gstudio_lib);
@@ -92,4 +93,4 @@ $('#bkModal').addEventListener('click',e=>{if(e.target.id==='bkModal')bkClose()}
 updBkInfo();
 
 
-export { bkClose, bkExport, bkPick, bkSheet, fmtMB, idbEntries, plural };
+export { bkClose, bkExport, bkKeys, bkPick, bkSheet, fmtMB, idbEntries, plural };

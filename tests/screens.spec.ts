@@ -19,6 +19,8 @@ test.describe('tela inicial', () => {
     await openFrozen(page, info);
     await page.locator('#cfgOpen').click();
     await page.clock.runFor(800);
+    // a opção de idioma é nova (não existe na 1.7.8.1): sai da comparação, o resto da tela tem que ficar igual
+    await page.addStyleTag({ content: '#cfgLang{display:none!important}' });
     await shot(page, 'ajustes.png');
   });
 });

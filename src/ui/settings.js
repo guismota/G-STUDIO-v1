@@ -1,4 +1,4 @@
-import { $, APPV, BIP, CFG, DEV, MAIN, bkClose, bkExport, bkPick, bkSheet, closeModal, engine, fmtDate, fmtMB, idbDo, idbEntries, installNow, isStandalone, kbTitles, layoutRows, openDoc, openKb, playing, plural, saveCfg, showOnb, startTour, termsAt, two } from '../app/all.js';
+import { $, APPV, BIP, CFG, DEV, I18N_READY, LANG, LANG_NAMES, MAIN, bkClose, bkExport, bkPick, bkSheet, closeModal, engine, fmtDate, fmtDay, fmtMB, idbDo, idbEntries, installNow, isStandalone, kbTitles, langChoice, layoutRows, openDoc, openKb, playing, plural, saveCfg, setLangChoice, showOnb, startTour, termsAt, tr } from '../app/all.js';
 // ---------- Configurações ----------
 const WAKE={s:null};
 async function wakeOn(){if(!CFG.wake||!playing||WAKE.s||!navigator.wakeLock)return;try{const s=await navigator.wakeLock.request('screen');if(!playing||!CFG.wake){s.release().catch(()=>{});return}WAKE.s=s;s.addEventListener('release',()=>{if(WAKE.s===s)WAKE.s=null})}catch(e){}}
@@ -10,23 +10,23 @@ function applyCfg(){
   if(CFG.wake)wakeOn();else wakeOff();
 }
 const CFG_SPEC=[
- {sec:'Tocar',rows:[
-  {k:'launch',t:'Quando a cena entra',d:'Vale para cenas e loops trocados com a música tocando.',seg:[['beat','No tempo'],['bar','No compasso'],['2bar','2 compassos']]},
-  {k:'swing',t:'Swing',d:'O balanço de cada gênero. Desligado, tudo fica reto.',tg:1},
-  {k:'wake',t:'Tela sempre acesa',d:'A tela não apaga enquanto a música toca.',tg:1}]},
- {sec:'Som',rows:[
-  {k:'pvol',t:'Volume da prévia',d:'Prévias da tela inicial e do Explorar.',rng:1},
-  {k:'autoKey',t:'Tom automático no Criar novo',d:'Coloca os sons no mesmo tom. Vale para rascunhos novos.',tg:1},
-  {k:'rec',t:'Formato da gravação',d:'M4A é leve para mandar. WAV tem qualidade máxima.',seg:[['m4a','M4A'],['wav','WAV']]},
-  {k:'limit',t:'Proteção contra clip',d:'Segura os picos na saída. Desligada, o som fica mais aberto, mas pode distorcer.',tg:1}]},
- {sec:'Visual',rows:[
-  {k:'anim',t:'Animações',d:'Troca de página e explosão ao soltar uma cena.',tg:1},
-  {k:'size',t:'Tamanho dos botões',d:'Grande é melhor para tocar com o dedo. Compacto mostra mais de uma vez.',seg:[['s','Compacto'],['n','Normal'],['l','Grande']]},
-  {k:'eco',t:'Modo economia',d:'Desliga luzes, laser, espectro e animações de fundo. Poupa bateria.',tg:1}]},
- {sec:'Acessibilidade',rows:[
-  {k:'noflash',t:'Sem flashes',d:'Tira as piscadas e clarões fortes da tela. Recomendado para quem tem sensibilidade à luz ou epilepsia fotossensível.',tg:1},
-  {k:'noshake',t:'Sem tremer a tela',d:'A tela não balança ao soltar uma cena nem ao trocar de canal.',tg:1},
-  {k:'mono',t:'Áudio mono',d:'Junta esquerda e direita num canal só. Bom para quem usa um fone só ou ouve melhor de um lado.',tg:1}]}
+ {sec:tr('cfg.play'),rows:[
+  {k:'launch',t:tr('cfg.launch'),d:tr('cfg.launch.d'),seg:[['beat',tr('cfg.launch.beat')],['bar',tr('cfg.launch.bar')],['2bar',tr('cfg.launch.2bar')]]},
+  {k:'swing',t:tr('cfg.swing'),d:tr('cfg.swing.d'),tg:1},
+  {k:'wake',t:tr('cfg.wake'),d:tr('cfg.wake.d'),tg:1}]},
+ {sec:tr('cfg.sound'),rows:[
+  {k:'pvol',t:tr('cfg.pvol'),d:tr('cfg.pvol.d'),rng:1},
+  {k:'autoKey',t:tr('cfg.autoKey'),d:tr('cfg.autoKey.d'),tg:1},
+  {k:'rec',t:tr('cfg.rec'),d:tr('cfg.rec.d'),seg:[['m4a','M4A'],['wav','WAV']]},
+  {k:'limit',t:tr('cfg.limit'),d:tr('cfg.limit.d'),tg:1}]},
+ {sec:tr('cfg.visual'),rows:[
+  {k:'anim',t:tr('cfg.anim'),d:tr('cfg.anim.d'),tg:1},
+  {k:'size',t:tr('cfg.size'),d:tr('cfg.size.d'),seg:[['s',tr('cfg.size.s')],['n',tr('cfg.size.n')],['l',tr('cfg.size.l')]]},
+  {k:'eco',t:tr('cfg.eco'),d:tr('cfg.eco.d'),tg:1}]},
+ {sec:tr('cfg.a11y'),rows:[
+  {k:'noflash',t:tr('cfg.noflash'),d:tr('cfg.noflash.d'),tg:1},
+  {k:'noshake',t:tr('cfg.noshake'),d:tr('cfg.noshake.d'),tg:1},
+  {k:'mono',t:tr('cfg.mono'),d:tr('cfg.mono.d'),tg:1}]}
 ];
 function cfgRow(t,d){const r=document.createElement('div');r.className='cfgrow';r.innerHTML='<div class="ct"><b></b><small></small></div><div class="cc"></div>';r.querySelector('b').textContent=t;const s=r.querySelector('small');if(d)s.textContent=d;else s.remove();return r}
 // ajustes que o motor usa (quantização, swing, limitador, mono, volume das prévias, modo econômico, som de entrada)
@@ -34,8 +34,20 @@ const engineCfg=()=>({launch:CFG.launch,swing:CFG.swing,limit:CFG.limit,mono:CFG
 engine.send({type:'settings.set',cfg:engineCfg()});
 function cfgSet(k,v){CFG[k]=v;saveCfg();applyCfg()}
 function armBtn(b,label,fn){let t=null;b.onclick=()=>{if(!t){b.classList.add('armed');b.textContent=label;t=setTimeout(()=>{t=null;b.classList.remove('armed');b.textContent=b.dataset.l},3000);return}clearTimeout(t);t=null;fn()};b.dataset.l=b.textContent}
+// Idioma: Automático (segue o aparelho), Português ou English. A troca vale quando o app reabre.
+function langSection(){
+  const sec=document.createElement('section');sec.className='cfgsec';sec.id='cfgLang';sec.innerHTML='<h3></h3>';sec.querySelector('h3').textContent=tr('lang.sec');
+  const r=cfgRow(tr('lang.row'),tr('lang.desc')),g=document.createElement('div');r.classList.add('wide');g.className='seg';
+  const cur=langChoice()||'auto';
+  [['auto',tr('lang.auto')],['pt',LANG_NAMES.pt],['en',LANG_NAMES.en]].forEach(([v,l])=>{const b=document.createElement('button');b.textContent=l;b.classList.toggle('on',cur===v);
+    b.onclick=()=>{const to=setLangChoice(v);g.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+      if(to!==LANG)bkSheet(tr('lang.sheet'),'','<div class="bkmsg"><span>'+tr('lang.msg',{lang:LANG_NAMES[to]})+'</span></div>',[{l:tr('lang.later'),f:bkClose},{l:tr('lang.now'),f:()=>location.reload()}])};
+    g.appendChild(b)});
+  r.querySelector('.cc').appendChild(g);sec.appendChild(r);return sec;
+}
 function renderCfg(){
   const box=$('#cfgBody');box.innerHTML='';
+  if(I18N_READY)box.appendChild(langSection());
   CFG_SPEC.forEach(S=>{
     const sec=document.createElement('section');sec.className='cfgsec';sec.innerHTML='<h3></h3>';sec.querySelector('h3').textContent=S.sec;
     S.rows.forEach(R=>{
@@ -51,56 +63,56 @@ function renderCfg(){
     box.appendChild(sec);
   });
   if(DEV.kind!=='phone'){
-    const sk=document.createElement('section');sk.className='cfgsec';sk.innerHTML='<h3>Teclado</h3>';
-    const rk=cfgRow('Atalhos de teclado',DEV.kind==='tablet'?'Para usar com teclado conectado ao '+DEV.label+'.':'Espaço toca, 1 a 8 soltam as cenas, setas escolhem os loops.');
-    const tg=document.createElement('button');tg.className='tg';tg.setAttribute('role','switch');tg.setAttribute('aria-label','Atalhos de teclado');const up=()=>tg.setAttribute('aria-checked',CFG.keys?'true':'false');up();tg.onclick=()=>{cfgSet('keys',!CFG.keys);up();kbTitles()};rk.querySelector('.cc').appendChild(tg);sk.appendChild(rk);
-    const rl=cfgRow('Ver todos os atalhos','Ou aperte ? a qualquer momento.');rl.querySelector('.cc').innerHTML='<button class="hw" id="cfgKb">Ver</button>';sk.appendChild(rl);rl.querySelector('#cfgKb').onclick=openKb;
+    const sk=document.createElement('section');sk.className='cfgsec';sk.innerHTML='<h3></h3>';sk.querySelector('h3').textContent=tr('cfg.kb');
+    const rk=cfgRow(tr('cfg.keys'),DEV.kind==='tablet'?tr('cfg.keys.tablet',{device:DEV.label}):tr('cfg.keys.desktop'));
+    const tg=document.createElement('button');tg.className='tg';tg.setAttribute('role','switch');tg.setAttribute('aria-label',tr('cfg.keys'));const up=()=>tg.setAttribute('aria-checked',CFG.keys?'true':'false');up();tg.onclick=()=>{cfgSet('keys',!CFG.keys);up();kbTitles()};rk.querySelector('.cc').appendChild(tg);sk.appendChild(rk);
+    const rl=cfgRow(tr('cfg.allKeys'),tr('cfg.allKeys.d'));rl.querySelector('.cc').innerHTML='<button class="hw" id="cfgKb"></button>';rl.querySelector('#cfgKb').textContent=tr('cfg.view');sk.appendChild(rl);rl.querySelector('#cfgKb').onclick=openKb;
     box.appendChild(sk);
   }
   // Dados
-  const sd=document.createElement('section');sd.className='cfgsec';sd.innerHTML='<h3>Dados</h3>';
-  const rb=cfgRow('Backup','');rb.querySelector('.ct').insertAdjacentHTML('beforeend','<small id="cfgBk"></small>');
-  rb.querySelector('.cc').innerHTML='<button class="hw" id="cfgBkE">Exportar</button><button class="hw" id="cfgBkR">Restaurar</button>';sd.appendChild(rb);
-  const rs=cfgRow('Espaço usado','Calculando…');rs.querySelector('small').id='cfgSpace';sd.appendChild(rs);
-  const rr=cfgRow('Voltar a tela Principal ao original','Apaga seus loops M1 a M4, as cenas editadas, os efeitos e os tamanhos das linhas. Projetos, gêneros criados e sons ficam.');
-  rr.querySelector('.cc').innerHTML='<button class="hw" id="cfgReset">Voltar</button>';sd.appendChild(rr);
-  const ra=cfgRow('Apagar tudo','Deixa o app como novo. Apaga todos os dados deste aparelho.');ra.classList.add('dzr');
-  ra.querySelector('.cc').innerHTML='<button class="hw danger" id="cfgWipe">Apagar tudo</button>';sd.appendChild(ra);
+  const sd=document.createElement('section');sd.className='cfgsec';sd.innerHTML='<h3></h3>';sd.querySelector('h3').textContent=tr('cfg.data');
+  const rb=cfgRow(tr('cfg.backup'),'');rb.querySelector('.ct').insertAdjacentHTML('beforeend','<small id="cfgBk"></small>');
+  rb.querySelector('.cc').innerHTML='<button class="hw" id="cfgBkE"></button><button class="hw" id="cfgBkR"></button>';rb.querySelector('#cfgBkE').textContent=tr('cfg.export');rb.querySelector('#cfgBkR').textContent=tr('cfg.restore');sd.appendChild(rb);
+  const rs=cfgRow(tr('cfg.space'),tr('cfg.calc'));rs.querySelector('small').id='cfgSpace';sd.appendChild(rs);
+  const rr=cfgRow(tr('cfg.reset'),tr('cfg.reset.d'));
+  rr.querySelector('.cc').innerHTML='<button class="hw" id="cfgReset"></button>';rr.querySelector('#cfgReset').textContent=tr('cfg.reset.btn');sd.appendChild(rr);
+  const ra=cfgRow(tr('cfg.wipe'),tr('cfg.wipe.d'));ra.classList.add('dzr');
+  ra.querySelector('.cc').innerHTML='<button class="hw danger" id="cfgWipe"></button>';ra.querySelector('#cfgWipe').textContent=tr('cfg.wipe');sd.appendChild(ra);
   box.appendChild(sd);
   // Ajuda e Sobre
-  const sa=document.createElement('section');sa.className='cfgsec';sa.innerHTML='<h3>Ajuda e Sobre</h3>';
-  const rt=cfgRow('Rever o tour','Mostra de novo a explicação rápida da tela inicial e da sessão.');rt.querySelector('.cc').innerHTML='<button class="hw" id="cfgTour">Ver</button>';sa.appendChild(rt);
-  if(!isStandalone()){const dk=DEV.kind==='desktop',ri=cfgRow(dk?'Instalar no computador':'Instalar no '+DEV.label,dk?'Abre o G-STUDIO numa janela própria, sem a barra do navegador.':'Coloque o G-STUDIO na tela de início para abrir como app, em tela cheia.');
-    ri.querySelector('.cc').innerHTML='<button class="hw" id="cfgInst">'+(BIP?'Instalar':'Ver como')+'</button>';sa.appendChild(ri);
+  const sa=document.createElement('section');sa.className='cfgsec';sa.innerHTML='<h3></h3>';sa.querySelector('h3').textContent=tr('cfg.help');
+  const rt=cfgRow(tr('cfg.tour'),tr('cfg.tour.d'));rt.querySelector('.cc').innerHTML='<button class="hw" id="cfgTour"></button>';rt.querySelector('#cfgTour').textContent=tr('cfg.view');sa.appendChild(rt);
+  if(!isStandalone()){const dk=DEV.kind==='desktop',ri=cfgRow(dk?tr('cfg.inst.pc'):tr('cfg.inst.dev',{device:DEV.label}),dk?tr('cfg.inst.pc.d'):tr('cfg.inst.dev.d'));
+    ri.querySelector('.cc').innerHTML='<button class="hw" id="cfgInst"></button>';ri.querySelector('#cfgInst').textContent=BIP?tr('cfg.inst.btn'):tr('cfg.inst.how');sa.appendChild(ri);
     ri.querySelector('#cfgInst').onclick=async()=>{if(BIP){await installNow();renderCfg();return}closeModal('cfgModal');showOnb(true)}}
-  const rd=cfgRow('Este aparelho',DEV.label+' · '+DEV.br+'. As opções acima foram ajustadas para ele.');sa.appendChild(rd);
-  {const at=termsAt(),r1=cfgRow('Termos de Uso','Versão de testes, confidencial.'+(at?' Você aceitou em '+two(at.getDate())+'/'+two(at.getMonth()+1)+'/'+at.getFullYear()+'.':''));r1.querySelector('.cc').innerHTML='<button class="hw">Ler</button>';r1.querySelector('.cc button').onclick=()=>openDoc('terms');sa.appendChild(r1);
-   const r2=cfgRow('Política de Privacidade','O texto completo sobre os seus dados.');r2.querySelector('.cc').innerHTML='<button class="hw">Ler</button>';r2.querySelector('.cc button').onclick=()=>openDoc('privacy');sa.appendChild(r2)}
-  sa.insertAdjacentHTML('beforeend',`<details class="cfgrow det"><summary><div class="ct"><b>Privacidade</b><small>Tudo fica no seu aparelho.</small></div><span class="chev"></span></summary><div class="dtx">
-<p>O G-STUDIO não tem conta, não coleta dados e não manda nada para servidor. Projetos, gêneros criados, sons importados e gravações ficam guardados só neste aparelho, no armazenamento do navegador ou do app.</p>
-<p>O microfone só é usado quando você toca em gravar no Explorar, e o áudio fica no aparelho. Os arquivos de backup e as gravações só saem daqui quando você mesmo exporta ou compartilha.</p>
-<p>Se você apagar os dados do site ou o app, tudo isso some. Por isso, faça backup de vez em quando.</p></div></details>`);
-  sa.insertAdjacentHTML('beforeend',`<details class="cfgrow det"><summary><div class="ct"><b>Créditos</b><small>Sons e fontes usados no app.</small></div><span class="chev"></span></summary><div class="dtx">
-<p>Os sons dos gêneros são sintetizados em tempo real pelo próprio app. As amostras gravadas são de domínio público (CC0 1.0), do pacote Stargate DAW sample pack:</p>
-<ul><li>Congas, bongôs e log drum: VCSL e VCSO-2-CE, por sgossner</li><li>Clap 909: Fugue State Audio</li><li>Palma: Freesound 493707, bastianpusch</li><li>Hi-hats, ride e crash: Karoryfer Samples</li><li>Voz "let's go": microlag</li></ul>
-<p>Fontes: Archivo, Big Shoulders Display, Rubik Mono One e Instrument Serif, todas com licença SIL Open Font.</p><p class="cver">G-STUDIO v${APPV}</p></div></details>`);
+  const rd=cfgRow(tr('cfg.device'),tr('cfg.device.d',{device:DEV.label,browser:DEV.br}));sa.appendChild(rd);
+  {const at=termsAt(),r1=cfgRow(tr('cfg.terms'),tr('cfg.terms.d')+(at?tr('cfg.terms.at',{date:fmtDay(at)}):''));r1.querySelector('.cc').innerHTML='<button class="hw"></button>';r1.querySelector('.cc button').textContent=tr('cfg.read');r1.querySelector('.cc button').onclick=()=>openDoc('terms');sa.appendChild(r1);
+   const r2=cfgRow(tr('cfg.privacy'),tr('cfg.privacy.d'));r2.querySelector('.cc').innerHTML='<button class="hw"></button>';r2.querySelector('.cc button').textContent=tr('cfg.read');r2.querySelector('.cc button').onclick=()=>openDoc('privacy');sa.appendChild(r2)}
+  sa.insertAdjacentHTML('beforeend',`<details class="cfgrow det"><summary><div class="ct"><b>${tr('cfg.priv')}</b><small>${tr('cfg.priv.d')}</small></div><span class="chev"></span></summary><div class="dtx">
+<p>${tr('cfg.priv.p1')}</p>
+<p>${tr('cfg.priv.p2')}</p>
+<p>${tr('cfg.priv.p3')}</p></div></details>`);
+  sa.insertAdjacentHTML('beforeend',`<details class="cfgrow det"><summary><div class="ct"><b>${tr('cfg.cred')}</b><small>${tr('cfg.cred.d')}</small></div><span class="chev"></span></summary><div class="dtx">
+<p>${tr('cfg.cred.p1')}</p>
+<ul><li>${tr('cfg.cred.l1')}</li><li>${tr('cfg.cred.l2')}</li><li>${tr('cfg.cred.l3')}</li><li>${tr('cfg.cred.l4')}</li><li>${tr('cfg.cred.l5')}</li></ul>
+<p>${tr('cfg.cred.fonts')}</p><p class="cver">G-STUDIO v${APPV}</p></div></details>`);
   box.appendChild(sa);
   $('#cfgBkE').onclick=bkExport;$('#cfgBkR').onclick=bkPick;
-  $('#cfgReset').onclick=()=>bkSheet('Voltar a Principal ao original','',
-    '<div class="bkmsg warn"><b>Atenção</b><span>Isso vai apagar seus loops M1 a M4, as cenas que você editou, os ajustes de efeitos e os tamanhos das linhas da tela Principal. Projetos salvos, gêneros criados e sons importados não são afetados.</span><span>Não dá para desfazer. Deseja continuar?</span></div>',
-    [{l:'Cancelar',f:bkClose},{l:'Voltar ao original',dz:true,f:cfgResetMain}]);
-  $('#cfgWipe').onclick=()=>bkSheet('Apagar tudo','',
-    '<div class="bkmsg warn"><b>Isso apagará todos os dados do G-STUDIO neste aparelho</b><span>Projetos salvos, gêneros criados, sons importados, gravações do microfone, pastas, favoritos e configurações. O app volta a ficar como recém-instalado.</span><span>Essa ação não pode ser desfeita. Se quiser guardar alguma coisa, exporte um backup antes.</span><span>Deseja continuar?</span></div>',
-    [{l:'Cancelar',f:bkClose},{l:'Fazer backup',f:bkExport},{l:'Apagar tudo',dz:true,f:cfgWipe}]);
+  $('#cfgReset').onclick=()=>bkSheet(tr('cfg.reset.title'),'',
+    '<div class="bkmsg warn"><b>'+tr('cfg.warn')+'</b><span>'+tr('cfg.reset.msg')+'</span><span>'+tr('cfg.reset.ask')+'</span></div>',
+    [{l:tr('cfg.cancel'),f:bkClose},{l:tr('cfg.reset.ok'),dz:true,f:cfgResetMain}]);
+  $('#cfgWipe').onclick=()=>bkSheet(tr('cfg.wipe'),'',
+    '<div class="bkmsg warn"><b>'+tr('cfg.wipe.head')+'</b><span>'+tr('cfg.wipe.msg')+'</span><span>'+tr('cfg.wipe.undo')+'</span><span>'+tr('cfg.wipe.ask')+'</span></div>',
+    [{l:tr('cfg.cancel'),f:bkClose},{l:tr('cfg.wipe.bk'),f:bkExport},{l:tr('cfg.wipe'),dz:true,f:cfgWipe}]);
   $('#cfgTour').onclick=()=>{try{localStorage.removeItem('gstudio_tour_home');localStorage.removeItem('gstudio_tour_sess')}catch(e){}closeModal('cfgModal');if(document.body.classList.contains('in-session'))startTour('sess');else setTimeout(()=>startTour('home'),250)};
   updCfgBk();cfgSpace();
 }
-function updCfgBk(){const e=$('#cfgBk');if(!e)return;const t=+localStorage.getItem('gstudio_bkdate')||0;e.textContent=t?'Último backup: '+fmtDate(t):'Nenhum backup feito ainda'}
+function updCfgBk(){const e=$('#cfgBk');if(!e)return;const t=+localStorage.getItem('gstudio_bkdate')||0;e.textContent=t?tr('cfg.lastBk',{date:fmtDate(t)}):tr('cfg.noBk')}
 async function cfgSpace(){
   const e=$('#cfgSpace');if(!e)return;let snd=0,n=0,ls=0;
   try{(await idbEntries()).forEach(([k,v])=>{const s=v&&(v.byteLength||0);snd+=s;n++})}catch(_){}
   for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&(k.startsWith('gstudio_')||k.startsWith('looppads_')))ls+=(localStorage.getItem(k)||'').length*2}
-    e.textContent='Sons seus: '+(n?fmtMB(snd)+' em '+plural(n,'arquivo','arquivos'):'nenhum')+' · Projetos e ajustes: '+fmtMB(ls);
+    e.textContent=tr('cfg.space.snd',{v:n?tr('cfg.space.in',{size:fmtMB(snd),files:plural(n,tr('cfg.file1'),tr('cfg.fileN'))}):tr('cfg.space.none')})+' · '+tr('cfg.space.ls',{size:fmtMB(ls)});
 }
 function cfgResetMain(){
   if(playing)engine.send({type:'transport.stop'});

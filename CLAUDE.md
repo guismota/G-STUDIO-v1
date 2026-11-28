@@ -40,6 +40,7 @@ App de loops musicais (estilo live set). Hoje roda como PWA no iPad e no computa
 - As telas falam com o áudio só por `engine.send(...)` e `engine.on(...)`; comando ou evento novo entra primeiro em `src/engine/protocol.ts` e depois no tratamento em `src/engine/index.ts` (o `npm run typecheck` acusa se faltar).
 - Entrada de controles (toques, teclado, atalhos e, no futuro, MIDI) passa pelas ações de `src/input/actions.js`.
 - Cada gênero fica num arquivo em `src/genres/`.
+- Textos que aparecem na tela ficam nos dicionários de `src/i18n/` (português e inglês lado a lado) e entram no código por `tr('chave')`; no `index.html`, por `data-i18n`. O português tem que continuar idêntico.
 - Depois de mover código entre arquivos, rodar `node tools/fix-imports.mjs` (acerta imports e exports e acusa problemas).
 - Os testes de áudio rodam mudos e em 48 kHz: nunca tocar som pelos alto-falantes do Mac.
 
