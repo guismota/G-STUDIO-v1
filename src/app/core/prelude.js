@@ -27,6 +27,8 @@ let bpm=124,playing=false,step=0,bar=0,nextTime=0,timer=null,cur=-1,curBar=0,las
 const uiQ=[];
 const K={mv:.8,fv:1,dv:0,sc:.5};
 let msgTxt='',msgT=null;
-function flash(m){/* o visor mostra só o gênero; avisos de algo que não deu certo viram balão */if(/^(Sem |Adicione|Chama|Não |Nada pra|Escolha|Grave)/.test(m||'')&&typeof xToast==='function')xToast(m)}
+// o visor mostra só o gênero; avisos de algo que não deu certo viram balão. Quem chama diz se é aviso (warn = true);
+// sem essa indicação, vale o jeito antigo (pelo começo do texto em português), até todos os avisos serem traduzidos
+function flash(m,warn){if((warn===undefined?/^(Sem |Adicione|Chama|Não |Nada pra|Escolha|Grave)/.test(m||''):warn)&&typeof xToast==='function')xToast(m)}
 
 export { $, APPV, CFG, DEV, ICON, K, MET, bar, barOff, bpm, cur, curBar, flash, lastKey, m2f, nextTime, playing, saveCfg, step, tT0, timer, uiQ };

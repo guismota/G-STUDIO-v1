@@ -8,7 +8,7 @@ O app é feito de duas partes que só conversam por mensagens: as **telas** (HTM
 |---|---|
 | `index.html` | Estrutura da página e o script de compatibilidade ES5 (inline, roda antes de tudo, até em navegador antigo). |
 | `src/main.js` | Ponto de entrada: carrega `src/app/all.js`. |
-| `src/i18n/` | Idiomas: `index.js` (escolha do idioma e a função `tr`) e um dicionário por área (`settings.js`, `welcome.js`, `docs.js`, `home.js`, `explore.js`...), com o português e o inglês lado a lado. |
+| `src/i18n/` | Idiomas: `index.js` (escolha do idioma e a função `tr`) e um dicionário por área (`settings.js`, `welcome.js`, `docs.js`, `home.js`, `explore.js`, `novo.js`...), com o português e o inglês lado a lado. |
 | `src/app/` | `all.js` (índice de todos os módulos, na ordem de carregamento), `late.js` (ponte para atribuições entre arquivos, da transição) e `core/` (utilidades e estado compartilhado). |
 | `src/engine/` | O motor: `protocol.ts` (o contrato), `index.ts` (a porta de entrada), contexto de áudio, limpeza de vozes, relógio, sintetizadores, amostras, efeitos, Remix FX, One Shots, prévia, gravação, microfone, notas e laço de quadros (posição e medidores). |
 | `src/genres/` | Um arquivo por gênero (`house.js`, `cumbia.js`...): andamento, tom, cenas, sons, loops, card, paleta, capa e símbolo. `notation.js` é a "linguagem" para escrever os loops; `styles.js` só monta a lista. |
@@ -27,6 +27,7 @@ O app é feito de duas partes que só conversam por mensagens: as **telas** (HTM
 - O app fala português e inglês. A escolha fica em `gstudio_lang` (`auto`, `pt` ou `en`) e não entra no backup.
 - `auto` segue o aparelho: português de qualquer país abre em português; os outros idiomas, em inglês. Quem já usava o app antes dos idiomas continua em português.
 - No código das telas: `tr('chave')`, ou `tr('chave', { nome: valor })` para preencher `{nome}`. No `index.html`: `data-i18n="chave"` (texto), `data-i18n-html` (texto com marcação) e `data-i18n-attr="title:chave"` (atributos) e `data-i18n-text` (troca só o texto de um botão que também tem ícone, sem mexer no ícone). Em português o HTML fica como está.
+- Avisos da sessão (`flash` em `src/app/core/prelude.js`): quem chama diz se é um aviso que aparece no balão (`flash(texto, true)`) ou não (`false`). Sem essa indicação vale o jeito antigo, que olha o começo do texto em português; os avisos ainda não traduzidos usam esse jeito até a área da Sessão.
 - Números com casa decimal: `fmtNum(valor, casas)` (vírgula em português, ponto em inglês). Datas: `fmtDay`.
 - As frases dos gêneros ficam no dicionário (`genre.<gênero>.desc`) e também no arquivo do gênero (`home.desc`), que é comparado com a 1.7.8.1; um teste confere que o português é o mesmo nos dois lugares.
 - A troca de idioma vale quando o app reabre (Ajustes oferece reabrir na hora).

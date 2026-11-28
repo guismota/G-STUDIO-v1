@@ -80,6 +80,7 @@ export declare const TX_COMMON: any;
 export declare const TX_DOCS: any;
 export declare const TX_EXPLORE: any;
 export declare const TX_HOME: any;
+export declare const TX_NOVO: any;
 export declare const TX_SETTINGS: any;
 export declare const TX_WELCOME: any;
 export declare const TYPES: any;

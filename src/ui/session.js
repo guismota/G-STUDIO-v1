@@ -1,5 +1,5 @@
 import { LATE } from '../app/late.js';
-import { $, ALL, CFG, HW, ICON, LAY, LN, STYLES, SW, act, cols, editMode, engine, flash, getPat, makeKnob, openClipEditor, openExplore, openPicker, refreshFx, removeLane, saveLay, screen, style } from '../app/all.js';
+import { $, ALL, CFG, HW, ICON, LAY, LN, STYLES, SW, act, cols, editMode, engine, flash, getPat, makeKnob, openClipEditor, openExplore, openPicker, refreshFx, removeLane, saveLay, screen, style, tr } from '../app/all.js';
 // ---------- Interface ----------
 function refreshPads(){
   cols.forEach(c=>c.padEls.forEach((el,pi)=>{
@@ -100,7 +100,7 @@ function buildSession(){
   colResizer(ru.querySelector('.rz-w'),'hw');colResizer(ru.querySelector('.rz-s'),'sw');
   const g=document.createElement('div');g.className='grid';g.id='grid';root.appendChild(g);
   const spec=[];let r=1;
-  [['Drums',cols.filter(c=>c.kind==='drum')],[screen==='novo'?'Sons':'Synth',cols.filter(c=>c.kind!=='drum')]].filter(x=>x[1].length).forEach(([label,ls],gi)=>{
+  [['Drums',cols.filter(c=>c.kind==='drum')],[screen==='novo'?tr('novo.sounds'):'Synth',cols.filter(c=>c.kind!=='drum')]].filter(x=>x[1].length).forEach(([label,ls],gi)=>{
     if(gi>0){spec.push('6px');r++}
     const gl=document.createElement('div');gl.className='gl';gl.textContent=label;gl.style.setProperty('--gc',label==='Drums'?'#ff9a3c':'#7d8bff');gl.style.gridRow=r+' / span '+ls.length;gl.style.gridColumn='1';g.appendChild(gl);
     ls.forEach(c=>{const ln=buildLane(c,cols.indexOf(c));ln.style.gridRow=String(r);ln.style.gridColumn='2';g.appendChild(ln);spec.push(c);r++});
@@ -109,10 +109,10 @@ function buildSession(){
     const nv=screen==='novo',op=nv?()=>openExplore(true):openPicker;
     if(!cols.length){
       const e=document.createElement('div');e.className='empty-state';e.style.gridColumn='1 / 3';
-      e.innerHTML=nv?'<b>Página em branco</b><span>Escolha sons do G-STUDIO, importe os seus ou grave pelo microfone.</span><button class="hw pri">Adicionar som</button>':'<b>Tela livre</b><span>Monta do zero, só com quem você quer na pista.</span><button class="hw pri">Chamar instrumento</button>';
+      e.innerHTML=nv?'<b>'+tr('novo.empty.h')+'</b><span>'+tr('novo.empty.d')+'</span><button class="hw pri">'+tr('novo.addSound')+'</button>':'<b>Tela livre</b><span>Monta do zero, só com quem você quer na pista.</span><button class="hw pri">Chamar instrumento</button>';
       e.querySelector('button').onclick=op;g.appendChild(e);spec.push('1fr');
     }else{
-      const a=document.createElement('button');a.className='addrow';a.textContent=nv?'+ Adicionar som':'+ Adicionar instrumento';a.style.gridColumn='2';a.style.gridRow=String(r);a.onclick=op;g.appendChild(a);spec.push('40px');
+      const a=document.createElement('button');a.className='addrow';a.textContent=nv?tr('novo.addRow'):'+ Adicionar instrumento';a.style.gridColumn='2';a.style.gridRow=String(r);a.onclick=op;g.appendChild(a);spec.push('40px');
     }
   }
   g._spec=spec;layoutRows();applyCols();refreshPads();refreshFx();

@@ -1,4 +1,4 @@
-import { $, LANG, closeModal, engine, fmtDate, idb, idbDo, idbPut, playing, two } from '../app/all.js';
+import { $, LANG, closeModal, engine, fmtDate, idb, idbDo, idbPut, playing, tr, two } from '../app/all.js';
 // ---------- Backup: tudo num arquivo (projetos, gêneros criados, biblioteca, sons do usuário) ----------
 const BK={file:null,data:null,busy:false};
 // fora do backup: o que é do aparelho (tour visto, boas-vindas, aceite dos termos e o idioma)
@@ -15,7 +15,7 @@ function bkCounts(ls,nf){
   return {proj:Array.isArray(pr)?pr.length:0,gen:Array.isArray(ug)?ug.length:0,snd:lb&&Array.isArray(lb.items)?lb.items.length:0,files:nf};
 }
 const plural=(n,a,b)=>n+' '+(n===1?a:b);
-const bkSummary=c=>[plural(c.proj,'projeto','projetos'),plural(c.gen,'gênero criado','gêneros criados'),plural(c.snd,'som seu','sons seus')].join(' · ');
+const bkSummary=c=>[['proj',c.proj],['gen',c.gen],['snd',c.snd]].map(([k,n])=>tr('bk.'+k+(n===1?'1':'N'),{n})).join(' · ');
 function bkSheet(title,info,body,btns){
   $('#bkTitle').textContent=title;$('#bkInfo').textContent=info||'';$('#bkBody').innerHTML='';
   if(typeof body==='string')$('#bkBody').innerHTML=body;else if(body)$('#bkBody').appendChild(body);
@@ -26,7 +26,7 @@ function bkSheet(title,info,body,btns){
 const bkClose=()=>{if(!BK.busy){closeModal('bkModal');BK.file=null;BK.data=null}};
 async function bkExport(){
   if(BK.busy)return;BK.busy=true;
-  bkSheet('Exportar backup','Preparando…','<div class="bkmsg"><i class="bkspin"></i><span>Juntando projetos, gêneros e sons…</span></div>',[]);
+  bkSheet(tr('bk.exportTitle'),tr('bk.preparing'),'<div class="bkmsg"><i class="bkspin"></i><span>'+tr('bk.gathering')+'</span></div>',[]);
   try{
     const ls={};bkKeys().forEach(k=>{ls[k]=localStorage.getItem(k)});
     const ent=await idbEntries(),files={};let raw=0;
@@ -37,11 +37,11 @@ async function bkExport(){
     try{localStorage.setItem('gstudio_bkdate',String(Date.now()))}catch(e){}
     BK.busy=false;updBkInfo();
     const c=bkCounts(ls,Object.keys(files).length),canSh=!!(navigator.canShare&&navigator.canShare({files:[BK.file]}));
-    bkSheet('Backup pronto',fmtMB(BK.file.size),
-      '<div class="bkmsg"><b>'+bkSummary(c)+'</b><span>'+(canSh?'Toque em Salvar e escolha "Salvar em Arquivos", AirDrop ou onde preferir. Guarde fora do aparelho para não perder.':'O arquivo vai para a pasta de downloads. Guarde fora do aparelho para não perder.')+'</span></div>',
-      [{l:'Fechar',f:bkClose},{l:canSh?'Salvar':'Baixar arquivo',pri:true,f:async()=>{
+    bkSheet(tr('bk.ready'),fmtMB(BK.file.size),
+      '<div class="bkmsg"><b>'+bkSummary(c)+'</b><span>'+tr(canSh?'bk.share':'bk.downloads')+'</span></div>',
+      [{l:tr('ui.close'),f:bkClose},{l:tr(canSh?'proj.saveBtn':'bk.dl'),pri:true,f:async()=>{
         if(canSh){try{await navigator.share({files:[BK.file],title:BK.file.name})}catch(e){if(e&&e.name==='AbortError')return;dl0(BK.file)}}else dl0(BK.file)}}]);
-  }catch(e){BK.busy=false;bkSheet('Exportar backup','','<div class="bkmsg"><b>Não deu para gerar o backup</b><span>'+String(e&&e.message||e).slice(0,120)+'</span></div>',[{l:'Fechar',pri:true,f:bkClose}])}
+  }catch(e){BK.busy=false;bkSheet(tr('bk.exportTitle'),'','<div class="bkmsg"><b>'+tr('bk.fail')+'</b><span>'+String(e&&e.message||e).slice(0,120)+'</span></div>',[{l:tr('ui.close'),pri:true,f:bkClose}])}
 }
 function dl0(f){const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
 function bkPick(){const i=$('#bkFile');i.value='';i.click()}
@@ -49,11 +49,11 @@ async function bkRead(f){
   if(!f)return;
   let d=null;try{d=JSON.parse(await f.text())}catch(e){}
   if(!d||d.app!=='G-STUDIO'||d.kind!=='backup'||!d.ls||typeof d.ls!=='object'){
-    bkSheet('Restaurar backup','','<div class="bkmsg"><b>Esse arquivo não é um backup do G-STUDIO</b><span>Escolha o arquivo .json que o app gerou em Exportar backup.</span></div>',[{l:'Escolher outro',f:bkPick},{l:'Fechar',pri:true,f:bkClose}]);return}
+    bkSheet(tr('bk.restoreTitle'),'','<div class="bkmsg"><b>'+tr('bk.notBackup.h')+'</b><span>'+tr('bk.notBackup.d')+'</span></div>',[{l:tr('bk.pickOther'),f:bkPick},{l:tr('ui.close'),pri:true,f:bkClose}]);return}
   BK.data=d;const c=bkCounts(d.ls,Object.keys(d.files||{}).length),when=d.date?fmtDate(Date.parse(d.date)):'';
-  bkSheet('Restaurar backup',when?'Feito em '+when:'',
-    '<div class="bkmsg"><b>'+bkSummary(c)+'</b><span><em>Juntar</em> mantém o que já está neste aparelho e acrescenta o que vem do backup. <em>Substituir</em> apaga tudo daqui e deixa igual ao backup.</span></div>',
-    [{l:'Cancelar',f:bkClose},{l:'Substituir tudo',danger:true,id:'bkRep',f:e=>{const b=e.currentTarget;if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='Certeza? Apaga tudo';return}bkApply('replace')}},{l:'Juntar',pri:true,f:()=>bkApply('merge')}]);
+  bkSheet(tr('bk.restoreTitle'),when?tr('bk.madeOn',{date:when}):'',
+    '<div class="bkmsg"><b>'+bkSummary(c)+'</b><span>'+tr('bk.mergeInfo')+'</span></div>',
+    [{l:tr('ui.cancel'),f:bkClose},{l:tr('bk.replaceAll'),danger:true,id:'bkRep',f:e=>{const b=e.currentTarget;if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent=tr('bk.sureAll');return}bkApply('replace')}},{l:tr('bk.merge'),pri:true,f:()=>bkApply('merge')}]);
 }
 function bkMergeLs(k,inc,cur){
   const P=x=>{try{return JSON.parse(x)}catch(e){return null}};
@@ -74,7 +74,7 @@ function bkMergeLs(k,inc,cur){
 async function bkApply(mode){
   const d=BK.data;if(!d||BK.busy)return;BK.busy=true;
   if(playing)engine.send({type:'transport.stop'});
-  bkSheet('Restaurar backup','Restaurando…','<div class="bkmsg"><i class="bkspin"></i><span>Gravando sons e projetos neste aparelho…</span></div>',[]);
+  bkSheet(tr('bk.restoreTitle'),tr('bk.restoring'),'<div class="bkmsg"><i class="bkspin"></i><span>'+tr('bk.writing')+'</span></div>',[]);
   try{
     if(mode==='replace'){await idbDo('readwrite',st=>st.clear())}
     const have=new Set(mode==='merge'?(await idbEntries()).map(e=>e[0]):[]);
@@ -82,11 +82,11 @@ async function bkApply(mode){
     if(mode==='replace'){bkKeys().forEach(k=>localStorage.removeItem(k));Object.entries(d.ls).forEach(([k,v])=>{if(typeof v==='string'&&!BK_SKIP(k))localStorage.setItem(k,v)})}
     else Object.entries(d.ls).forEach(([k,v])=>{if(typeof v!=='string'||BK_SKIP(k)||k==='gstudio_bkdate')return;const nv=bkMergeLs(k,v,localStorage.getItem(k));if(nv!=null)localStorage.setItem(k,nv)});
     localStorage.setItem('gstudio_onboarded','1');
-    bkSheet('Backup restaurado','','<div class="bkmsg"><b>Tudo certo</b><span>O app vai reabrir para carregar tudo.</span></div>',[]);
+    bkSheet(tr('bk.restored'),'','<div class="bkmsg"><b>'+tr('bk.ok.h')+'</b><span>'+tr('bk.ok.d')+'</span></div>',[]);
     setTimeout(()=>location.reload(),1100);
-  }catch(e){BK.busy=false;bkSheet('Restaurar backup','','<div class="bkmsg"><b>Não deu para restaurar</b><span>'+(e&&e.name==='QuotaExceededError'?'Falta espaço no aparelho. Libere espaço e tente de novo.':String(e&&e.message||e).slice(0,120))+'</span></div>',[{l:'Fechar',pri:true,f:bkClose}])}
+  }catch(e){BK.busy=false;bkSheet(tr('bk.restoreTitle'),'','<div class="bkmsg"><b>'+tr('bk.restoreFail')+'</b><span>'+(e&&e.name==='QuotaExceededError'?tr('bk.noSpace'):String(e&&e.message||e).slice(0,120))+'</span></div>',[{l:tr('ui.close'),pri:true,f:bkClose}])}
 }
-function updBkInfo(){const t=+localStorage.getItem('gstudio_bkdate')||0;$('#bkLast').textContent=t?'Último backup: '+fmtDate(t):'Nenhum backup feito ainda'}
+function updBkInfo(){const t=+localStorage.getItem('gstudio_bkdate')||0;$('#bkLast').textContent=t?tr('bk.last',{date:fmtDate(t)}):tr('bk.never')}
 $('#bkExport').onclick=bkExport;$('#bkImport').onclick=bkPick;
 $('#bkFile').onchange=e=>bkRead(e.target.files&&e.target.files[0]);
 $('#bkModal').addEventListener('click',e=>{if(e.target.id==='bkModal')bkClose()});

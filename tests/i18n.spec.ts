@@ -308,6 +308,124 @@ test.describe('idiomas', () => {
     for (const k of Object.keys(pt)) expect(en[k].filter(i => !pt[k].includes(i)), `texto saindo da caixa (${k})`).toEqual([]);
   });
 
+  // passa por várias partes de uma tela, em português e depois em inglês: em inglês, nada de português e nenhum texto
+  // saindo da caixa além dos que já saem em português (o que sai em português, em qualquer passo, fica fora da conta)
+  type Step = (en: boolean) => Promise<void>;
+  async function bothLangs(page: Page, info: any, walk: (check: (root: string, shotName?: string) => Promise<void>, en: boolean) => Promise<void>, seed = {}) {
+    await openFrozen(page, info, seed);
+    const ptOver: Record<string, Set<number>> = {};
+    await walk(async root => { const s = ptOver[root] || (ptOver[root] = new Set()); (await overflowing(page, root)).forEach(i => s.add(i)) }, false);
+    await page.evaluate(() => localStorage.setItem('gstudio_lang', 'en'));
+    await page.reload();
+    await page.clock.runFor(4000);
+    expect(await gs(page, 'lang')).toBe('en');
+    await walk(async (root, shotName) => {
+      if (shotName) await shot(page, shotName);
+      expect(leftovers(await page.locator(root).innerText()), `português sobrando em ${root}`).toEqual([]);
+      const s = ptOver[root] || new Set();
+      expect((await overflowing(page, root)).filter(i => !s.has(i)), `texto saindo da caixa em ${root}`).toEqual([]);
+    }, true);
+  }
+
+  test('Projetos e backup em inglês: sem português, nada saindo da caixa e capturas', async ({ page }, info) => {
+    await bothLangs(page, info, async (check, en) => {
+      const sheet = '#bkModal', foot = (t: string) => page.locator('#bkFoot button', { hasText: t });
+      // lista de projetos (vazia na primeira volta)
+      await page.locator('#projOpen').click();
+      await page.clock.runFor(500);
+      await check('#projList');
+      await page.locator('#plClose').click();
+      // salvar um projeto pela sessão
+      await gs(page, 'enterGenre', 'house');
+      await page.clock.runFor(1500);
+      await page.locator('#saveBtn').click();
+      await page.clock.runFor(400);
+      await expect(page.locator('#projSave')).toHaveClass(/open/);
+      await check('#projSave', en ? 'en-salvar-projeto.png' : undefined);
+      await page.locator('#psSave').click();
+      await page.clock.runFor(400);
+      await gs(page, 'goHome');
+      await page.clock.runFor(1500);
+      await page.locator('#projOpen').click();
+      await page.clock.runFor(500);
+      await expect(page.locator('#plItems .prow')).not.toHaveCount(0);
+      await check('#projList', en ? 'en-projetos.png' : undefined);
+      // apagar pede confirmação
+      await page.locator('#plItems .prow [data-a="del"]').first().click();
+      await expect(page.locator('#plItems .prow [data-a="del"]').first()).toHaveText(en ? 'Sure?' : 'Certeza?');
+      await check('#projList');
+      await page.clock.runFor(3000);
+      // exportar backup
+      await page.locator('#bkExport').click();
+      await expect(page.locator('#bkTitle')).toHaveText(en ? 'Backup ready' : 'Backup pronto');
+      await check(sheet);
+      await foot(en ? 'Close' : 'Fechar').click();
+      // restaurar: arquivo certo (com a confirmação de substituir) e arquivo errado
+      await page.setInputFiles('#bkFile', 'tests/fixtures/backup-1.7.8.1.json');
+      await expect(page.locator('#bkRep')).toBeVisible();
+      await page.locator('#bkRep').click();
+      await expect(page.locator('#bkRep')).toHaveClass(/armed/);
+      await check(sheet, en ? 'en-restaurar-backup.png' : undefined);
+      await foot(en ? 'Cancel' : 'Cancelar').click();
+      await page.setInputFiles('#bkFile', 'tests/fixtures/som-usuario.wav');
+      await expect(page.locator('#bkTitle')).toHaveText(en ? 'Restore backup' : 'Restaurar backup');
+      await check(sheet);
+      await page.locator('#bkFoot button').last().click();
+      await page.locator('#plClose').click();
+    });
+  });
+
+  test('Criar novo em inglês: sem português, nada saindo da caixa e capturas', async ({ page }, info) => {
+    await bothLangs(page, info, async (check, en) => {
+      await gs(page, 'novoEnter');
+      await page.clock.runFor(1500);
+      // página em branco
+      await expect(page.locator('#grid .empty-state')).toBeVisible();
+      await check('#grid .empty-state', en ? 'en-criar-novo.png' : undefined);
+      // tom da página
+      await page.locator('#nvKey').dispatchEvent('click');
+      await page.clock.runFor(300);
+      await expect(page.locator('#nvKeyDlg')).toHaveClass(/open/);
+      await check('#nvKeyDlg', en ? 'en-tom-da-pagina.png' : undefined);
+      if (en) await expect(page.locator('#nvKeyDlg .nkr button').first()).toHaveText('C');
+      await page.locator('#nvKeyOk').click();
+      // adicionar um som curto pelo Explorar: ganha os padrões prontos
+      await page.locator('#grid .empty-state button').click();
+      await page.clock.runFor(900);
+      await expect(page.locator('#explore')).toHaveClass(/pick/);
+      await page.locator('#xList .xrow .xadd1').first().dispatchEvent('click');
+      await page.clock.runFor(300);
+      await check('#xToast');
+      await page.locator('#xDone').click();
+      await page.clock.runFor(900);
+      await expect(page.locator('#grid')).toContainText(en ? '1 per cycle' : '1 por ciclo');
+      await check('#grid .addrow');
+      await check('#grid .gl');
+      // salvar como gênero: menu do disquete e a janela
+      await page.locator('#saveBtn').click();
+      await page.clock.runFor(300);
+      await check('#xMenu');
+      await page.locator('#xMenu button').nth(1).click();
+      await page.clock.runFor(300);
+      await expect(page.locator('#ugDlg')).toHaveClass(/open/);
+      await check('#ugDlg', en ? 'en-salvar-genero.png' : undefined);
+      await page.locator('#ugName').fill(en ? 'Test EN' : 'Teste PT');
+      await page.locator('#ugOk').click();
+      await page.clock.runFor(300);
+      await check('#xToast');
+      // menu do gênero criado
+      const ug = await gs<any[]>(page, 'ugen');
+      await gs(page, 'enterUgen', ug[ug.length - 1].id);
+      await page.clock.runFor(1500);
+      await page.locator('#ugMenuBtn').dispatchEvent('click');
+      await page.clock.runFor(300);
+      await check('#xMenu');
+      await page.mouse.click(5, 5);
+      await gs(page, 'goHome');
+      await page.clock.runFor(1500);
+    });
+  });
+
   // a tela de abertura (logo) cobre tudo desde o primeiro quadro; quando ela sai, os textos já estão traduzidos
   test('sem piscar português ao abrir em inglês', async ({ page }, info) => {
     test.skip(!isMainView(info), 'roda no tamanho principal');

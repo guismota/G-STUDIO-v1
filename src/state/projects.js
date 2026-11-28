@@ -1,5 +1,5 @@
 import { LATE } from '../app/late.js';
-import { $, ALL, FREE, FX, FXKEYS, K, LANG, NOVO, NOVO_STY, NV, OS, SC, STYLES, TYPES, bpm, engine, enterGenre, flash, freeN, fxSyncAll, kFiltK, kMstK, kPump, makeLane, novoFill, novoSer, playing, refreshFx, saveAsGenre, saveFree, saveFx, saveNovo, saveOs, saveScenes, saveUser, screen, setBpm, setScreen, showXMenu, style, ugenList, updOsUI, userPats } from '../app/all.js';
+import { $, ALL, FREE, FX, FXKEYS, K, LANG, NOVO, NOVO_STY, NV, OS, SC, STYLES, TYPES, bpm, engine, enterGenre, flash, freeN, fxSyncAll, kFiltK, kMstK, kPump, makeLane, novoFill, novoSer, playing, refreshFx, saveAsGenre, saveFree, saveFx, saveNovo, saveOs, saveScenes, saveUser, screen, setBpm, setScreen, showXMenu, style, tr, ugenList, updOsUI, userPats } from '../app/all.js';
 // ---------- Projetos: guardar e abrir ideias com nome ----------
 const PROJ={list:[],cur:null};
 (()=>{try{const a=JSON.parse(localStorage.getItem('gstudio_projects'));if(Array.isArray(a))PROJ.list=a.filter(x=>x&&x.id&&x.data)}catch(e){}
@@ -20,7 +20,7 @@ function restore(d){
   Object.keys(userPats).forEach(k=>delete userPats[k]);Object.assign(userPats,d.user||{});saveUser();LATE.userVer++;
   const ok8=a=>Array.isArray(a)&&a.length===8?a:Array(8).fill(null);
   SC.main=ok8(d.scenes&&d.scenes.main);SC.free=ok8(d.scenes&&d.scenes.free);SC.novo=ok8(d.scenes&&d.scenes.novo);saveScenes();
-  if(d.novo){novoFill({nv:d.novo.nv,lanes:d.novo.lanes,scenes:SC.novo},'draft');NOVO_STY.name='Criar novo';saveNovo()}
+  if(d.novo){novoFill({nv:d.novo.nv,lanes:d.novo.lanes,scenes:SC.novo},'draft');NOVO_STY.name=tr('home.new');saveNovo()}
   FREE.length=0;LATE.freeN=d.free?d.free.n|0:0;((d.free&&d.free.lanes)||[]).forEach(l=>{if(l&&TYPES[l.type])FREE.push(makeLane(l.type,l.key,l.name))});saveFree();
   ALL().forEach(l=>{const T=TYPES[l.type];l.vol=T.vol;l.muted=false});
   (d.mix||[]).forEach(m=>{const l=ALL().find(x=>x.key===m.key);if(l){l.vol=Math.max(0,Math.min(1.5,+m.vol||0));l.muted=!!m.muted}});
@@ -40,26 +40,26 @@ function storeProject(asNew){
   Object.assign(pr,{name,style,bpm,updated:Date.now(),data:snapshot()});
   PROJ.list.sort((a,b)=>b.updated-a.updated);PROJ.cur=pr.id;
   closeModal('projSave');updProjN();
-  flash(saveProjList()?'Salvo: '+name:'Sem espaço pra salvar. Apaga algum projeto');
+  {const ok=saveProjList();flash(ok?tr('proj.saved',{name}):tr('proj.noSpace'),!ok)}
 }
 function openProjSave(){
   const c=curProj();
   $('#psName').value=c?c.name:STYLES[style].name+' '+fmtDate(Date.now());
-  $('#psInfo').textContent=c?'Editando "'+c.name+'"':'Projeto novo';
-  $('#psNew').style.display=c?'':'none';$('#psSave').textContent=c?'Salvar por cima':'Salvar';
+  $('#psInfo').textContent=c?tr('proj.editing',{name:c.name}):tr('proj.new');
+  $('#psNew').style.display=c?'':'none';$('#psSave').textContent=tr(c?'proj.overwrite':'proj.saveBtn');
   $('#projSave').classList.add('open');setTimeout(()=>{try{$('#psName').select()}catch(e){}},60);
 }
 function closeModal(id){$('#'+id).classList.remove('open')}
 function updProjN(){const n=PROJ.list.length;$('#projN').textContent=n?String(n):''}
 function renderProjList(){
-  const box=$('#plItems');box.innerHTML='';$('#plCount').textContent=PROJ.list.length?PROJ.list.length+(PROJ.list.length>1?' salvos':' salvo'):'';
-  if(!PROJ.list.length){box.innerHTML='<div class="pempty"><b>Nada salvo ainda</b><span>Abre um gênero, monta sua ideia e toca no disquete pra salvar.</span></div>';return}
+  const box=$('#plItems');box.innerHTML='';$('#plCount').textContent=PROJ.list.length?tr(PROJ.list.length>1?'proj.countN':'proj.count1',{n:PROJ.list.length}):'';
+  if(!PROJ.list.length){box.innerHTML='<div class="pempty"><b>'+tr('proj.empty.h')+'</b><span>'+tr('proj.empty.d')+'</span></div>';return}
   PROJ.list.forEach(pr=>{
     const r=document.createElement('div');r.className='prow'+(pr.id===PROJ.cur?' cur':'');
-    r.innerHTML='<div class="pinfo"><b></b><small></small></div><div class="pacts"><button class="hw pri" data-a="open">Abrir</button><button class="hw" data-a="ren">Renomear</button><button class="hw danger" data-a="del">Apagar</button></div>';
+    r.innerHTML='<div class="pinfo"><b></b><small></small></div><div class="pacts"><button class="hw pri" data-a="open">'+tr('proj.open')+'</button><button class="hw" data-a="ren">'+tr('x.rename')+'</button><button class="hw danger" data-a="del">'+tr('x.delete')+'</button></div>';
     r.querySelector('b').textContent=pr.name;
-    r.querySelector('small').textContent=(STYLES[pr.style]?STYLES[pr.style].name:'')+' · '+pr.bpm+' BPM · '+fmtDate(pr.updated)+(pr.id===PROJ.cur?' · aberto':'');
-    r.querySelector('[data-a=open]').onclick=()=>{closeModal('projList');closeModal('projSave');PROJ.cur=pr.id;saveProjList();restore(pr.data);flash('Abriu: '+pr.name)};
+    r.querySelector('small').textContent=(STYLES[pr.style]?STYLES[pr.style].name:'')+' · '+pr.bpm+' BPM · '+fmtDate(pr.updated)+(pr.id===PROJ.cur?' · '+tr('proj.isOpen'):'');
+    r.querySelector('[data-a=open]').onclick=()=>{closeModal('projList');closeModal('projSave');PROJ.cur=pr.id;saveProjList();restore(pr.data);flash(tr('proj.opened',{name:pr.name}),false)};
     r.querySelector('[data-a=ren]').onclick=()=>{
       const inf=r.querySelector('.pinfo');inf.innerHTML='<input class="pinput small" maxlength="40">';const i=inf.querySelector('input');i.value=pr.name;i.focus();i.select();
       const done=()=>{const v=i.value.trim().slice(0,40);if(v){pr.name=v;saveProjList()}renderProjList()};
@@ -67,14 +67,14 @@ function renderProjList(){
     };
     const del=r.querySelector('[data-a=del]');let armed=null;
     del.onclick=()=>{
-      if(!armed){del.textContent='Certeza?';del.classList.add('armed');armed=setTimeout(()=>{armed=null;del.textContent='Apagar';del.classList.remove('armed')},2600);return}
+      if(!armed){del.textContent=tr('proj.sure');del.classList.add('armed');armed=setTimeout(()=>{armed=null;del.textContent=tr('x.delete');del.classList.remove('armed')},2600);return}
       clearTimeout(armed);PROJ.list=PROJ.list.filter(x=>x.id!==pr.id);if(PROJ.cur===pr.id)PROJ.cur=null;saveProjList();updProjN();renderProjList();
     };
     box.appendChild(r);
   });
 }
 function openProjList(){renderProjList();$('#projList').classList.add('open')}
-$('#saveBtn').onclick=e=>{if(document.body.classList.contains('novo')){const draft=!ugenList().some(x=>x.id===NV.ctx);showXMenu(e.currentTarget,[{l:'Salvar projeto',f:openProjSave},{l:draft?'Salvar como gênero':'Salvar como novo gênero',f:saveAsGenre}])}else openProjSave()};
+$('#saveBtn').onclick=e=>{if(document.body.classList.contains('novo')){const draft=!ugenList().some(x=>x.id===NV.ctx);showXMenu(e.currentTarget,[{l:tr('proj.save'),f:openProjSave},{l:tr(draft?'novo.saveGenre':'novo.saveNewGenre'),f:saveAsGenre}])}else openProjSave()};
 $('#psSave').onclick=()=>storeProject(false);$('#psNew').onclick=()=>storeProject(true);
 $('#psCancel').onclick=()=>closeModal('projSave');$('#psList').onclick=()=>{closeModal('projSave');openProjList()};
 $('#psName').onkeydown=e=>{if(e.key==='Enter')storeProject(false)};

@@ -1,7 +1,7 @@
 import { LATE } from '../app/late.js';
-import { $, CFG, LASTK, MODE_N, NOTE_PT, NOVO, NV, SC, STYLES, TYPES, UGEN, XCATC, bpm, buildSession, engine, flash, goHome, histPush, laneDefs, makeLane, openNvKey, playing, previewPlay, refreshSlots, saveUser, screen, setScreen, setStyle, showXMenu, stopPreview, updNvKey, userPats, xAsk, xToast } from '../app/all.js';
+import { $, CFG, LASTK, MODE_N, NOTE_PT, NOVO, NV, SC, STYLES, TYPES, UGEN, XCATC, bpm, buildSession, engine, flash, goHome, histPush, laneDefs, makeLane, openNvKey, playing, previewPlay, refreshSlots, saveUser, screen, setScreen, setStyle, showXMenu, stopPreview, tr, updNvKey, userPats, xAsk, xToast } from '../app/all.js';
 // ---------- Criar novo: estado ----------
-const NOVO_STY=STYLES.novo={name:'Criar novo',bpm:124,swing:0,key:{root:9,mode:'minor'},snd:STYLES.house.snd,p:{},novo:true};
+const NOVO_STY=STYLES.novo={name:tr('home.new'),bpm:124,swing:0,key:{root:9,mode:'minor'},snd:STYLES.house.snd,p:{},novo:true};
 Object.keys(TYPES).forEach(t=>{NOVO_STY.p[t]=[]});
 function novoSer(c){return {key:c.key,type:c.type,name:c.name,src:c.src||null,smp:c.smp||null,cat:c.cat||null,lbpm:c.lbpm||null,bars:c.bars||null,h:c.hh||null}}
 function novoLane(o){
@@ -30,7 +30,7 @@ function novoFill(data,cx){
 function novoLoadDraft(){
   let j=null;try{j=JSON.parse(localStorage.getItem('gstudio_novo'))}catch(e){}
   let sc=j&&j.scenes;if(!sc){try{const k=JSON.parse(localStorage.getItem('gstudio_scenes'));sc=k&&k.novo}catch(e){}}
-  novoFill({nv:j&&j.nv,lanes:j&&j.lanes,scenes:sc,mix:j&&j.mix},'draft');NOVO_STY.name='Criar novo';
+  novoFill({nv:j&&j.nv,lanes:j&&j.lanes,scenes:sc,mix:j&&j.mix},'draft');NOVO_STY.name=tr('home.new');
 }
 function loadNovo(){novoLoadDraft();LATE.UGEN=ugenList()}
 function saveNovo(){
@@ -42,7 +42,7 @@ function saveNovo(){
 }
 // ---------- gêneros criados pelo usuário ----------
 function ugenList(){if(typeof UGEN!=='undefined'&&Array.isArray(UGEN))return UGEN;let a=null;try{a=JSON.parse(localStorage.getItem('gstudio_ugen'))}catch(e){}return Array.isArray(a)?a:[]}
-function saveUgens(){try{localStorage.setItem('gstudio_ugen',JSON.stringify(UGEN||[]))}catch(e){xToast('Sem espaço para salvar o gênero')}}
+function saveUgens(){try{localStorage.setItem('gstudio_ugen',JSON.stringify(UGEN||[]))}catch(e){xToast(tr('novo.noSpace'))}}
 function ugenStingKey(g){const l=(g.lanes||[]).find(x=>x.src);return l?l.src:'novo'}
 function ugenPlan(g){
   const sc=(g.scenes||[]).filter(Boolean).slice(0,4);
@@ -74,7 +74,7 @@ function enterUgen(id){
   openNovoSession();
 }
 function saveAsGenre(){
-  if(!NOVO.length){flash('Adicione pelo menos um som antes');return}
+  if(!NOVO.length){flash(tr('novo.needSound'),true);return}
   $('#ugName').value='';$('#ugDesc').value='';$('#ugDlg').classList.add('open');setTimeout(()=>{try{$('#ugName').focus()}catch(e){}},60);
 }
 function saveAsGenreGo(){
@@ -89,17 +89,17 @@ function saveAsGenreGo(){
   LATE.UGEN=ugenList();UGEN.push({id,name,desc,created:Date.now(),nv:{root:NV.root,mode:NV.mode,auto:NV.auto,bpm:NV.bpm,n:lanes.length},lanes,pats,scenes,mix});saveUgens();
   NOVO.forEach(c=>{engine.send({type:'lane.stopSource',lane:c.key});delete userPats[c.key]});NOVO.length=0;SC.novo=Array(8).fill(null);saveNovo();saveUser();
   $('#ugDlg').classList.remove('open');buildSession();refreshSlots();
-  flash(name+' está na tela inicial');xToast('Gênero salvo: '+name+'. Ele está na tela inicial.');
+  flash(tr('novo.onHome',{name}),false);xToast(tr('novo.saved',{name}));
 }
-function nvKeyLbl(){return 'Mudar o tom ('+NOTE_PT[NV.root]+' '+MODE_N[NV.mode]+')'}
+function nvKeyLbl(){return tr('novo.key.change',{key:NOTE_PT[NV.root]+' '+MODE_N[NV.mode]})}
 function ugenMenu(anchor){
   const g=ugenList().find(x=>x.id===NV.ctx);
-  if(!g){showXMenu(anchor,[{sep:'Criar novo'},{l:nvKeyLbl(),f:openNvKey}]);return}
+  if(!g){showXMenu(anchor,[{sep:tr('home.new')},{l:nvKeyLbl(),f:openNvKey}]);return}
   showXMenu(anchor,[{sep:g.name},{l:nvKeyLbl(),f:openNvKey},
-    {l:'Renomear',f:()=>xAsk('Nome do gênero',g.name,v=>{if(!v)return;g.name=v.slice(0,18);NOVO_STY.name=g.name;saveUgens();flash('Agora se chama '+g.name)})},
-    {l:'Trocar a frase',f:()=>xAsk('Frase do gênero',g.desc||'',v=>{g.desc=(v||'').slice(0,44);saveUgens()})},
-    {l:'Apagar gênero',danger:true,f:()=>xAsk('Apagar o gênero "'+g.name+'"? Os sons da biblioteca continuam.',null,()=>{
-      LATE.UGEN=ugenList().filter(x=>x!==g);saveUgens();(g.lanes||[]).forEach(l=>delete userPats[l.key]);NV.ctx='x';goHome();},'Apagar')}]);
+    {l:tr('x.rename'),f:()=>xAsk(tr('novo.genreName'),g.name,v=>{if(!v)return;g.name=v.slice(0,18);NOVO_STY.name=g.name;saveUgens();flash(tr('novo.renamed',{name:g.name}),false)})},
+    {l:tr('novo.changeDesc'),f:()=>xAsk(tr('novo.descAsk'),g.desc||'',v=>{g.desc=(v||'').slice(0,44);saveUgens()})},
+    {l:tr('novo.delGenre'),danger:true,f:()=>xAsk(tr('novo.delGenreAsk',{name:g.name}),null,()=>{
+      LATE.UGEN=ugenList().filter(x=>x!==g);saveUgens();(g.lanes||[]).forEach(l=>delete userPats[l.key]);NV.ctx='x';goHome();},tr('x.delete'))}]);
 }
 function novoShift(g,K){K=K||NV;let d=((K.root-(STYLES[g].key||{root:9}).root)%12+12)%12;if(d>6)d-=12;return d}
 function novoPat(c,i){
@@ -113,8 +113,8 @@ function novoPat(c,i){
 }
 // padrões prontos para sons curtos
 function hitPats(h){
-  const P={tempo:{name:'4 por 4',len:16,data:[0,4,8,12]},contra:{name:'Contratempo',len:16,data:[2,6,10,14]},back:{name:'2 e 4',len:16,data:[4,12]},
-    once:{name:'1 por ciclo',len:32,data:[0]},perc:{name:'Balanço',len:16,data:[3,6,10,13]},sixt:{name:'16 avos',len:16,data:[0,2,4,6,8,10,12,14,1,5,9,13].sort((a,b)=>a-b)}};
+  const P={tempo:{name:tr('novo.hit.tempo'),len:16,data:[0,4,8,12]},contra:{name:tr('novo.hit.contra'),len:16,data:[2,6,10,14]},back:{name:tr('novo.hit.back'),len:16,data:[4,12]},
+    once:{name:tr('novo.hit.once'),len:32,data:[0]},perc:{name:tr('novo.hit.perc'),len:16,data:[3,6,10,13]},sixt:{name:tr('novo.hit.sixt'),len:16,data:[0,2,4,6,8,10,12,14,1,5,9,13].sort((a,b)=>a-b)}};
   const order={kick:['tempo','back','contra','once'],clap:['back','tempo','contra','once'],hat:['contra','sixt','tempo','once'],ohat:['contra','back','tempo','once'],
     perc:['perc','contra','back','once'],once:['once','tempo','back','contra']}[h]||['once','tempo','back','contra'];
   return order.map(k=>P[k]);

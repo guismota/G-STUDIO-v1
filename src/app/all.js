@@ -8,6 +8,7 @@ export * from '../i18n/welcome.js';
 export * from '../i18n/docs.js';
 export * from '../i18n/home.js';
 export * from '../i18n/explore.js';
+export * from '../i18n/novo.js';
 export * from '../i18n/index.js';
 export * from './core/prelude.js';
 export * from '../genres/notation.js';

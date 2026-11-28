@@ -116,14 +116,15 @@ function novoAdd(it){
 function enterNovo(){
   if(playing)engine.send({type:'transport.stop'});
   if(NV.ctx!=='draft')novoLoadDraft();
-  NOVO_STY.name='Criar novo';openNovoSession();
+  NOVO_STY.name=tr('home.new');openNovoSession();
 }
 // desfazer: abrir o Criar novo zera o histórico (estava em state/history.js; fica junto da função que modifica)
 {const en=enterNovo;enterNovo=function(){const r=en.apply(this,arguments);undoReset();return r}}
 
 // ---------- tom do Criar novo ----------
-const NOTE_PT=['Dó','Dó#','Ré','Mi♭','Mi','Fá','Fá#','Sol','Lá♭','Lá','Si♭','Si'],MODE_N={minor:'menor',dorian:'dórico',phrygian:'frígio'};
-function updNvKey(){const b=$('#nvKey');if(b)b.innerHTML='<small>Tom</small> '+NOTE_PT[NV.root]+' '+MODE_N[NV.mode]+(NV.auto?'':' <em>livre</em>')}
+// nomes das notas e dos modos no idioma do app (em português: Dó, Ré...; em inglês: C, D...)
+const NOTE_PT=tr('novo.notes').split(','),MODE_N={minor:tr('novo.mode.minor'),dorian:tr('novo.mode.dorian'),phrygian:tr('novo.mode.phrygian')};
+function updNvKey(){const b=$('#nvKey');if(b)b.innerHTML='<small>'+tr('novo.key.lbl')+'</small> '+NOTE_PT[NV.root]+' '+MODE_N[NV.mode]+(NV.auto?'':' <em>'+tr('novo.key.free')+'</em>')}
 function openNvKey(){
   const m=$('#nvKeyDlg'),r=m.querySelector('.nkr'),md=m.querySelector('.nkm');r.innerHTML='';md.innerHTML='';
   NOTE_PT.forEach((n,i)=>{const b=document.createElement('button');b.className='hw'+(i===NV.root?' on':'');b.textContent=n;b.onclick=()=>{NV.root=i;nvKeyApply()};r.appendChild(b)});
