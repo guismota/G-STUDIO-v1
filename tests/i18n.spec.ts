@@ -186,6 +186,36 @@ test.describe('idiomas', () => {
     await checkEnglish(page, '#onb', ptOnb);
   });
 
+  test('Termos de Uso e Política de Privacidade em inglês', async ({ page }, info) => {
+    await openFrozen(page, info, { onboarded: false, terms: false });
+    const openDoc = async (k: string) => { await page.locator(`#terms [data-doc="${k}"]`).click(); await page.clock.runFor(600) };
+    const closeDoc = async () => { await page.locator('#dvX').click(); await page.clock.runFor(400) };
+    await openDoc('terms');
+    const ptTerms = await overflowing(page, '#docv');
+    await closeDoc();
+    await openDoc('privacy');
+    const ptPriv = await overflowing(page, '#docv');
+    await page.evaluate(() => localStorage.setItem('gstudio_lang', 'en'));
+    await page.reload();
+    await page.clock.runFor(4000);
+    await expect(page.locator('#terms')).toHaveClass(/show/);
+    await openDoc('terms');
+    await expect(page.locator('#dvT')).toHaveText('Terms of Use');
+    await expect(page.locator('#dvB .dvm').first()).toHaveText('Version 1.0 · Nov 25, 2026 · test version');
+    await expect(page.locator('#dvB')).toContainText('the Portuguese version prevails');
+    await expect(page.locator('#dvB')).toContainText('laws of the Federative Republic of Brazil');
+    await expect(page.locator('#dvB h4')).toHaveCount(13);
+    await shot(page, 'en-termos-texto.png');
+    await checkEnglish(page, '#docv', ptTerms);
+    await closeDoc();
+    await openDoc('privacy');
+    await expect(page.locator('#dvT')).toHaveText('Privacy Policy');
+    await expect(page.locator('#dvB')).toContainText('the Portuguese version prevails');
+    await expect(page.locator('#dvB h4')).toHaveCount(10);
+    await shot(page, 'en-privacidade-texto.png');
+    await checkEnglish(page, '#docv', ptPriv);
+  });
+
   // a tela de abertura (logo) cobre tudo desde o primeiro quadro; quando ela sai, os textos já estão traduzidos
   test('sem piscar português ao abrir em inglês', async ({ page }, info) => {
     test.skip(!isMainView(info), 'roda no tamanho principal');

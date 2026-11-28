@@ -8,7 +8,7 @@ O app é feito de duas partes que só conversam por mensagens: as **telas** (HTM
 |---|---|
 | `index.html` | Estrutura da página e o script de compatibilidade ES5 (inline, roda antes de tudo, até em navegador antigo). |
 | `src/main.js` | Ponto de entrada: carrega `src/app/all.js`. |
-| `src/i18n/` | Idiomas: `index.js` (escolha do idioma e a função `tr`) e um dicionário por área (`settings.js`...), com o português e o inglês lado a lado. |
+| `src/i18n/` | Idiomas: `index.js` (escolha do idioma e a função `tr`) e um dicionário por área (`settings.js`, `welcome.js`, `docs.js`...), com o português e o inglês lado a lado. |
 | `src/app/` | `all.js` (índice de todos os módulos, na ordem de carregamento), `late.js` (ponte para atribuições entre arquivos, da transição) e `core/` (utilidades e estado compartilhado). |
 | `src/engine/` | O motor: `protocol.ts` (o contrato), `index.ts` (a porta de entrada), contexto de áudio, limpeza de vozes, relógio, sintetizadores, amostras, efeitos, Remix FX, One Shots, prévia, gravação, microfone, notas e laço de quadros (posição e medidores). |
 | `src/genres/` | Um arquivo por gênero (`house.js`, `cumbia.js`...): andamento, tom, cenas, sons, loops, card, paleta, capa e símbolo. `notation.js` é a "linguagem" para escrever os loops; `styles.js` só monta a lista. |
@@ -30,6 +30,7 @@ O app é feito de duas partes que só conversam por mensagens: as **telas** (HTM
 - A troca de idioma vale quando o app reabre (Ajustes oferece reabrir na hora).
 - O script de compatibilidade (ES5, inline no `index.html`) não usa o dicionário: tem os seus poucos textos em inglês ao lado do português, porque roda até em navegador antigo, onde o app nem carrega. Ele segue a mesma regra de idioma e lê no `<html>` (`data-i18n-ready`, preenchido pelo build) se o inglês já está liberado.
 - A tela de abertura (logo) cobre tudo desde o primeiro quadro, e os textos são traduzidos antes de ela sair: quem abre em inglês não vê português piscar.
+- Termos de Uso e Política de Privacidade (`docs.js`): um item por seção, com a marcação HTML junto. O português é o texto original e vale em caso de diferença; a frase que diz isso aparece só no inglês, abaixo do resumo. Se o texto mudar, suba `TERMS.v` em `src/ui/terms.js` (o app pede o aceite de novo) e mude os dois idiomas.
 - Enquanto a tradução não termina, o build final fica só em português (`"i18nReady": false` no `package.json`); em desenvolvimento e nos testes o inglês já aparece.
 
 ## O protocolo (src/engine/protocol.ts)

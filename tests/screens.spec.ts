@@ -73,6 +73,14 @@ test.describe('primeiro acesso', () => {
     await page.locator('#terms [data-doc="terms"]').click();
     await page.clock.runFor(600);
     await shot(page, 'termos-texto.png');
+    // o texto inteiro (com a marcação) tem que ser igual ao da 1.7.8.1, não só o pedaço que aparece na captura
+    expect(await page.evaluate(() => document.getElementById('dvT')!.textContent + '\n' + document.getElementById('dvB')!.innerHTML)).toMatchSnapshot('termos-doc.html');
+    await page.locator('#dvX').click();
+    await page.clock.runFor(400);
+    await page.locator('#terms [data-doc="privacy"]').click();
+    await page.clock.runFor(600);
+    await shot(page, 'privacidade-texto.png');
+    expect(await page.evaluate(() => document.getElementById('dvT')!.textContent + '\n' + document.getElementById('dvB')!.innerHTML)).toMatchSnapshot('privacidade-doc.html');
   });
 
   test('boas-vindas', async ({ page }, info) => {

@@ -5,6 +5,7 @@
 export * from '../i18n/common.js';
 export * from '../i18n/settings.js';
 export * from '../i18n/welcome.js';
+export * from '../i18n/docs.js';
 export * from '../i18n/index.js';
 export * from './core/prelude.js';
 export * from '../genres/notation.js';
