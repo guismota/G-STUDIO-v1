@@ -7,7 +7,7 @@
 // A escolha fica salva em gstudio_lang: 'auto' (segue o aparelho), 'pt' ou 'en'. Ela não entra no backup.
 import { TX_COMMON, TX_DOCS, TX_EXPLORE, TX_HOME, TX_KEYS, TX_NAMES, TX_NOVO, TX_SESSION, TX_SETTINGS, TX_WELCOME } from '../app/all.js';
 const LANG_KEY='gstudio_lang';
-const I18N_READY=__I18N_READY__; // false no build final até a tradução terminar (package.json "i18nReady")
+const I18N_READY=__I18N_READY__; // package.json "i18nReady": ligado desde a 1.7.9 (com false, o build final fica só em português)
 const LANG_NAMES={pt:'Português',en:'English'};
 const DICT=Object.assign({},TX_COMMON,TX_SETTINGS,TX_WELCOME,TX_DOCS,TX_HOME,TX_EXPLORE,TX_NOVO,TX_SESSION,TX_NAMES,TX_KEYS);
 function langChoice(){try{const v=localStorage.getItem(LANG_KEY);return v==='auto'||v==='pt'||v==='en'?v:null}catch(e){return null}}

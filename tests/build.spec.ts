@@ -19,6 +19,9 @@ test('build final sem gancho de teste e com service worker completo', async ({ b
   // caminhos relativos (o site fica em /G-STUDIO-v1/)
   const html = fs.readFileSync('dist/index.html', 'utf8');
   expect(html).not.toMatch(/(src|href)="\/(?!\/)/);
+  // idiomas: o build final liga o inglês conforme o package.json ("i18nReady", ligado desde a 1.7.9)
+  const ready = JSON.parse(fs.readFileSync('package.json', 'utf8')).i18nReady === true;
+  expect(html).toContain(`data-i18n-ready="${ready ? 1 : 0}"`);
   // o script de compatibilidade continua inline, clássico e antes do app
   const compat = html.indexOf('// compatibilidade do aparelho (ES5 de propósito');
   expect(compat).toBeGreaterThan(0);

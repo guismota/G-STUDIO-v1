@@ -9,8 +9,8 @@ import path from 'node:path';
 // a versão fica num lugar só: package.json, campo appVersion (formato x.y.z.w)
 const PKG = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 const VERSION = PKG.appVersion;
-// inglês pronto: enquanto a tradução não termina (package.json "i18nReady": false), o build final fica só em português;
-// em desenvolvimento e nos testes o inglês já aparece, para conferir cada área traduzida
+// inglês pronto (package.json "i18nReady"): ligado desde a 1.7.9. Com false, o build final fica só em português
+// (serve para um idioma novo em andamento); em desenvolvimento e nos testes o inglês sempre aparece
 const I18N_READY = PKG.i18nReady === true;
 if (!/^\d+\.\d+\.\d+(\.\d+)?$/.test(VERSION)) throw new Error('appVersion inválida no package.json: ' + VERSION);
 

@@ -1,8 +1,8 @@
 {
   "name": "g-studio",
   "private": true,
-  "appVersion": "1.7.8.9",
-  "i18nReady": false,
+  "appVersion": "1.7.9",
+  "i18nReady": true,
   "type": "module",
   "scripts": {
     "dev": "vite",

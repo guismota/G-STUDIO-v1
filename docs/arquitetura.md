@@ -36,7 +36,7 @@ O app é feito de duas partes que só conversam por mensagens: as **telas** (HTM
 - O script de compatibilidade (ES5, inline no `index.html`) não usa o dicionário: tem os seus poucos textos em inglês ao lado do português, porque roda até em navegador antigo, onde o app nem carrega. Ele segue a mesma regra de idioma e lê no `<html>` (`data-i18n-ready`, preenchido pelo build) se o inglês já está liberado.
 - A tela de abertura (logo) cobre tudo desde o primeiro quadro, e os textos são traduzidos antes de ela sair: quem abre em inglês não vê português piscar.
 - Termos de Uso e Política de Privacidade (`docs.js`): um item por seção, com a marcação HTML junto. O português é o texto original e vale em caso de diferença; a frase que diz isso aparece só no inglês, abaixo do resumo. Se o texto mudar, suba `TERMS.v` em `src/ui/terms.js` (o app pede o aceite de novo) e mude os dois idiomas.
-- Enquanto a tradução não termina, o build final fica só em português (`"i18nReady": false` no `package.json`); em desenvolvimento e nos testes o inglês já aparece.
+- O inglês está ligado no build final desde a 1.7.9 (`"i18nReady": true` no `package.json`). Com `false`, o build final fica só em português (útil para um idioma novo em andamento); em desenvolvimento e nos testes o inglês sempre aparece.
 
 ## O protocolo (src/engine/protocol.ts)
 
