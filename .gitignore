@@ -5,3 +5,4 @@ playwright-report/
 .DS_Store
 tests/baseline/screens/
 dist-test/
+native/build/

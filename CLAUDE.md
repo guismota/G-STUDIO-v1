@@ -47,6 +47,7 @@ App de loops musicais (estilo live set). Hoje roda como PWA no iPad e no computa
 ## Como rodar
 - `npm run dev`: servidor de desenvolvimento (também abre no iPad pela rede Wi-Fi).
 - `npm run build`: build final em `dist/` (o que vai para o site).
+- `npm run app:mac`: monta o app nativo de Mac (JUCE 9) em `native/build/`, com as telas do build dentro. Detalhes em `docs/arquitetura.md`.
 - `npm test`: monta o build e roda todos os testes contra a 1.7.8.1 (`legacy/`). Detalhes em `tests/README.md`.
 - A versão fica só em `package.json` (`appVersion`); o build grava no app (`APPV`) e no nome do cache do service worker.
 

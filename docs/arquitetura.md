@@ -20,6 +20,7 @@ O app é feito de duas partes que só conversam por mensagens: as **telas** (HTM
 | `public/` | Ícones, manifest e amostras `.wav` (com `smp/CREDITOS.txt`). |
 | `legacy/` | A 1.7.8.1 intocada, usada como referência pelos testes. |
 | `tests/` | Testes Playwright (veja `tests/README.md`). |
+| `native/` | App nativo para Mac (JUCE 9): `CMakeLists.txt` e `Source/Main.cpp`. Abre as telas (o build `dist/`, copiado para dentro do app) numa janela WKWebView, servidas pelo próprio app, sem servidor. |
 | `tools/` | Ferramentas: `fix-imports.mjs` (manutenção dos imports) e as ferramentas, já usadas, que fizeram a modularização. |
 
 ## Idiomas (src/i18n/)
@@ -37,6 +38,13 @@ O app é feito de duas partes que só conversam por mensagens: as **telas** (HTM
 - A tela de abertura (logo) cobre tudo desde o primeiro quadro, e os textos são traduzidos antes de ela sair: quem abre em inglês não vê português piscar.
 - Termos de Uso e Política de Privacidade (`docs.js`): um item por seção, com a marcação HTML junto. O português é o texto original e vale em caso de diferença; a frase que diz isso aparece só no inglês, abaixo do resumo. Se o texto mudar, suba `TERMS.v` em `src/ui/terms.js` (o app pede o aceite de novo) e mude os dois idiomas.
 - O inglês está ligado no build final desde a 1.7.9 (`"i18nReady": true` no `package.json`). Com `false`, o build final fica só em português (útil para um idioma novo em andamento); em desenvolvimento e nos testes o inglês sempre aparece.
+
+## App nativo (native/)
+
+- Plano aprovado em 2026-11-29 (Opção A): primeiro o app de Mac com as telas e o motor de som atuais dentro da janela; depois MIDI pelo lado nativo, distribuição aos testadores (exige a conta paga de desenvolvedor da Apple), motor em C++ parte por parte (comparado com os testes de níveis e controles), plugins AU/VST3, iPad e, mais tarde, Windows e Android.
+- Etapa 1 (1.7.9.4): `npm run app:mac` faz o build do site e monta `native/build/GStudio_artefacts/Release/G-STUDIO.app`. O JUCE 9.0.6 é baixado na primeira montagem e fica em `native/build/` (fora do git). A versão do app vem do `package.json` (`appVersion`).
+- As telas são servidas pelo `ResourceProvider` do JUCE (endereço `juce://juce.backend/`); os dados salvos (localStorage e IndexedDB) ficam no armazenamento do próprio app, separados do Safari. Para levar projetos do site para o app, usa-se o backup .json.
+- Nesta etapa o motor de som ainda é o de JavaScript, dentro da janela; as fontes do Google ainda vêm da internet.
 
 ## Saída final do som (src/engine/context.js)
 
