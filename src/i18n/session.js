@@ -62,6 +62,7 @@ const TX_SESSION={
  'ed.notes':{pt:'Notas',en:'Notes'},
  'ed.scale':{pt:'Escala',en:'Scale'},
  'ed.scaleOf':{pt:'Escala {key}',en:'Scale {key}'},
+ 'ed.scaleDefault':{pt:'Escala Lá menor',en:'Scale A minor'}, // texto inicial do botão (o editor troca pelo tom do gênero ao abrir)
  'ed.all':{pt:'Todas',en:'All'},
  'ed.empty':{pt:'Vazio',en:'Empty'},
  'ed.preview':{pt:'Ouvir no loop',en:'Play in loop'},

@@ -1,4 +1,4 @@
-import { $, CFG, DEV, FX, FXKEYS, OS, RL, RX, TOUR, XS, act, bkClose, bkSheet, closeDoc, closeExplore, closeFx, closeOnb, closeOs, closeRmx, closeXMenu, cols, tr } from '../app/all.js';
+import { $, CFG, DEV, FX, FXKEYS, LANG, OS, RL, RX, TOUR, XS, act, bkClose, bkSheet, closeDoc, closeExplore, closeFx, closeOnb, closeOs, closeRmx, closeXMenu, cols, tr } from '../app/all.js';
 // ---------- Aparelho, instalação e atalhos de teclado ----------
 const MODK=DEV.apple?'⌘':'Ctrl',SHK=DEV.apple?'⇧':'Shift';
 let BIP=null; // pedido de instalação do Chrome/Edge/Android
@@ -24,9 +24,11 @@ function onbAdapt(){
 onbAdapt();
 // dicas de atalho nos botões
 function kbTitles(){
-  if(DEV.kind==='phone'||!CFG.keys)return;
-  const T={'#play':'Tocar / parar (Espaço)','#recBtn':'Gravar (R)','#editTog':'Editar (E)','#osBtn':'One shots (O)','#homeBtn':'Início (H)','#saveBtn':'Salvar ('+MODK+' S)','#undoBtn':'Desfazer ('+MODK+' Z)','#redoBtn':'Refazer ('+SHK+' '+MODK+' Z)','#rmxBtn':'Remix FX (X)','#sizeBtn':'Tamanho dos loops','#cfgOpen':'Configurações ('+MODK+' ,)','#projOpen':'Projetos ('+MODK+' O)','#expOpen':'Explorar (E)','#hxNew':'Criar novo (N)','#bp':'Mais BPM (+)','#bm':'Menos BPM (−)'};
-  Object.entries(T).forEach(([s,t])=>{const e=$(s);if(e)e.title=t});
+  // sem atalhos (celular ou atalhos desligados): só as dicas fixas do index.html, no idioma do app
+  if(DEV.kind==='phone'||!CFG.keys){if(LANG!=='pt')[['#expOpen','home.exploreAria'],['#cfgOpen','cfg.title'],['#hxNew','home.new']].forEach(([s,k])=>{const e=$(s);if(e&&e.title)e.title=tr(k)});return}
+  const v={mod:MODK,shift:SHK};
+  const T={'#play':'kb.t.play','#recBtn':'kb.t.rec','#editTog':'kb.t.edit','#osBtn':'kb.t.os','#homeBtn':'kb.t.home','#saveBtn':'kb.t.save','#undoBtn':'kb.t.undo','#redoBtn':'kb.t.redo','#rmxBtn':'kb.t.rmx','#sizeBtn':'sess.sizeTitle','#cfgOpen':'kb.t.cfg','#projOpen':'kb.t.proj','#expOpen':'kb.t.exp','#hxNew':'kb.t.new','#bp':'kb.t.bp','#bm':'kb.t.bm'};
+  Object.entries(T).forEach(([s,k])=>{const e=$(s);if(e)e.title=tr(k,v)});
 }
 kbTitles();
 const KB={li:0,pi:0,show:false};
@@ -36,16 +38,17 @@ function kbMark(){
   const el=cols[KB.li].padEls&&cols[KB.li].padEls[KB.pi];if(el){el.classList.add('kfocus');el.scrollIntoView({block:'nearest',inline:'nearest'})}
 }
 document.addEventListener('pointerdown',()=>{if(KB.show){KB.show=false;kbMark()}},true);
-const KB_LIST=()=>[
- ['Geral',[['?','Ver os atalhos'],[MODK+' ,','Configurações'],[MODK+' O','Projetos'],['Esc','Fechar janela ou painel']]],
- ['Tela inicial',[['Enter','Entrar no destaque'],['Espaço','Ouvir a prévia do destaque'],['1 – 9','Abrir o canal 1 a 9'],['N','Criar novo'],['E','Explorar']]],
- ['Piano roll (igual ao Logic)',[['A – Ç ~','Teclas brancas'],['W E T Y U O P','Teclas pretas'],['Z  X','Oitava abaixo / acima'],['C  V','Velocidade menos / mais'],['Espaço','Tocar / parar'],['R','Gravar']]],
- ['Sessão',[['Espaço','Tocar / parar'],['1 – 8','Soltar a cena'],['0','Parar tudo no fim do compasso'],['↑ ↓ ← →','Escolher um loop'],['Enter','Soltar ou tirar o loop escolhido'],['M','Mutar a linha escolhida'],['S','Solo: só a linha escolhida toca'],['+  −','Subir ou baixar o BPM'],['R','Gravar'],['E','Editar'],[MODK+' S','Salvar projeto'],[MODK+' Z','Desfazer'],[SHK+' '+MODK+' Z','Refazer'],['X','Remix FX'],['H','Voltar ao início']]]];
+// textos no dicionário (src/i18n/keyboard.js); as teclas que são letras e símbolos ficam como estão
+const KB_LIST=()=>{const SP=tr('kb.k.space');return [
+ [tr('kb.g.general'),[['?',tr('kb.d.help')],[MODK+' ,',tr('cfg.title')],[MODK+' O',tr('home.projects')],['Esc',tr('kb.d.esc')]]],
+ [tr('kb.g.home'),[['Enter',tr('kb.d.hero')],[SP,tr('kb.d.preview')],['1 – 9',tr('kb.d.channel')],['N',tr('home.new')],['E',tr('home.explore')]]],
+ [tr('kb.g.roll'),[[tr('kb.k.white'),tr('kb.d.white')],['W E T Y U O P',tr('kb.d.black')],['Z  X',tr('kb.d.oct')],['C  V',tr('kb.d.vel')],[SP,tr('kb.d.play')],['R',tr('x.rec')]]],
+ [tr('kb.g.session'),[[SP,tr('kb.d.play')],['1 – 8',tr('kb.d.scene')],['0',tr('kb.d.stopAll')],['↑ ↓ ← →',tr('kb.d.pick')],['Enter',tr('kb.d.launch')],['M',tr('kb.d.mute')],['S',tr('kb.d.solo')],['+  −',tr('kb.d.bpm')],['R',tr('x.rec')],['E',tr('sess.edit')],[MODK+' S',tr('proj.save')],[MODK+' Z',tr('sess.undo')],[SHK+' '+MODK+' Z',tr('sess.redo')],['X','Remix FX'],['H',tr('sess.home')]]]]};
 function openKb(){
   const box=document.createElement('div');box.className='kbl';
   KB_LIST().forEach(([g,L])=>{const s=document.createElement('section');s.innerHTML='<h3></h3>';s.querySelector('h3').textContent=g;
     L.forEach(([k,d])=>{const r=document.createElement('div');r.className='kbr';r.innerHTML='<span></span><kbd></kbd>';r.querySelector('span').textContent=d;r.querySelector('kbd').textContent=k;s.appendChild(r)});box.appendChild(s)});
-  bkSheet('Atalhos de teclado',DEV.label,box,[{l:'Fechar',pri:true,f:bkClose}]);$('#bkModal').classList.add('kbm');
+  bkSheet(tr('kb.title'),DEV.label,box,[{l:tr('ui.close'),pri:true,f:bkClose}]);$('#bkModal').classList.add('kbm');
 }
 const typing=e=>{const t=e.target;return !!t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))&&t.offsetParent!==null&&t.type!=='range'&&t.type!=='checkbox'};
 function kbEsc(){

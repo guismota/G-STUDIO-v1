@@ -8,7 +8,7 @@ O app é feito de duas partes que só conversam por mensagens: as **telas** (HTM
 |---|---|
 | `index.html` | Estrutura da página e o script de compatibilidade ES5 (inline, roda antes de tudo, até em navegador antigo). |
 | `src/main.js` | Ponto de entrada: carrega `src/app/all.js`. |
-| `src/i18n/` | Idiomas: `index.js` (escolha do idioma e a função `tr`) e um dicionário por área (`settings.js`, `welcome.js`, `docs.js`, `home.js`, `explore.js`, `novo.js`, `session.js`, `names.js`...), com o português e o inglês lado a lado. |
+| `src/i18n/` | Idiomas: `index.js` (escolha do idioma e a função `tr`) e um dicionário por área (`settings.js`, `welcome.js`, `docs.js`, `home.js`, `explore.js`, `novo.js`, `session.js`, `names.js`, `keyboard.js`), com o português e o inglês lado a lado. |
 | `src/app/` | `all.js` (índice de todos os módulos, na ordem de carregamento), `late.js` (ponte para atribuições entre arquivos, da transição) e `core/` (utilidades e estado compartilhado). |
 | `src/engine/` | O motor: `protocol.ts` (o contrato), `index.ts` (a porta de entrada), contexto de áudio, limpeza de vozes, relógio, sintetizadores, amostras, efeitos, Remix FX, One Shots, prévia, gravação, microfone, notas e laço de quadros (posição e medidores). |
 | `src/genres/` | Um arquivo por gênero (`house.js`, `cumbia.js`...): andamento, tom, cenas, sons, loops, card, paleta, capa e símbolo. `notation.js` é a "linguagem" para escrever os loops; `styles.js` só monta a lista. |

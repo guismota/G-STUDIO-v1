@@ -1,0 +1,46 @@
+// Dicionário: atalhos de teclado (dicas ao parar o mouse nos botões e a janela "Atalhos de teclado").
+// {mod} é ⌘ no Mac e no iPad e Ctrl nos outros; {shift} é ⇧ ou Shift.
+const TX_KEYS={
+ // dicas nos botões (title), com o atalho entre parênteses
+ 'kb.t.play':{pt:'Tocar / parar (Espaço)',en:'Play / stop (Space)'},
+ 'kb.t.rec':{pt:'Gravar (R)',en:'Record (R)'},
+ 'kb.t.edit':{pt:'Editar (E)',en:'Edit (E)'},
+ 'kb.t.os':{pt:'One shots (O)',en:'One shots (O)'},
+ 'kb.t.home':{pt:'Início (H)',en:'Home (H)'},
+ 'kb.t.save':{pt:'Salvar ({mod} S)',en:'Save ({mod} S)'},
+ 'kb.t.undo':{pt:'Desfazer ({mod} Z)',en:'Undo ({mod} Z)'},
+ 'kb.t.redo':{pt:'Refazer ({shift} {mod} Z)',en:'Redo ({shift} {mod} Z)'},
+ 'kb.t.rmx':{pt:'Remix FX (X)',en:'Remix FX (X)'},
+ 'kb.t.cfg':{pt:'Configurações ({mod} ,)',en:'Settings ({mod} ,)'},
+ 'kb.t.proj':{pt:'Projetos ({mod} O)',en:'Projects ({mod} O)'},
+ 'kb.t.exp':{pt:'Explorar (E)',en:'Explore (E)'},
+ 'kb.t.new':{pt:'Criar novo (N)',en:'Create new (N)'},
+ 'kb.t.bp':{pt:'Mais BPM (+)',en:'Increase BPM (+)'},
+ 'kb.t.bm':{pt:'Menos BPM (−)',en:'Decrease BPM (−)'},
+ // janela "Atalhos de teclado"
+ 'kb.title':{pt:'Atalhos de teclado',en:'Keyboard shortcuts'},
+ 'kb.g.general':{pt:'Geral',en:'General'},
+ 'kb.g.home':{pt:'Tela inicial',en:'Home screen'},
+ 'kb.g.roll':{pt:'Piano roll (igual ao Logic)',en:'Piano roll (same as Logic)'},
+ 'kb.g.session':{pt:'Sessão',en:'Session'},
+ 'kb.k.space':{pt:'Espaço',en:'Space'},
+ 'kb.k.white':{pt:'A – Ç ~',en:"A – ; '"}, // as teclas depois do L: Ç e ~ no teclado brasileiro, ; e ' no americano
+ 'kb.d.help':{pt:'Ver os atalhos',en:'Show the shortcuts'},
+ 'kb.d.esc':{pt:'Fechar janela ou painel',en:'Close a window or panel'},
+ 'kb.d.hero':{pt:'Entrar no destaque',en:'Open the highlighted channel'},
+ 'kb.d.preview':{pt:'Ouvir a prévia do destaque',en:'Play the highlighted preview'},
+ 'kb.d.channel':{pt:'Abrir o canal 1 a 9',en:'Open channel 1 to 9'},
+ 'kb.d.white':{pt:'Teclas brancas',en:'White keys'},
+ 'kb.d.black':{pt:'Teclas pretas',en:'Black keys'},
+ 'kb.d.oct':{pt:'Oitava abaixo / acima',en:'Octave down / up'},
+ 'kb.d.vel':{pt:'Velocidade menos / mais',en:'Velocity down / up'},
+ 'kb.d.play':{pt:'Tocar / parar',en:'Play / stop'},
+ 'kb.d.scene':{pt:'Soltar a cena',en:'Launch the scene'},
+ 'kb.d.stopAll':{pt:'Parar tudo no fim do compasso',en:'Stop everything at the end of the bar'},
+ 'kb.d.pick':{pt:'Escolher um loop',en:'Pick a loop'},
+ 'kb.d.launch':{pt:'Soltar ou tirar o loop escolhido',en:'Launch or stop the picked loop'},
+ 'kb.d.mute':{pt:'Mutar a linha escolhida',en:'Mute the picked lane'},
+ 'kb.d.solo':{pt:'Solo: só a linha escolhida toca',en:'Solo: only the picked lane plays'},
+ 'kb.d.bpm':{pt:'Subir ou baixar o BPM',en:'Raise or lower the BPM'},
+};
+export { TX_KEYS };

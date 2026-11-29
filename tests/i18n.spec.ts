@@ -266,10 +266,7 @@ test.describe('idiomas', () => {
       if (en) { await expect(page.locator('#xTitle')).toHaveText('Explore'); await shot(page, 'en-explorar.png') }
       o.main = await overflowing(page, '#explore');
       if (en) {
-        // os nomes dos instrumentos dos gêneros ficam para a área da Sessão: aqui, fora da conta
-        const st = await page.addStyleTag({ content: '.xinfo b,.xloops{display:none!important}' });
         expect(leftovers(await page.locator('#explore').innerText()), 'português sobrando no Explorar').toEqual([]);
-        await st.evaluate(e => e.remove());
       }
       await side(en ? 'My sounds' : 'Meus sons').click();
       await page.clock.runFor(300);
@@ -534,6 +531,57 @@ test.describe('idiomas', () => {
     });
     expect(names.length).toBeGreaterThan(300);
     expect(names.filter(l => leftovers(l.split(': ')[1]).length || /\b(e)\b/.test(l.split(': ')[1]))).toEqual([]);
+  });
+
+  test('atalhos de teclado em inglês: janela e dicas dos botões', async ({ page }, info) => {
+    test.skip(!isMainView(info) && info.project.name !== 'webkit-mac-1440x900', 'no tamanho principal e no Mac');
+    await bothLangs(page, info, async (check, en) => {
+      await page.locator('#cfgOpen').click();
+      await page.clock.runFor(800);
+      await page.locator('#cfgKb').click();
+      await page.clock.runFor(400);
+      await expect(page.locator('#bkModal')).toHaveClass(/kbm/);
+      await check('#bkModal', en ? 'en-atalhos.png' : undefined);
+      await page.locator('#bkFoot button').last().click();
+      await page.locator('#cfgClose').click();
+      await page.clock.runFor(400);
+      if (en) {
+        const mod = await page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform) || /Macintosh/.test(navigator.userAgent) ? '⌘' : 'Ctrl');
+        await expect(page.locator('#expOpen')).toHaveAttribute('title', 'Explore (E)');
+        await expect(page.locator('#cfgOpen')).toHaveAttribute('title', new RegExp('^Settings \\(.+ ,\\)$'));
+        await expect(page.locator('#hxNew')).toHaveAttribute('title', 'Create new (N)');
+        expect(mod).toBeTruthy();
+      }
+    });
+  });
+
+  // varredura final: com o app em inglês, nenhum texto em português em toda a página, nem escondido nem nos rótulos de
+  // acessibilidade (aria-label, title, placeholder), na tela inicial, no Explorar e na sessão de cada gênero
+  test('varredura: nenhum português escondido na página em inglês', async ({ page }, info) => {
+    test.skip(!isMainView(info), 'roda no tamanho principal');
+    test.setTimeout(120_000);
+    await openFrozen(page, info, { extra: { gstudio_lang: 'en' } });
+    const scan = (where: string) => page.evaluate(where => {
+      const out: string[] = [], skip = (n: Node | null) => { for (let e = n as HTMLElement | null; e; e = e.parentElement) if (e.tagName === 'SCRIPT' || e.tagName === 'STYLE' || e.id === 'obCompat') return true; return false };
+      const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n = w.nextNode(); n; n = w.nextNode()) { const t = (n.textContent || '').trim(); if (t && !skip(n)) out.push(where + ' · ' + (n.parentElement!.id || n.parentElement!.className || n.parentElement!.tagName) + ': ' + t) }
+      document.querySelectorAll('[aria-label],[title],[placeholder]').forEach(e => ['aria-label', 'title', 'placeholder'].forEach(a => { const v = e.getAttribute(a); if (v && !skip(e)) out.push(where + ' · ' + (e.id || e.className) + ' [' + a + ']: ' + v) }));
+      return out;
+    }, where);
+    const bad: string[] = [];
+    const take = async (where: string) => (await scan(where)).forEach(l => { const t = l.slice(l.indexOf(': ') + 2); if (leftovers(t).length) bad.push(l) });
+    await take('início');
+    await page.locator('#expOpen').click();
+    await page.clock.runFor(900);
+    await take('Explorar');
+    await page.locator('#xBack').click();
+    await page.clock.runFor(900);
+    for (const k of (await gs<string[]>(page, 'genres')).filter(k => k !== 'novo')) {
+      await gs(page, 'enterGenre', k);
+      await page.clock.runFor(1200);
+      await take('sessão ' + k);
+    }
+    expect([...new Set(bad)]).toEqual([]);
   });
 
   // a tela de abertura (logo) cobre tudo desde o primeiro quadro; quando ela sai, os textos já estão traduzidos
