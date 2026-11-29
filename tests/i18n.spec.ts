@@ -11,7 +11,8 @@ test.skip(TARGET === 'legacy', 'a 1.7.8.1 só tem português');
 // sinais de português num texto que deveria estar em inglês
 const PT_CHARS = /[ãõçáéíóúâêôà]/i;
 const PT_WORDS = /\b(de|da|das|dos|para|com|não|você|seus|suas|uma|pelo|pela|também|quando|isso|aparelho|tela|sons?|ou|em|nenhum)\b/i;
-const PT_ALLOW = ['Português']; // nome do idioma no botão de escolha
+// nome do idioma no botão de escolha e termos regionais que ficam como estão (regra aprovada pelo dono)
+const PT_ALLOW = ['Português', 'Tamborzão', 'Pancadão', 'Mandelão', 'Cáscara'];
 const leftovers = (text: string) => text.split('\n').map(l => l.trim()).filter(Boolean)
   .filter(l => { const x = PT_ALLOW.reduce((s, a) => s.replace(new RegExp(a, 'gi'), ''), l); return PT_CHARS.test(x) || PT_WORDS.test(x) }); // a tela pode mostrar em maiúsculas
 
@@ -311,19 +312,21 @@ test.describe('idiomas', () => {
   // passa por várias partes de uma tela, em português e depois em inglês: em inglês, nada de português e nenhum texto
   // saindo da caixa além dos que já saem em português (o que sai em português, em qualquer passo, fica fora da conta)
   type Step = (en: boolean) => Promise<void>;
-  async function bothLangs(page: Page, info: any, walk: (check: (root: string, shotName?: string) => Promise<void>, en: boolean) => Promise<void>, seed = {}) {
+  async function bothLangs(page: Page, info: any, walk: (check: (root: string, shotName?: string, key?: string) => Promise<void>, en: boolean) => Promise<void>, seed = {}) {
     await openFrozen(page, info, seed);
     const ptOver: Record<string, Set<number>> = {};
-    await walk(async root => { const s = ptOver[root] || (ptOver[root] = new Set()); (await overflowing(page, root)).forEach(i => s.add(i)) }, false);
+    await walk(async (root, _shot, key = root) => { const s = ptOver[key] || (ptOver[key] = new Set()); (await overflowing(page, root)).forEach(i => s.add(i)) }, false);
     await page.evaluate(() => localStorage.setItem('gstudio_lang', 'en'));
     await page.reload();
     await page.clock.runFor(4000);
     expect(await gs(page, 'lang')).toBe('en');
-    await walk(async (root, shotName) => {
+    await walk(async (root, shotName, key = root) => {
       if (shotName) await shot(page, shotName);
       expect(leftovers(await page.locator(root).innerText()), `português sobrando em ${root}`).toEqual([]);
-      const s = ptOver[root] || new Set();
-      expect((await overflowing(page, root)).filter(i => !s.has(i)), `texto saindo da caixa em ${root}`).toEqual([]);
+      const s = ptOver[key] || new Set();
+      const bad = (await overflowing(page, root)).filter(i => !s.has(i));
+      const what = await page.evaluate(({ root, bad }) => { const els = [...document.querySelectorAll(root + ' *')]; return bad.map(i => (els[i] as HTMLElement).className + ': ' + (els[i] as HTMLElement).innerText) }, { root, bad });
+      expect(what, `texto saindo da caixa em ${key}`).toEqual([]);
     }, true);
   }
 
@@ -424,6 +427,113 @@ test.describe('idiomas', () => {
       await gs(page, 'goHome');
       await page.clock.runFor(1500);
     });
+  });
+
+  test('Sessão em inglês: os 11 gêneros, janelas e editores sem português, nada saindo da caixa e capturas', async ({ page }, info) => {
+    test.setTimeout(240_000);
+    await bothLangs(page, info, async (check, en) => {
+      const ks = (await gs<string[]>(page, 'genres')).filter(k => k !== 'novo');
+      // todos os gêneros: nomes das linhas e dos loops
+      for (const k of ks) {
+        await gs(page, 'enterGenre', k);
+        await page.clock.runFor(1500);
+        await check('#session', en && (k === 'house' || k === 'funk' || k === 'cumbia') ? `en-sessao-${k}.png` : undefined, `#session/${k}`);
+      }
+      await gs(page, 'enterGenre', 'house');
+      await page.clock.runFor(1500);
+      await check('.top');
+      await check('.tabs');
+      await check('#scenes');
+      if (en) { await expect(page.locator('#session .lh b').nth(7)).toHaveText('Organ'); await expect(page.locator('#session')).not.toContainText(/M1 (Riff|Stab|Organ)/) } // nome trocado pelo dono (opção D)
+      // Remix FX e tamanho dos loops
+      await page.locator('#rmxBtn').click();
+      await page.clock.runFor(800);
+      await check('#rmx', en ? 'en-remix-fx.png' : undefined);
+      await page.locator('#rmxBtn').click();
+      await page.clock.runFor(800);
+      await page.locator('#sizeBtn').click();
+      await page.clock.runFor(400);
+      await check('#szPop');
+      await page.locator('#sizeBtn').click();
+      await page.clock.runFor(400);
+      // janelas dos efeitos (o segundo toque na aba abre a janela) e a lista de Link
+      for (const fx of ['dly', 'dst']) {
+        await page.locator(`.fxtab[data-fx="${fx}"]`).click();
+        await page.locator(`.fxtab[data-fx="${fx}"]`).click();
+        await page.clock.runFor(500);
+        await page.locator(`#plug-${fx} .lk`).click();
+        await page.clock.runFor(300);
+        await check(`#plug-${fx}`, en && fx === 'dly' ? 'en-efeito.png' : undefined);
+        await page.locator(`#plug-${fx} .px`).click();
+        await page.clock.runFor(300);
+      }
+      if (en) await expect(page.locator('#fxStN')).not.toHaveText(/Eco/);
+      // One Shots
+      await page.locator('#osBtn').dispatchEvent('click'); // em alguns tamanhos o botão fica escondido
+      await page.clock.runFor(500);
+      await check('#plug-os');
+      await page.locator('#plug-os .px').click();
+      await page.clock.runFor(300);
+      // editor de loops e piano roll
+      await gs(page, 'openClipEditor', 'kick', 0);
+      await page.clock.runFor(800);
+      await check('#clipEd', en ? 'en-editor.png' : undefined);
+      await page.locator('#ceCancel').click();
+      await page.clock.runFor(500);
+      await gs(page, 'openClipEditor', 'bass', 0);
+      await page.clock.runFor(1200);
+      await check('#roll', en ? 'en-piano-roll.png' : undefined);
+      await page.locator('#rlClose').click();
+      await page.clock.runFor(500);
+      // editor de cena (uma cena vazia abre o editor)
+      await page.locator('#scenes .sc').nth(6).dispatchEvent('pointerdown');
+      await page.clock.runFor(400);
+      await expect(page.locator('#sceneEd')).toHaveClass(/open/);
+      await check('#sceneEd');
+      await page.locator('#mcancel').click();
+      await page.clock.runFor(300);
+      // janela de gravação pronta (só os textos fixos)
+      await page.evaluate(() => document.getElementById('recDone')!.classList.add('open'));
+      await check('#recDone');
+      await page.evaluate(() => document.getElementById('recDone')!.classList.remove('open'));
+      // Tela livre: vazia, escolher instrumento, uma linha, tirar a linha
+      await page.locator('.tabs .tab[data-s="free"]').click();
+      await page.clock.runFor(800);
+      await expect(page.locator('#grid .empty-state')).toBeVisible();
+      await check('#grid .empty-state', en ? 'en-tela-livre.png' : undefined);
+      await page.locator('#grid .empty-state button').click();
+      await page.clock.runFor(400);
+      await check('#picker');
+      await page.locator('#pkGrid .pk').first().click();
+      await page.clock.runFor(300);
+      await check('#picker');
+      await page.locator('#pkDone').click();
+      await page.clock.runFor(300);
+      await check('#grid .addrow');
+      await page.locator('#grid .lane .rm').first().dispatchEvent('click'); // o botão só aparece no modo editar
+      await page.clock.runFor(300);
+      await page.locator('.tabs .tab[data-s="main"]').click();
+      await page.clock.runFor(800);
+      await gs(page, 'goHome');
+      await page.clock.runFor(1500);
+    });
+  });
+
+  test('nomes dos loops e dos instrumentos: nenhum em português no inglês (fora os termos regionais)', async ({ page }, info) => {
+    test.skip(!isMainView(info) || browserOf(info) !== 'chromium', 'basta uma vez');
+    await prepare(page, info, { extra: { gstudio_lang: 'en' } });
+    await page.goto('/');
+    await ready(page);
+    const names = await page.evaluate(() => {
+      const g = (window as any).__gs, data = g.genreData(), out: string[] = [];
+      for (const [k, S] of Object.entries<any>(data.styles)) {
+        for (const [t, n] of Object.entries<any>(S.names || {})) out.push(`${k}/${t}: ${g.nm(n, 'ln')}`);
+        for (const [t, pats] of Object.entries<any>(S.p || {})) (pats || []).forEach((p: any) => { if (p && p.name) out.push(`${k}/${t}: ${g.nm(p.name)}`) });
+      }
+      return out;
+    });
+    expect(names.length).toBeGreaterThan(300);
+    expect(names.filter(l => leftovers(l.split(': ')[1]).length || /\b(e)\b/.test(l.split(': ')[1]))).toEqual([]);
   });
 
   // a tela de abertura (logo) cobre tudo desde o primeiro quadro; quando ela sai, os textos já estão traduzidos

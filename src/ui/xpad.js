@@ -1,4 +1,4 @@
-import { ECHB, ECHL, FX, FXDEF, ICON, PW_MIN, bigKnobSVG, drawBig, engine, fitPlug, fxFront, fxSend, makeKnob, placePlug, pwMax, refreshFx, refreshFxTags, saveFx, setFxParam, setLinks, updFxUI, updPlugLcd } from '../app/all.js';
+import { ECHB, ECHL, FX, FXDEF, ICON, PW_MIN, bigKnobSVG, drawBig, engine, fitPlug, fxFront, fxSend, makeKnob, nm, placePlug, pwMax, refreshFx, refreshFxTags, saveFx, setFxParam, setLinks, tr, updFxUI, updPlugLcd } from '../app/all.js';
 // ---------- X-Pad (estilo mixer de DJ) ----------
 const XBEAT=k=>k==='dly'||k==='ech';
 function xpadLabels(k){return XBEAT(k)?ECHL:['0','25','50','75','100']}
@@ -25,20 +25,20 @@ function buildPlug(k){
   const d=FXDEF[k],F=FX[k],el=document.createElement('div');
   el.className='plug';el.id='plug-'+k;
   el.innerHTML=
-   '<div class="ph"><button class="pw" aria-label="Ligar ou desligar"><span class="led"></span></button>'+
-    '<div class="pt"><b>'+d.name+'</b><small>G-STUDIO FX</small></div>'+
-    '<button class="px" aria-label="Fechar">'+ICON.x+'</button></div>'+
+   '<div class="ph"><button class="pw" aria-label="'+tr('fx.power')+'"><span class="led"></span></button>'+
+    '<div class="pt"><b>'+nm(d.name,'lb')+'</b><small>G-STUDIO FX</small></div>'+
+    '<button class="px" aria-label="'+tr('ui.close')+'">'+ICON.x+'</button></div>'+
    '<div class="pbody">'+
-    '<div class="rocker small pst">'+d.styles.map((s,i)=>'<button data-i="'+i+'"><span class="led"></span>'+s+'</button>').join('')+'</div>'+
+    '<div class="rocker small pst">'+d.styles.map((s,i)=>'<button data-i="'+i+'"><span class="led"></span>'+nm(s,'lb')+'</button>').join('')+'</div>'+
     '<div class="rocker small pmode"><button data-m="knob">Knob</button><button data-m="xpad">X-Pad</button></div>'+
     '<div class="bigk">'+bigKnobSVG(k)+'</div>'+
-    '<div class="xpad" style="--n:'+xpadLabels(k).length+'"><div class="xseg">'+xpadLabels(k).map(l=>'<span>'+l+'</span>').join('')+'</div><i class="xfill"></i><i class="xline"></i><i class="xglow"></i><small class="xhint">Toque e segure</small></div>'+
+    '<div class="xpad" style="--n:'+xpadLabels(k).length+'"><div class="xseg">'+xpadLabels(k).map(l=>'<span>'+l+'</span>').join('')+'</div><i class="xfill"></i><i class="xline"></i><i class="xglow"></i><small class="xhint">'+tr('fx.hold')+'</small></div>'+
     '<div class="plcd"><span class="pv"></span><span class="pi"></span></div>'+
     '<div class="smk"><div></div><div></div></div>'+
     '<button class="hw lk">'+ICON.link+'<span>Link</span><span class="lkc"></span></button>'+
-    '<div class="lkp"><div class="lkh"><span class="lbl">Aplicar em</span><div class="chips"><button class="hw chip mst">Master</button><button class="hw chip" data-a="1">Todos</button><button class="hw chip" data-a="0">Nenhum</button></div></div><div class="lkl"></div></div>'+
+    '<div class="lkp"><div class="lkh"><span class="lbl">'+tr('fx.applyTo')+'</span><div class="chips"><button class="hw chip mst">Master</button><button class="hw chip" data-a="1">'+tr('fx.all')+'</button><button class="hw chip" data-a="0">'+tr('fx.none')+'</button></div></div><div class="lkl"></div></div>'+
    '</div>'+
-   '<div class="pgrip" aria-label="Redimensionar"></div>';
+   '<div class="pgrip" aria-label="'+tr('ui.resize')+'"></div>';
   document.body.appendChild(el);F.el=el;
   el.addEventListener('pointerdown',()=>fxFront(el),true);
   el.querySelector('.px').onclick=()=>closeFx(k);

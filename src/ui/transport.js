@@ -1,5 +1,5 @@
 import { LATE } from '../app/late.js';
-import { $, ED, FX, ICON, K, NV, STYLES, VZ, act, bpm, editMode, engine, makeKnob, playing, refreshPads, screen, updPlugLcd, wakeOff, wakeOn } from '../app/all.js';
+import { $, ED, FX, ICON, K, NV, STYLES, VZ, act, bpm, editMode, engine, makeKnob, playing, refreshPads, screen, tr, updPlugLcd, wakeOff, wakeOn } from '../app/all.js';
 function setPlayUI(){$('#playIco').innerHTML=playing?ICON.stop:ICON.play;$('#play').classList.toggle('on',playing)}
 // tocando ou parado: botão, tela acesa e prévia do editor (o motor avisa por transport.state)
 engine.on('transport.state',e=>{LATE.playing=e.playing;setPlayUI();if(e.playing)wakeOn();else{wakeOff();if(ED.ci>=0){ED.prev=false;$('#cePrev').classList.remove('on')}}});
@@ -27,7 +27,7 @@ $('#bp').onclick=()=>setBpm(bpm+1);
   const end=()=>{drag=false};el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
 })();
 var kPump=makeKnob($('#kPump'),{v:K.sc,label:'Pump',onChange:v=>{K.sc=v;engine.send({type:'master.pump',value:v})}});
-var kFiltK=makeKnob($('#kFilt'),{v:K.fv,label:'Filtro',onChange:v=>{K.fv=v;engine.send({type:'master.filter',value:v})}});
+var kFiltK=makeKnob($('#kFilt'),{v:K.fv,label:tr('sess.filter'),onChange:v=>{K.fv=v;engine.send({type:'master.filter',value:v})}});
 var kMstK=makeKnob($('#kMst'),{v:K.mv,label:'Master',onChange:v=>{K.mv=v;engine.send({type:'master.volume',value:v})}});
 
 export { kFiltK, kMstK, kPump, setBpm, setPlayUI, setStyle };

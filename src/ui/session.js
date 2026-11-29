@@ -1,12 +1,12 @@
 import { LATE } from '../app/late.js';
-import { $, ALL, CFG, HW, ICON, LAY, LN, STYLES, SW, act, cols, editMode, engine, flash, getPat, makeKnob, openClipEditor, openExplore, openPicker, refreshFx, removeLane, saveLay, screen, style, tr } from '../app/all.js';
+import { $, ALL, CFG, HW, ICON, LAY, LN, STYLES, SW, act, cols, editMode, engine, flash, getPat, makeKnob, nm, openClipEditor, openExplore, openPicker, refreshFx, removeLane, saveLay, screen, style, tr } from '../app/all.js';
 // ---------- Interface ----------
 function refreshPads(){
   cols.forEach(c=>c.padEls.forEach((el,pi)=>{
     const pat=getPat(c,pi);
     el.classList.toggle('empty',!pat);
     el.classList.toggle('user',pi>=4&&!!pat);
-    c.padNm[pi].textContent=pat?pat.name:'+';
+    c.padNm[pi].textContent=pat?nm(pat.name):'+';
   }));
 }
 // solo: as outras linhas ficam apagadas
@@ -14,7 +14,7 @@ function updSoloUI(){const any=cols.some(x=>x.solo);cols.forEach(c=>{if(c.padEls
 // tocar num pad: no modo editar (ou pad vazio) abre o editor; senão, o motor solta o loop no tempo certo
 function padTap(ci,pi){
   const pat=getPat(cols[ci],pi);
-  if(cols[ci].kind==='loop'&&(editMode||!pat)){flash(pat?'Loop de áudio toca inteiro':'Loops de áudio usam só o primeiro pad');return}
+  if(cols[ci].kind==='loop'&&(editMode||!pat)){flash(tr(pat?'sess.audioLoopFull':'sess.audioLoopPad'),false);return}
   if(editMode||!pat){openClipEditor(ci,pi);return}
   engine.send({type:'clip.tap',lane:cols[ci].key,slot:pi});
 }
@@ -49,7 +49,7 @@ function rowResizer(el,c,row){
   dragger(el,{
     down:()=>{
       const now=Date.now();
-      if(now-last<320){c.h=null;layoutRows();saveLay();flash('Altura automática');last=0;sh=-1;return}
+      if(now-last<320){c.h=null;layoutRows();saveLay();flash(tr('sess.autoHeight'),false);last=0;sh=-1;return}
       last=now;sh=row.getBoundingClientRect().height;
     },
     move:(dx,dy)=>{if(sh<0)return;c.h=Math.round(clamp(sh+dy,32,260));layoutRows()},
@@ -67,7 +67,7 @@ function colResizer(el,which){
 function buildLane(c,ci){
   const row=document.createElement('div');row.className='lane'+(c.kind!=='drum'?' syn':'')+(c.muted?' muted':'')+(isMini(c.type)?' lmini':'');row.style.setProperty('--c',c.color);row.style.setProperty('--i',ci);
   const lh=document.createElement('div');lh.className='lh';
-  lh.innerHTML='<span class="tab"></span><span class="ix">'+String(ci+1).padStart(2,'0')+'</span><div class="nmw"><b></b><span class="fxt"></span></div>'+(screen!=='main'?'<button class="rm" aria-label="Remover">'+ICON.x+'</button>':'')+'<span class="ms"><button class="mute'+(c.muted?' on':'')+'" aria-label="Mutar">M</button><button class="solo'+(c.solo?' on':'')+'" aria-label="Solo">S</button></span><div class="kv"></div>';
+  lh.innerHTML='<span class="tab"></span><span class="ix">'+String(ci+1).padStart(2,'0')+'</span><div class="nmw"><b></b><span class="fxt"></span></div>'+(screen!=='main'?'<button class="rm" aria-label="'+tr('sess.remove')+'">'+ICON.x+'</button>':'')+'<span class="ms"><button class="mute'+(c.muted?' on':'')+'" aria-label="'+tr('sess.mute')+'">M</button><button class="solo'+(c.solo?' on':'')+'" aria-label="Solo">S</button></span><div class="kv"></div>';
   lh.querySelector('b').textContent=LN(c);c.fxEl=lh.querySelector('.fxt');
   const lm=document.createElement('span');lm.className='lm';lm.innerHTML='<span></span>';lh.appendChild(lm);c.lmEl=lm.firstChild;c.lvS=null;
   makeKnob(lh.querySelector('.kv'),{v:c.vol,small:true,onChange:v=>{c.vol=v;engine.send({type:'mixer.volume',lane:c.key,value:v})}});
@@ -95,7 +95,7 @@ function buildSession(){
   const root=$('#session');root.innerHTML='';
   root.classList.toggle('free',screen!=='main');
   const ru=document.createElement('div');ru.className='ruler';
-  ru.innerHTML='<div></div><div class="rl"><span class="c0">Instrumento<i class="rz-w"></i></span>'+['1','2','3','4','M1','M2','M3','M4'].map(t=>'<span>'+t+'</span>').join('')+'<span class="cs"><i class="rz-s"></i>Passos</span></div>';
+  ru.innerHTML='<div></div><div class="rl"><span class="c0">'+tr('sess.instrument')+'<i class="rz-w"></i></span>'+['1','2','3','4','M1','M2','M3','M4'].map(t=>'<span>'+t+'</span>').join('')+'<span class="cs"><i class="rz-s"></i>'+tr('sess.steps')+'</span></div>';
   root.appendChild(ru);
   colResizer(ru.querySelector('.rz-w'),'hw');colResizer(ru.querySelector('.rz-s'),'sw');
   const g=document.createElement('div');g.className='grid';g.id='grid';root.appendChild(g);
@@ -109,10 +109,10 @@ function buildSession(){
     const nv=screen==='novo',op=nv?()=>openExplore(true):openPicker;
     if(!cols.length){
       const e=document.createElement('div');e.className='empty-state';e.style.gridColumn='1 / 3';
-      e.innerHTML=nv?'<b>'+tr('novo.empty.h')+'</b><span>'+tr('novo.empty.d')+'</span><button class="hw pri">'+tr('novo.addSound')+'</button>':'<b>Tela livre</b><span>Monta do zero, só com quem você quer na pista.</span><button class="hw pri">Chamar instrumento</button>';
+      e.innerHTML=nv?'<b>'+tr('novo.empty.h')+'</b><span>'+tr('novo.empty.d')+'</span><button class="hw pri">'+tr('novo.addSound')+'</button>':'<b>'+tr('free.empty.h')+'</b><span>'+tr('free.empty.d')+'</span><button class="hw pri">'+tr('free.addInst')+'</button>';
       e.querySelector('button').onclick=op;g.appendChild(e);spec.push('1fr');
     }else{
-      const a=document.createElement('button');a.className='addrow';a.textContent=nv?tr('novo.addRow'):'+ Adicionar instrumento';a.style.gridColumn='2';a.style.gridRow=String(r);a.onclick=op;g.appendChild(a);spec.push('40px');
+      const a=document.createElement('button');a.className='addrow';a.textContent=tr(nv?'novo.addRow':'free.addRow');a.style.gridColumn='2';a.style.gridRow=String(r);a.onclick=op;g.appendChild(a);spec.push('40px');
     }
   }
   g._spec=spec;layoutRows();applyCols();refreshPads();refreshFx();

@@ -3,8 +3,8 @@ import { AUD, UBUF, audStop, ctx, emit, idbPut, initAudio, out } from '../app/al
 var MIC={on:false,stream:null,node:null,src:null,chunks:[],len:0,t0:0,timer:null,buf:null,sr:44100,peak:0,ab:null};
 async function micStart(){
   initAudio();
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){emit({type:'notice',kind:'toast',text:'Este aparelho não liberou o microfone para o app'});return}
-  try{MIC.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}catch(e){emit({type:'notice',kind:'toast',text:'Sem acesso ao microfone. Libere em Ajustes > Safari > Microfone.'});return}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){emit({type:'notice',kind:'toast',code:'mic.unsupported'});return}
+  try{MIC.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}catch(e){emit({type:'notice',kind:'toast',code:'mic.denied'});return}
   MIC.src=ctx.createMediaStreamSource(MIC.stream);MIC.node=ctx.createScriptProcessor(4096,1,1);MIC.chunks=[];MIC.len=0;MIC.sr=ctx.sampleRate;MIC.peak=0;
   const z=ctx.createGain();z.gain.value=0;MIC.z=z;
   MIC.node.onaudioprocess=e=>{if(!MIC.on)return;const d=e.inputBuffer.getChannelData(0);MIC.chunks.push(new Float32Array(d));MIC.len+=d.length;let p=0;for(let i=0;i<d.length;i+=16)p=Math.max(p,Math.abs(d[i]));MIC.peak=Math.max(p,MIC.peak*.85);if(MIC.len>MIC.sr*60)micStop()};

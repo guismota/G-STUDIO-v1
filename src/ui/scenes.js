@@ -1,10 +1,10 @@
 import { LATE } from '../app/late.js';
-import { $, CFG, ICON, LN, act, cols, draft, editing, engine, flash, getPat, reduceMotion, saveScenes, scenes } from '../app/all.js';
+import { $, CFG, ICON, LN, act, cols, draft, editing, engine, flash, getPat, reduceMotion, saveScenes, scenes, tr } from '../app/all.js';
 // ---------- Cenas ----------
 function launchScene(i){
   const sc=scenes[i];
   if(!sc){openSceneEditor(i);return}
-  if(!cols.length){flash('Chama um instrumento primeiro');return}
+  if(!cols.length){flash(tr('sess.needInst'),true);return}
   const lanes={};cols.forEach(c=>{const v=sc[c.key];lanes[c.key]=Number.isInteger(v)&&getPat(c,v)?v:-1});
   engine.send({type:'scene.launch',index:i,lanes}); // a animação vem quando a cena entra de fato (scene.fired)
 }
@@ -24,10 +24,10 @@ function sceneFx(i){
 const curMap=()=>{const o={};cols.forEach(c=>o[c.key]=c.active);return o};
 const draftOf=c=>Number.isInteger(draft[c.key])?draft[c.key]:-1;
 function openSceneEditor(i){
-  if(!cols.length){flash('Chama um instrumento primeiro');return}
+  if(!cols.length){flash(tr('sess.needInst'),true);return}
   LATE.editing=i;
   LATE.draft=scenes[i]?Object.assign({},scenes[i]):curMap();
-  $('#mt').textContent='Cena '+(i+1);
+  $('#mt').textContent=tr('scene.n',{n:i+1});
   renderSceneEditor();$('#sceneEd').classList.add('open');
 }
 function renderSceneEditor(){
@@ -58,16 +58,16 @@ $('#msave').onclick=()=>{
   closeSceneEditor();refreshSlots();
 };
 const slotEls=[];
-function refreshSlots(){slotEls.forEach((b,i)=>{b.classList.toggle('empty',!scenes[i]);b.lastChild.textContent=scenes[i]?'Cena':'Vazia'})}
+function refreshSlots(){slotEls.forEach((b,i)=>{b.classList.toggle('empty',!scenes[i]);b.lastChild.textContent=tr(scenes[i]?'scene.label':'scene.empty')})}
 function buildScenes(){
   const s=$('#scenes');s.innerHTML='';
   for(let i=0;i<8;i++){
     const b=document.createElement('button');b.className='hw sc';
-    b.innerHTML='<span class="led"></span><b>'+(i+1)+'</b><span>Cena</span>';
+    b.innerHTML='<span class="led"></span><b>'+(i+1)+'</b><span>'+tr('scene.label')+'</span>';
     b.addEventListener('pointerdown',e=>{e.preventDefault();act('scene.pad',i)});
     slotEls.push(b);s.appendChild(b);
   }
-  const x=document.createElement('button');x.className='hw sc';x.id='stopall';x.innerHTML=ICON.stop+'Parar';
+  const x=document.createElement('button');x.className='hw sc';x.id='stopall';x.innerHTML=ICON.stop+tr('scene.stop');
   x.addEventListener('pointerdown',e=>{e.preventDefault();act('clip.stopAll')});s.appendChild(x);
   refreshSlots();
 }

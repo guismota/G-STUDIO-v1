@@ -2,13 +2,13 @@
 // Toques nos pads e nas cenas, botões principais, atalhos de teclado, o Musical Typing do piano roll e, no futuro, MIDI
 // (veja input/midi.js) chamam estas ações; elas geram os comandos do protocolo (engine.send) ou abrem telas. Assim, um
 // controlador MIDI vai disparar exatamente o mesmo que um toque na tela.
-import { $, RL, RX, bpm, closeRmx, cols, doRedo, doUndo, editMode, engine, flash, getPat, launchScene, openCfg, openKb, openProjList, openProjSave, openRmx, openSceneEditor, padTap, playing, rlNoteOff, rlNoteOn, scenes, setBpm } from '../app/all.js';
+import { $, RL, RX, bpm, closeRmx, cols, doRedo, doUndo, editMode, engine, flash, getPat, launchScene, openCfg, openKb, openProjList, openProjSave, openRmx, openSceneEditor, padTap, playing, rlNoteOff, rlNoteOn, scenes, setBpm, tr } from '../app/all.js';
 const ACT={
   // transporte e clipes
   'transport.toggle':()=>{ // botão tocar/parar e barra de espaço
   engine.send({type:'audio.unlock'});
   if(playing){engine.send({type:'transport.stop',keep:true});return}
-  if(!cols.length){flash('Chama um instrumento primeiro');return}
+  if(!cols.length){flash(tr('sess.needInst'),true);return}
   if(cols.some(c=>c.active>=0&&getPat(c,c.active))){engine.send({type:'transport.play'});return} // volta com os loops que estavam tocando
   if(scenes[0]){launchScene(0);return}
   engine.send({type:'clips.set',lanes:{[cols[0].key]:0}});engine.send({type:'transport.play'});

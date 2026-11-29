@@ -1,21 +1,21 @@
 import { LATE } from '../app/late.js';
-import { $, FREE, FX, FXKEYS, MAIN, NOVO, SC, TYPES, buildSession, cols, engine, flash, freeN, fxSyncAll, laneDefs, makeLane, playing, refreshSlots, saveFree, saveFx, saveNovo, saveScenes, saveUser, screen, sortByKind, userPats } from '../app/all.js';
+import { $, FREE, FX, FXKEYS, MAIN, NOVO, SC, TYPES, buildSession, cols, engine, flash, freeN, fxSyncAll, laneDefs, makeLane, playing, refreshSlots, saveFree, saveFx, saveNovo, saveScenes, saveUser, screen, sortByKind, tr, userPats } from '../app/all.js';
 // ---------- Tela livre ----------
 function addLane(type){
   LATE.freeN++;const same=FREE.filter(l=>l.type===type).length;
   const l=makeLane(type,'f'+freeN,TYPES[type].name+(same?' '+(same+1):''));
   FREE.push(l);sortByKind(FREE);userPats[l.key]=[null,null,null,null];
   engine.send({type:'lanes.sync',lanes:laneDefs()});
-  saveFree();buildSession();flash(l.name+' entrou na festa');updPickCount();
+  saveFree();buildSession();flash(tr('free.joined',{name:l.name}),false);updPickCount();
 }
 function removeLane(c){
   const A=NOVO.includes(c)?NOVO:FREE,i=A.indexOf(c);if(i<0)return;
   engine.send({type:'lane.remove',lane:c.key,stopSource:A===NOVO}); // o motor para o som e desliga a linha
   A.splice(i,1);delete userPats[c.key];SC.free.forEach(s=>{if(s)delete s[c.key]});
   FXKEYS.forEach(k=>{const j=FX[k].links.indexOf(c.key);if(j>=0)FX[k].links.splice(j,1)});saveFx();fxSyncAll();
-  if(A===NOVO)saveNovo();else saveFree();saveUser();saveScenes();buildSession();flash(c.name+' saiu da pista');
+  if(A===NOVO)saveNovo();else saveFree();saveUser();saveScenes();buildSession();flash(tr('free.left',{name:c.name}),false);
 }
-function updPickCount(){$('#pkCount').textContent=FREE.length+(FREE.length===1?' instrumento':' instrumentos')}
+function updPickCount(){$('#pkCount').textContent=tr(FREE.length===1?'free.count1':'free.countN',{n:FREE.length})}
 function openPicker(){
   const g=$('#pkGrid');g.innerHTML='';
   Object.keys(TYPES).filter(t=>!TYPES[t].hidden).forEach(t=>{

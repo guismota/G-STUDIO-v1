@@ -1,5 +1,5 @@
 import { late } from '../app/late.js';
-import { NOVO, NV, STYLES, engine, novoPat, saveNovo } from '../app/all.js';
+import { NOVO, NV, STYLES, engine, nm, novoPat, saveNovo } from '../app/all.js';
 late({get HW(){return HW},set HW(v){HW=v},get SW(){return SW},set SW(v){SW=v},get cols(){return cols},set cols(v){cols=v},get draft(){return draft},set draft(v){draft=v},get editMode(){return editMode},set editMode(v){editMode=v},get editing(){return editing},set editing(v){editing=v},get freeN(){return freeN},set freeN(v){freeN=v},get saveFree(){return saveFree},set saveFree(v){saveFree=v},get saveScenes(){return saveScenes},set saveScenes(v){saveScenes=v},get saveUser(){return saveUser},set saveUser(v){saveUser=v},get sceneOn(){return sceneOn},set sceneOn(v){sceneOn=v},get scenes(){return scenes},set scenes(v){scenes=v},get screen(){return screen},set screen(v){screen=v},get style(){return style},set style(v){style=v},get userVer(){return userVer},set userVer(v){userVer=v}});
 let style='house';
 
@@ -19,7 +19,7 @@ const TYPES={
  arp:{name:'Arp',color:'#FFA63D',vol:.42,kind:'note',range:[55,88]},
  lead:{name:'Lead',color:'#5CFF8A',vol:.4,kind:'note',range:[64,93]},
  fx:{name:'FX',color:'#FF3DAE',vol:.38,kind:'fx',rows:[{l:'Riser',f:1},{l:'Down',f:2},{l:'Impact',f:3},{l:'Reverse',f:4}]},
- smp:{name:'Som',color:'#FFE600',vol:.8,hidden:true},
+ smp:{name:nm('Som','ln'),color:'#FFE600',vol:.8,hidden:true},
  loopa:{name:'Loop',color:'#FFE600',vol:.8,kind:'loop',hidden:true}
 };
 function makeLane(type,key,name){

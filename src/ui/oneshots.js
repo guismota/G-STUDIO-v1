@@ -1,4 +1,4 @@
-import { $, ICON, engine, fxFront, makeKnob } from '../app/all.js';
+import { $, ICON, engine, fxFront, makeKnob, tr } from '../app/all.js';
 // ---------- One Shots: 8 sons de efeito para disparar na hora ----------
 const OSDEF=[
  {n:'Air Horn',c:'#FFA63D'},{n:'Siren',c:'#FF6A3D'},{n:'Laser',c:'#C8FF3D'},{n:'Boom',c:'#6C8BFF'},
@@ -14,10 +14,10 @@ engine.on('oneshot.hit',e=>{const pad=OS.el&&OS.el.querySelector('.ospad[data-i=
 const OS_MIN=300,osMax=()=>Math.max(OS_MIN,Math.min(620,Math.round(window.innerWidth*.6)));
 function buildOs(){
   const el=document.createElement('div');el.className='plug oswin';el.id='plug-os';
-  el.innerHTML='<div class="ph"><span class="osic"></span><div class="pt"><b>One Shots</b><small>G-STUDIO SAMPLER</small></div><button class="px" aria-label="Fechar">'+ICON.x+'</button></div>'+
+  el.innerHTML='<div class="ph"><span class="osic"></span><div class="pt"><b>One Shots</b><small>G-STUDIO SAMPLER</small></div><button class="px" aria-label="'+tr('ui.close')+'">'+ICON.x+'</button></div>'+
    '<div class="pbody"><div class="ospads">'+OSDEF.map((d,i)=>'<button class="ospad" data-i="'+i+'" style="--c:'+d.c+'"><span class="osn">'+String(i+1).padStart(2,'0')+'</span><b>'+d.n+'</b><i></i></button>').join('')+'</div>'+
-   '<div class="osbar"><div class="rocker small osq"><button data-q="0">Na hora</button><button data-q="1">No tempo</button></div><div class="osvol"></div></div>'+
-   '<small class="ossoon">Em breve: grave e use seus próprios sons</small></div><div class="pgrip" aria-label="Redimensionar"></div>';
+   '<div class="osbar"><div class="rocker small osq"><button data-q="0">'+tr('os.now')+'</button><button data-q="1">'+tr('os.onBeat')+'</button></div><div class="osvol"></div></div>'+
+   '<small class="ossoon">'+tr('os.soon')+'</small></div><div class="pgrip" aria-label="'+tr('ui.resize')+'"></div>';
   document.body.appendChild(el);OS.el=el;
   el.addEventListener('pointerdown',()=>fxFront(el),true);
   el.querySelector('.px').onclick=closeOs;

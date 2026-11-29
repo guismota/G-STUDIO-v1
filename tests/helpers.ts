@@ -73,7 +73,19 @@ export async function gs<T = unknown>(page: Page, fn: string, ...args: unknown[]
   return page.evaluate(({ fn, args }) => (window as any).__gs[fn](...args), { fn, args }) as Promise<T>;
 }
 
+// nomes trocados de propósito, com aprovação do dono, depois da 1.7.8.1. Ao gerar as capturas de referência a partir
+// da 1.7.8.1 (legacy/), a tela dela recebe os nomes novos antes da captura, para a comparação continuar valendo.
+// 2026-11-29: "Órgão M1" vira "Órgão" e os loops "M1 Riff", "M1 Riff 2" e "M1 Stab" viram "Riff", "Riff 2" e "Stab".
+export const RENAMES: Record<string, string> = { 'Órgão M1': 'Órgão', 'M1 Riff': 'Riff', 'M1 Riff 2': 'Riff 2', 'M1 Stab': 'Stab' };
+export async function applyRenames(page: Page) {
+  await page.evaluate(R => {
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) { const t = n.textContent || '', k = t.trim(); if (k in R) n.textContent = t.replace(k, R[k]) }
+  }, RENAMES);
+}
+
 export async function shot(page: Page, name: string, target?: ReturnType<Page['locator']>) {
+  if (TARGET === 'legacy') await applyRenames(page);
   await (target ? expect(target).toHaveScreenshot(name) : expect(page).toHaveScreenshot(name));
 }
 

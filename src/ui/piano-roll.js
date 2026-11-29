@@ -1,5 +1,5 @@
 import { LATE } from '../app/late.js';
-import { $, CFG, DEV, ED, ICON, LN, STYLES, act, buildRows, cellAt, cols, cur, curBar, curData, engine, firstEmpty, flash, getPat, inScale, isChordT, isMono, isRoot, keyName, loadInto, nName, noteDown, noteMove, paintNotes, painting, playing, pmN, refreshPads, saveUser, style, syncPreview, userPats } from '../app/all.js';
+import { $, CFG, DEV, ED, ICON, LN, STYLES, act, buildRows, cellAt, cols, cur, curBar, curData, engine, firstEmpty, flash, getPat, inScale, isChordT, isMono, isRoot, keyName, loadInto, nName, noteDown, noteMove, paintNotes, painting, playing, pmN, refreshPads, saveUser, style, syncPreview, tr, userPats } from '../app/all.js';
 // ---------- Piano roll (página cheia, com gravação) ----------
 const RL={open:false,base:36,rec:false,count:true,met:true,keys:{},kbEls:{},last:''};
 const BLACK=[1,3,6,8,10];
@@ -14,7 +14,7 @@ function openRoll(ci,pi){
   const r=$('#roll');r.style.setProperty('--c',c.color);
   $('#rlTitle').textContent=LN(c);
   $('#rlKey').textContent=STYLES[style].name+' · '+keyName();
-  $('#rlScale button[data-c="0"]').textContent='Escala '+keyName();
+  $('#rlScale button[data-c="0"]').textContent=tr('ed.scaleOf',{key:keyName()});
   r.classList.add('open');RL.open=true;
   rlChips();rlBuild();rlBuildKb();rlUI();
 }
@@ -27,7 +27,7 @@ function closeRoll(){
 function rlChips(){
   const c=cols[ED.ci],t=$('#rlTarget');t.innerHTML='';
   for(let i=0;i<4;i++){
-    const b=document.createElement('button');b.className='hw chip';b.textContent='Meu '+(i+1);
+    const b=document.createElement('button');b.className='hw chip';b.textContent=tr('sess.my',{n:i+1});
     if(userPats[c.key][i])b.classList.add('filled');
     if(ED.target===i)b.classList.add('sel');
     b.onclick=()=>{ED.target=i;rlChips()};t.appendChild(b);
@@ -35,7 +35,7 @@ function rlChips(){
   const f=$('#rlFrom');f.innerHTML='';
   const add=(label,pat)=>{const b=document.createElement('button');b.className='hw chip';b.textContent=label;
     b.onclick=()=>{ED.len=pat?(pat.len||16):ED.len;loadInto(c,pat);rlBuild();rlUI()};f.appendChild(b)};
-  add('Vazio',null);
+  add(tr('ed.empty'),null);
   for(let i=0;i<8;i++){const p=getPat(c,i);if(p&&Array.isArray(p.data))add(i<4?String(i+1):'M'+(i-3),p)}
 }
 function rlBuild(){
@@ -76,7 +76,7 @@ function rlBuildKb(){
     kb.appendChild(k);RL.kbEls[m]=k;
   }
   if(DEV.kind!=='phone'&&CFG.keys)MT_KEYS.forEach((ch,i)=>{const el=RL.kbEls[RL.base+i];if(el)el.insertAdjacentHTML('beforeend','<small class="mtk">'+ch+'</small>')});
-  const r=$('#rlMt');if(r)r.textContent='Oitava '+nName(RL.base)+' · Vel '+RL.vel;
+  const r=$('#rlMt');if(r)r.textContent=tr('roll.octave',{note:nName(RL.base),vel:RL.vel});
 }
 // Musical Typing do Logic: A S D F G H J K L Ç ~ = teclas brancas; W E T Y U O P = pretas; Z X = oitava; C V = velocidade
 const MT_CODES=['KeyA','KeyW','KeyS','KeyE','KeyD','KeyF','KeyT','KeyG','KeyY','KeyH','KeyU','KeyJ','KeyK','KeyO','KeyL','KeyP','Semicolon','Quote'];
@@ -143,9 +143,9 @@ $('#rlOctDn').onclick=()=>{RL.base=Math.max(12,RL.base-12);rlBuildKb()};
 $('#rlOctUp').onclick=()=>{RL.base=Math.min(84,RL.base+12);rlBuildKb()};
 $('#rlSave').onclick=()=>{
   const c=cols[ED.ci],data=curData();
-  if(!data.length){flash('Loop vazio. Coloca alguma coisa aí');return}
+  if(!data.length){flash(tr('ed.emptyLoop'),false);return}
   userPats[c.key][ED.target]={name:'Meu '+(ED.target+1),len:ED.len,data,syn:ED.syn};
-  saveUser();LATE.userVer++;refreshPads();flash('Salvo em Meu '+(ED.target+1)+'. Agora é só soltar');closeRoll();
+  saveUser();LATE.userVer++;refreshPads();flash(tr('ed.saved',{n:ED.target+1}),false);closeRoll();
 };
 (()=>{ // teclado na tela: vários dedos e deslizar entre teclas
   const kb=$('#rlKb');
@@ -167,10 +167,10 @@ $('#rlSave').onclick=()=>{
 })();
 function rlTick(){ // atualiza o display do piano roll
   if(!RL.open)return;
-  let pos='1.1.1',st='Parado',cls='';
+  let pos='1.1.1',st=tr('roll.stopped'),cls='';
   if(playing&&cur>=0){
-    if(curBar<0){pos=String(4-Math.floor(cur/4));st='Se prepara';cls='count'}
-    else{pos=(pmN(curBar,ED.len/16)+1)+'.'+(Math.floor(cur/4)+1)+'.'+(cur%4+1);st=RL.rec?'Gravando':'Tocando';cls=RL.rec?'rec':''}
+    if(curBar<0){pos=String(4-Math.floor(cur/4));st=tr('roll.ready');cls='count'}
+    else{pos=(pmN(curBar,ED.len/16)+1)+'.'+(Math.floor(cur/4)+1)+'.'+(cur%4+1);st=tr(RL.rec?'roll.recording':'roll.playing');cls=RL.rec?'rec':''}
   }
   const key=pos+st+playing;
   if(key!==RL.last){RL.last=key;$('#rlPos').textContent=pos;$('#rlState').textContent=st;$('#rlLcd').className='rlcd '+cls;

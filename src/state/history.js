@@ -1,5 +1,5 @@
 import { LATE } from '../app/late.js';
-import { $, ALL, FREE, FX, FXKEYS, LAY, SC, TYPES, applyCols, buildSession, engine, flash, freeN, fxActive, fxLinkedHere, fxSend, fxSyncAll, laneDefs, layoutRows, makeLane, refreshFx, refreshSlots, saveFree, saveFx, saveLay, saveScenes, saveUser, screen, userPats } from '../app/all.js';
+import { $, ALL, FREE, FX, FXKEYS, LAY, SC, TYPES, applyCols, buildSession, engine, flash, freeN, fxActive, fxLinkedHere, fxSend, fxSyncAll, laneDefs, layoutRows, makeLane, refreshFx, refreshSlots, saveFree, saveFx, saveLay, saveScenes, saveUser, screen, tr, userPats } from '../app/all.js';
 // ---------- Desfazer / refazer ----------
 // guarda o estado de padrões, cenas, linhas da tela livre e efeitos; cada mudança vira um passo (agrupa mexidas seguidas)
 const UNDO={st:[],rd:[],cur:null,t:null,lock:false,MAX:60};
@@ -28,8 +28,8 @@ function undoApply(str){
     refreshFx();
   }finally{UNDO.lock=false}
 }
-function doUndo(){if(UNDO.t)undoCommit();if(!UNDO.st.length){flash('Nada pra desfazer');return}UNDO.rd.push(UNDO.cur);UNDO.cur=UNDO.st.pop();undoApply(UNDO.cur);undoUI();flash('Desfeito')}
-function doRedo(){if(UNDO.t)undoCommit();if(!UNDO.rd.length){flash('Nada pra refazer');return}UNDO.st.push(UNDO.cur);UNDO.cur=UNDO.rd.pop();undoApply(UNDO.cur);undoUI();flash('Refeito')}
+function doUndo(){if(UNDO.t)undoCommit();if(!UNDO.st.length){flash(tr('undo.none'),true);return}UNDO.rd.push(UNDO.cur);UNDO.cur=UNDO.st.pop();undoApply(UNDO.cur);undoUI();flash(tr('undo.done'),false)}
+function doRedo(){if(UNDO.t)undoCommit();if(!UNDO.rd.length){flash(tr('redo.none'),true);return}UNDO.st.push(UNDO.cur);UNDO.cur=UNDO.rd.pop();undoApply(UNDO.cur);undoUI();flash(tr('redo.done'),false)}
 {const a=saveUser,b=saveScenes,c=saveFx,d=saveFree;LATE.saveUser=function(){const r=a.apply(this,arguments);undoMark();return r};LATE.saveScenes=function(){const r=b.apply(this,arguments);undoMark();return r};LATE.saveFx=function(){const r=c.apply(this,arguments);undoMark();return r};LATE.saveFree=function(){const r=d.apply(this,arguments);undoMark();return r}}
 $('#undoBtn').onclick=doUndo;$('#redoBtn').onclick=doRedo;
 

@@ -42,16 +42,16 @@ function recCountIn(){
   let t0=now+.12;if(playing){const n=Math.ceil((now+.06-tT0)/beat);t0=tT0+n*beat}
   const start=t0+3*beat;REC.tms.forEach(clearTimeout);REC.tms=[];
   for(let i=0;i<3;i++){const t=t0+i*beat;metClick(t,i===0);REC.tms.push(setTimeout(()=>{REC.cnt=3-i;emitRec()},Math.max(0,(t-now)*1000)))}
-  REC.cnt=3;emitRec();notice('Se prepara');
+  REC.cnt=3;emitRec();notice('rec.countIn');
   recStart(start);
   if(!playing)startTransport(false,start); // o relógio já entra no tempo certo depois dos 3 cliques
-  REC.tms.push(setTimeout(()=>{REC.cnt=0;emitRec();notice('Gravando')},Math.max(0,(start-now)*1000)));
+  REC.tms.push(setTimeout(()=>{REC.cnt=0;emitRec();notice('rec.started')},Math.max(0,(start-now)*1000)));
 }
 function recCancel(){REC.tms.forEach(clearTimeout);REC.tms=[];REC.cnt=0;REC.on=false;
   try{fin.disconnect(REC.sp)}catch(e){}try{REC.sp.disconnect()}catch(e){}try{if(REC.mr&&REC.mr.state!=='inactive')REC.mr.stop()}catch(e){}try{fin.disconnect(REC.dst)}catch(e){}
-  emitRec();notice('Gravação cancelada')}
+  emitRec();notice('rec.cancelled')}
 // avisos para a tela: estado do botão REC (gravando, contagem) e gravação pronta (os arquivos vão por código: engine.file)
-const notice=text=>emit({type:'notice',text});
+const notice=code=>emit({type:'notice',code});
 function emitRec(){emit({type:'rec.state',on:REC.on,count:REC.cnt||0,t0:REC.t0})}
 function emitRecDone(){emit({type:'rec.done',seconds:REC.len/REC.sr,mime:REC.mime,wav:REC.wav?{id:'rec:wav',size:REC.wav.size}:null,m4a:REC.m4a?{id:'rec:m4a',size:REC.m4a.size}:null})}
 function recFileById(id){return id==='rec:wav'?REC.wav:id==='rec:m4a'?REC.m4a:null}

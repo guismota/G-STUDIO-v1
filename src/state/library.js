@@ -1,5 +1,5 @@
 import { LATE } from '../app/late.js';
-import { $, CC0, GENRES, LANECAT, LIBM, NOVO, NOVO_STY, NV, STYLES, TYPES, XCATN, XS, buildSession, engine, fmtNum, guessHit, laneDefs, novoLane, novoLoadDraft, openNovoSession, playing, previewPlay, refreshPads, saveNovo, saveUser, screen, sortByKind, stopPreview, tr, undoReset, userPats, xRender, xToast } from '../app/all.js';
+import { $, CC0, GENRES, LANECAT, LIBM, NOVO, NOVO_STY, NV, STYLES, TYPES, XCATN, XS, buildSession, engine, fmtNum, guessHit, laneDefs, nm, novoLane, novoLoadDraft, openNovoSession, playing, previewPlay, refreshPads, saveNovo, saveUser, screen, sortByKind, stopPreview, tr, undoReset, userPats, xRender, xToast } from '../app/all.js';
 // ---------- IndexedDB ----------
 var IDBP=null;
 function idb(){if(IDBP)return IDBP;IDBP=new Promise((res,rej)=>{try{const r=indexedDB.open('gstudio',1);r.onupgradeneeded=()=>{r.result.createObjectStore('files')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});return IDBP}
@@ -17,7 +17,7 @@ function libAll(){
   LIBM.items.slice().sort((a,b)=>(b.added||0)-(a.added||0)).forEach(u=>out.push(Object.assign({src:'u'},u)));
   CC0.forEach(c=>out.push({id:'c:'+c.f,src:'c',name:c.name,cat:c.cat,kind:'oneshot',h:c.h}));
   GENRES.forEach(G=>{const S=STYLES[G.k];Object.keys(LANECAT).forEach(t=>{const pats=S.p[t]||[];if(!pats.some(Boolean))return;
-    out.push({id:'n:'+G.k+':'+t,src:'n',g:G.k,t,name:(S.names&&S.names[t])||TYPES[t].name,cat:LANECAT[t],kind:'inst',bpm:S.bpm,loops:pats.map(p=>p?p.name:'')})})});
+    out.push({id:'n:'+G.k+':'+t,src:'n',g:G.k,t,name:nm((S.names&&S.names[t])||TYPES[t].name,'ln'),cat:LANECAT[t],kind:'inst',bpm:S.bpm,loops:pats.map(p=>p?nm(p.name):'')})})});
   return out;
 }
 function libFind(id){return libAll().find(x=>x.id===id)}

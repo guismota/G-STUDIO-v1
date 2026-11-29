@@ -127,7 +127,10 @@ export type EngineEvent =
   | { type: 'sample.loaded'; token: string; id: string; ok: boolean; duration: number }
   | { type: 'sample.audition'; token: string; ok: false } // o som não está disponível
   | { type: 'sample.auditionEnded'; token: string }
-  | { type: 'notice'; text: string; kind?: 'toast' }; // aviso para o usuário (kind toast: balão da biblioteca)
+  | { type: 'notice'; code: NoticeCode; kind?: 'toast' }; // aviso para o usuário: a tela escreve o texto no idioma do app (kind toast: balão da biblioteca)
+
+// avisos do motor para o usuário: só o código; o texto fica no dicionário da tela (notice.<código>, src/i18n/session.js)
+export type NoticeCode = 'mic.unsupported' | 'mic.denied' | 'rec.countIn' | 'rec.started' | 'rec.cancelled';
 
 export type CommandType = Command['type'];
 export type EventType = EngineEvent['type'];

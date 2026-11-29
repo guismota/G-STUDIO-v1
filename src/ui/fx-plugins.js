@@ -1,4 +1,4 @@
-import { ALL, DLYST, ECHB, ECHL, FX, FXDEF, FXKEYS, LN, cols, dlyTime, echIdx, echTime, fltHz, fmtHz, fxActive, fxOn, fxSend, revLen, saveFx } from '../app/all.js';
+import { ALL, DLYST, ECHB, ECHL, FX, FXDEF, FXKEYS, LN, cols, dlyTime, echIdx, echTime, fltHz, fmtHz, fxActive, fxOn, fxSend, nm, revLen, saveFx, tr } from '../app/all.js';
 // --- interface do plugin
 function bigKnobSVG(id){
   let ticks='',labels='',knurl='';
@@ -39,9 +39,9 @@ function drawBig(k){
   el.querySelector('.bk .val').setAttribute('d',v>.004?arcPath(76,BA0,a):'');
 }
 function plugInfo(k){
-  const F=FX[k],st=FXDEF[k].styles[F.style];
+  const F=FX[k],st=nm(FXDEF[k].styles[F.style],'lb');
   if(k==='rev')return st+' · '+revLen().toFixed(1)+' s';
-  if(k==='dly')return (F.xb?ECHL[ECHB.indexOf(F.xb)]+' beat':DLYST[F.style].lbl)+' · '+Math.round(dlyTime()*1000)+' ms';
+  if(k==='dly')return (F.xb?ECHL[ECHB.indexOf(F.xb)]+' beat':nm(DLYST[F.style].lbl,'lb'))+' · '+Math.round(dlyTime()*1000)+' ms';
   if(k==='ech')return st+' · '+ECHL[echIdx()]+' beat · '+Math.round(echTime()*1000)+' ms';
   if(k==='flt')return st+' · '+fmtHz(fltHz())+(F.p.lfo>.01?' · LFO':'');
   return st+' · Mix '+Math.round(F.p.mix*100)+'%';
@@ -70,7 +70,7 @@ function updFxUI(k){
   el.querySelectorAll('.pmode button').forEach(x=>x.classList.toggle('on',x.dataset.m===F.mode));
   el.querySelector('.lkp').classList.toggle('open',F.lnk);
   const list=el.querySelector('.lkl');list.innerHTML='';list.classList.toggle('dis',F.master);
-  if(!cols.length){const e=document.createElement('span');e.className='lbl';e.textContent='Nenhum instrumento nesta tela';list.appendChild(e)}
+  if(!cols.length){const e=document.createElement('span');e.className='lbl';e.textContent=tr('fx.noInst');list.appendChild(e)}
   cols.forEach(c=>{
     const x=document.createElement('button');x.className='hw chip lch'+(F.links.includes(c.key)?' sel':'');x.style.setProperty('--c',c.color);
     x.innerHTML='<i></i>';x.appendChild(document.createTextNode(LN(c)));

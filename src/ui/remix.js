@@ -1,6 +1,6 @@
-import { $, engine, rxEchoLabel, rxGateLabel, rxPitchLabel, szClose } from '../app/all.js';
+import { $, engine, nm, rxEchoLabel, rxGateLabel, rxPitchLabel, szClose } from '../app/all.js';
 // ---- interface
-const RXEFF={wobble:{n:'Wobble',x:'Rate',y:'Depth'},repeat:{n:'Repeater',x:'Divisão',y:'Mix'},delay:{n:'Delay',x:'Tempo',y:'Feedback'},reverb:{n:'Reverb',x:'Tamanho',y:'Mix'},orbit:{n:'Orbit',x:'Rate',y:'Depth'}};
+const RXEFF={wobble:{n:'Wobble',x:'Rate',y:'Depth'},repeat:{n:'Repeater',x:nm('Divisão','lb'),y:'Mix'},delay:{n:'Delay',x:'Tempo',y:'Feedback'},reverb:{n:'Reverb',x:nm('Tamanho','lb'),y:'Mix'},orbit:{n:'Orbit',x:'Rate',y:'Depth'}};
 const RX=(()=>{let j={};try{j=JSON.parse(localStorage.getItem('gstudio_rmx'))||{}}catch(e){}return {open:false,win:{x:+j.x||null,y:+j.y||null,w:+j.w||null,h:+j.h||null},eff:RXEFF[j.eff]?j.eff:'wobble',lockF:false,lockE:false,f:{x:.5,y:.2},e:{x:.5,y:.5},fOn:false,eOn:false,n:null,tape:null}})();
 function rxSave(){try{localStorage.setItem('gstudio_rmx',JSON.stringify({x:RX.win.x,y:RX.win.y,w:RX.win.w,h:RX.win.h,eff:RX.eff}))}catch(e){}}
 function rxPadUI(el,o,on){const s=el.querySelector('.rxs');s.style.setProperty('--x',(o.x*100)+'%');s.style.setProperty('--y',((1-o.y)*100)+'%');s.classList.toggle('on',on)}

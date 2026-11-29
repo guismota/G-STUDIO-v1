@@ -1,11 +1,11 @@
 import { LATE } from '../app/late.js';
-import { $, MAIN, STYLES, cols, engine, flash, getPat, openRoll, playing, refreshPads, saveUser, style, userPats } from '../app/all.js';
+import { $, MAIN, STYLES, cols, engine, flash, getPat, nm, openRoll, playing, refreshPads, saveUser, style, tr, userPats } from '../app/all.js';
 // ---------- Editor de loops ----------
 const ED={ci:-1,kind:'drum',len:16,grid:[],notes:[],rows:[],bar:0,chrom:false,target:0,prev:false,cells:[],pat:null,lastPos:-1};
 let painting=null;
 const NN=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
 const MODES={minor:[0,2,3,5,7,8,10],dorian:[0,2,3,5,7,9,10],phrygian:[0,1,3,5,7,8,10]};
-const MODE_PT={minor:'menor',dorian:'dórico',phrygian:'frígio'};
+const MODE_PT={minor:tr('novo.mode.minor'),dorian:tr('novo.mode.dorian'),phrygian:tr('novo.mode.phrygian')};
 const keyOf=()=>STYLES[style].key||{root:9,mode:'minor'};
 const keyName=()=>{const K=keyOf();return NN[K.root]+' '+MODE_PT[K.mode]};
 const inScale=m=>{const K=keyOf();return MODES[K.mode].includes(((m-K.root)%12+12)%12)};
@@ -57,7 +57,7 @@ function buildRows(c){
   const need=new Set(ED.notes.map(n=>n.m));ED.rows=[];
   for(let m=hi;m>=lo;m--)if(ED.chrom||inScale(m)||need.has(m))ED.rows.push(m);
 }
-const LN=c=>(MAIN.includes(c)&&STYLES[style].names&&STYLES[style].names[c.type])||c.name;
+const LN=c=>nm((MAIN.includes(c)&&STYLES[style].names&&STYLES[style].names[c.type])||c.name,'ln'); // nome da linha no idioma do app
 const isChordT=t=>t==='chord'||t==='pad';
 const isMono=()=>!isChordT(cols[ED.ci].type);
 function noteAt(m,i){return ED.notes.find(n=>n.m===m&&i>=n.s&&i<n.s+n.l)}
@@ -83,14 +83,14 @@ function openClipEditor(ci,pi){
   $('#cePrev').classList.remove('on');
   $('#ceTitle').textContent=LN(c)+' · loop';$('#clipEd').style.setProperty('--c',c.color);
   $('#ceNoteCtl').style.display=ED.kind==='note'?'flex':'none';
-  $('#ceScale button[data-c="0"]').textContent='Escala '+keyName();
+  $('#ceScale button[data-c="0"]').textContent=tr('ed.scaleOf',{key:keyName()});
   buildEdChips();buildEd();
   $('#clipEd').classList.add('open');
 }
 function buildEdChips(){
   const c=cols[ED.ci],t=$('#ceTarget');t.innerHTML='';
   for(let i=0;i<4;i++){
-    const b=document.createElement('button');b.className='hw chip';b.textContent='Meu '+(i+1);
+    const b=document.createElement('button');b.className='hw chip';b.textContent=tr('sess.my',{n:i+1});
     if(userPats[c.key][i])b.classList.add('filled');
     if(ED.target===i)b.classList.add('sel');
     b.onclick=()=>{ED.target=i;buildEdChips()};
@@ -98,7 +98,7 @@ function buildEdChips(){
   }
   const f=$('#ceFrom');f.innerHTML='';
   const add=(label,pat)=>{const b=document.createElement('button');b.className='hw chip';b.textContent=label;b.onclick=()=>{ED.len=pat?(pat.len||16):ED.len;ED.bar=0;loadInto(c,pat);buildEd()};f.appendChild(b)};
-  add('Vazio',null);
+  add(tr('ed.empty'),null);
   for(let i=0;i<8;i++){const p=getPat(c,i);if(p&&Array.isArray(p.data))add(i<4?String(i+1):'M'+(i-3),p)}
 }
 function buildEd(){
@@ -116,7 +116,7 @@ function buildEdGrid(){
   const pages=ED.len/16;if(ED.page==null||ED.page>=pages)ED.page=0;
   g.classList.add('stepseq');
   const bar=document.createElement('div');bar.className='sqbar';
-  bar.innerHTML='<div class="sqmode"><button data-m="on">Ligar</button><button data-m="vel">Velocidade</button></div><div class="sqpages"></div><button class="sqfollow">Seguir</button>';
+  bar.innerHTML='<div class="sqmode"><button data-m="on">'+tr('ed.on')+'</button><button data-m="vel">'+tr('ed.vel')+'</button></div><div class="sqpages"></div><button class="sqfollow">'+tr('ed.follow')+'</button>';
   bar.querySelectorAll('.sqmode button').forEach(b=>{b.classList.toggle('sel',b.dataset.m===(ED.mode||'on'));b.onclick=()=>{ED.mode=b.dataset.m;buildEdGrid()}});
   const pg=bar.querySelector('.sqpages');
   for(let p=0;p<4;p++){const b=document.createElement('button');b.className='sqpg'+(p===ED.page?' sel':'')+(p>=pages?' off':'');b.textContent=p+1;
@@ -230,13 +230,13 @@ $('#ceCancel').onclick=closeClipEditor;
 $('#ceDel').onclick=()=>{
   const c=cols[ED.ci];userPats[c.key][ED.target]=null;
   if(c.active===4+ED.target)c.active=-1;if(c.queued===4+ED.target)c.queued=null;
-  saveUser();LATE.userVer++;refreshPads();closeClipEditor();flash('Apagado. Bola pra frente');
+  saveUser();LATE.userVer++;refreshPads();closeClipEditor();flash(tr('ed.deleted'),false);
 };
 $('#ceSave').onclick=()=>{
   const c=cols[ED.ci],data=curData();
-  if(!data.length){flash('Loop vazio. Coloca alguma coisa aí');return}
+  if(!data.length){flash(tr('ed.emptyLoop'),false);return}
   userPats[c.key][ED.target]={name:'Meu '+(ED.target+1),len:ED.len,data,syn:ED.syn};
-  saveUser();LATE.userVer++;refreshPads();flash('Salvo em Meu '+(ED.target+1)+'. Agora é só soltar');closeClipEditor();
+  saveUser();LATE.userVer++;refreshPads();flash(tr('ed.saved',{n:ED.target+1}),false);closeClipEditor();
 };
 
 
