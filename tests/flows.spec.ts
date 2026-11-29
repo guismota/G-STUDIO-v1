@@ -51,6 +51,24 @@ test('importar um som no Explorar', async ({ page }, info) => {
   expect((await gs<[string, number][]>(page, 'idbKeys')).map(x => x[0])).toEqual([it.id]);
 });
 
+test('primeira audição de um som do app logo depois de abrir: toca, sem "Som indisponível" (corrigido na 1.7.9.2)', async ({ page }, info) => {
+  test.skip(!isMainView(info) || TARGET === 'legacy', 'só na versão nova: na 1.7.8.1 a primeira audição falha');
+  await prepare(page, info);
+  await page.goto('/');
+  await page.locator('#expOpen').waitFor({ state: 'visible' });
+  await page.waitForTimeout(1500);
+  await page.locator('#expOpen').click();
+  await page.waitForTimeout(900);
+  // o primeiro toque do app liga o áudio; os sons gravados do app (CC0) ainda estão sendo preparados nessa hora
+  const row = page.locator('#xList .xrow').first();
+  await expect(row.locator('b')).toHaveText(/bong/i);
+  // guarda todo aviso (balão) que aparecer depois do toque
+  await page.evaluate(() => { const t = document.getElementById('xToast')!; (window as any).__toasts = []; new MutationObserver(() => { if (t.classList.contains('show')) (window as any).__toasts.push(t.textContent) }).observe(t, { attributes: true, childList: true }) });
+  await row.locator('.xplay').click();
+  await page.waitForTimeout(2500);
+  expect(await page.evaluate(() => (window as any).__toasts)).toEqual([]);
+});
+
 test('gravar pelo microfone e salvar em Meus sons', async ({ page, browserName }, info) => {
   test.skip(!isMainView(info) || browserName !== 'chromium', 'microfone simulado só no Chromium');
   await page.context().grantPermissions(['microphone']);

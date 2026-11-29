@@ -1,6 +1,6 @@
 // ---------- sons do usuário e amostras no motor: decodificar, guardar em memória e tocar ----------
 // (os arquivos ficam no IndexedDB; a lista da biblioteca fica na tela, em state/library.js)
-import { NOVO, SMP, bpm, ctx, emit, idbGet, out } from '../app/all.js';
+import { NOVO, SMP, bpm, ctx, emit, idbGet, out, smpReady } from '../app/all.js';
 var UBUF={},UPEND={};
 let OAC=null; // contexto só para decodificar antes de o áudio ser liberado
 // ---------- buffers ----------
@@ -9,6 +9,7 @@ function decodeAB(ab){return new Promise((res,rej)=>{
   try{const p=c.decodeAudioData(ab,res,e=>rej(e||new Error('decode')));if(p&&p.catch)p.catch(rej)}catch(e){rej(e)}})}
 function getBuf(id){if(!id)return null;if(id.startsWith('c:'))return SMP[id.slice(2)]||null;if(UBUF[id])return UBUF[id];loadBuf(id);return null}
 function loadBuf(id){
+  if(id&&id.startsWith('c:'))return smpReady(id.slice(2)); // amostra do app: espera ficar pronta se o áudio acabou de ligar
   if(!id||!id.startsWith('u:')||UBUF[id]||UPEND[id])return UPEND[id]||Promise.resolve(UBUF[id]||null);
   return UPEND[id]=idbGet(id).then(ab=>ab?decodeAB(ab.slice(0)):null).then(b=>{if(b)UBUF[id]=b;delete UPEND[id];return b}).catch(()=>{delete UPEND[id];return null});
 }
@@ -30,9 +31,10 @@ function stopLaneSrc(c,at){const t=at||(ctx?ctx.currentTime:0);
 function novoBpmChanged(){if(!ctx)return;const n=ctx.currentTime;NOVO.forEach(c=>{if(c.lsrc){const r=bpm/(c.lbpm||bpm);try{c.lsrc.playbackRate.setValueAtTime(r,n)}catch(e){}c.lend=n+(c.lend-n)*c.lrate/r;c.lrate=r}})}
 // audição na biblioteca (som gravado, importado ou a gravação do microfone): uma de cada vez
 const AUD={src:null,g:null,tm:0,token:null};
-function audStop(){const a=AUD;if(!a.src)return;clearTimeout(a.tm);try{a.g.gain.setTargetAtTime(0,ctx.currentTime,.02);a.src.stop(ctx.currentTime+.1)}catch(e){}AUD.src=null;AUD.token=null}
+function audStop(){const a=AUD;a.want=null;if(!a.src)return;clearTimeout(a.tm);try{a.g.gain.setTargetAtTime(0,ctx.currentTime,.02);a.src.stop(ctx.currentTime+.1)}catch(e){}AUD.src=null;AUD.token=null}
 function auditionSample(c){
-  const go=b=>{if(!b){emit({type:'sample.audition',token:c.token,ok:false});return}
+  AUD.want=c.token; // se outra audição for pedida enquanto este som é preparado, ele não toca atrasado
+  const go=b=>{if(AUD.want!==c.token)return;if(!b){emit({type:'sample.audition',token:c.token,ok:false});return}
     const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=b;g.gain.value=.9;s.connect(g);g.connect(out);
     if(c.kind==='loop'){s.loop=true;s.loopEnd=b.duration}
     const t=ctx.currentTime+.02;s.start(t);const lim=c.kind==='loop'?Math.min(16,Math.max(b.duration*2,4)):Math.min(b.duration+.05,12);s.stop(t+lim);

@@ -415,6 +415,7 @@ export declare const slotEls: any;
 export declare const smp: any;
 export declare const smpDecode: any;
 export declare const smpHit: any;
+export declare const smpReady: any;
 export declare const snapshot: any;
 export declare const snare: any;
 export declare const snd: any;

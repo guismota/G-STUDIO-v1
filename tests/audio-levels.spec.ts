@@ -1,7 +1,7 @@
 // Níveis de áudio: para cada gênero e cada um dos 4 padrões, toca todas as linhas no mesmo padrão durante
 // 4 compassos (de 5,5 s a 9,6 s, conforme o andamento: assim o loop inteiro entra na medição) e mede o pico de
 // cada faixa no mesmo ponto e na mesma escala dos medidores do próprio app (0 a 1).
-// Regras: nenhuma faixa com padrão pode ficar muda; a versão nova não pode clipar onde a 1.7.8.1 não clipa; e
+// Regras: nenhuma faixa com padrão pode ficar muda; a versão nova não pode clipar em lugar nenhum (desde a 1.7.9.2); e
 // cada faixa tem que ficar a no máximo 0,03 da faixa de valores medida na 1.7.8.1.
 // Na referência (GS_BASELINE=1) cada padrão é medido 3 vezes, para conhecer a variação natural. Cada medição
 // começa com o app recém-aberto.
@@ -76,11 +76,10 @@ for (const g of ORDER) {
         const keys = [...new Set([...Object.keys(result[slot][0].lanes), ...rs.flatMap(x => Object.keys(x.lanes))])];
         const range = (k: string) => { const vals = rs.map(x => x.lanes[k] || 0); return [Math.min(...vals) - TOL, Math.max(...vals) + TOL] };
         const outOf = (run: Run) => keys.filter(k => { const [lo, hi] = range(k), v = run.lanes[k] || 0; return v < lo || v > hi });
-        // clipagem: pico real da saída final (ou a luz do app). Onde a 1.7.8.1 já clipava (Acid House, padrão 3),
-        // a versão nova não pode clipar mais que ela (folga de 0,5 dB); em qualquer outro lugar não pode clipar.
+        // clipagem: pico real da saída final (ou a luz do app). Desde a 1.7.9.2 nada pode clipar em lugar nenhum: a trava
+        // final da proteção contra clip segura até o Acid House, padrão 3, que clipava de leve na 1.7.8.1.
         const clipErr = (run: Run) => run.masterRaw >= CLIP || run.clip
-          ? (refMax < CLIP ? `clipou (pico da saída ${run.masterRaw.toFixed(3)}); na 1.7.8.1 não clipava`
-            : 20 * Math.log10(run.masterRaw / refMax) > 0.5 ? `clipou mais que na 1.7.8.1 (${run.masterRaw.toFixed(3)} contra ${refMax.toFixed(3)})` : '')
+          ? `clipou (pico da saída ${run.masterRaw.toFixed(3)}; na 1.7.8.1: ${refMax.toFixed(3)})`
           : '';
         let pending = outOf(result[slot][0]);
         while (pending.length && result[slot].length < 3) {

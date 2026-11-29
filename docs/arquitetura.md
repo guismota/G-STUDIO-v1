@@ -38,6 +38,12 @@ O app é feito de duas partes que só conversam por mensagens: as **telas** (HTM
 - Termos de Uso e Política de Privacidade (`docs.js`): um item por seção, com a marcação HTML junto. O português é o texto original e vale em caso de diferença; a frase que diz isso aparece só no inglês, abaixo do resumo. Se o texto mudar, suba `TERMS.v` em `src/ui/terms.js` (o app pede o aceite de novo) e mude os dois idiomas.
 - O inglês está ligado no build final desde a 1.7.9 (`"i18nReady": true` no `package.json`). Com `false`, o build final fica só em português (útil para um idioma novo em andamento); em desenvolvimento e nos testes o inglês sempre aparece.
 
+## Saída final do som (src/engine/context.js)
+
+- Caminho: mesa → filtro master → volume master (`out`) → proteção contra clip (compressor + trava final `safeGuard`) → ganho final 0,9 (`fin`, onde ficam os medidores e a gravação) → alto-falante.
+- A trava final (1.7.9.2) é idêntica ao sinal abaixo do limite e só arredonda os picos que passariam dele (no máximo 0,995 na saída). Com a "Proteção contra clip" desligada em Configurações, o som vai direto do volume master para o ganho final, como sempre.
+- As amostras gravadas do app (CC0) são baixadas ao abrir e preparadas quando o áudio liga; quem precisa de uma delas nesse intervalo espera ficar pronta (`smpReady`, até 5 s).
+
 ## O protocolo (src/engine/protocol.ts)
 
 - **Comandos** (tela → motor), em JSON: `{ type: 'clip.tap', lane: 'kick', slot: 2 }`, `{ type: 'fx.set', ... }`, `{ type: 'note.on', ... }`.
