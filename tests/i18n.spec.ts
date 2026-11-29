@@ -648,6 +648,22 @@ test.describe('idiomas', () => {
       expect(text).toContain('iPhone is not supported');
       expect(text.toLowerCase()).toContain('welcome');
       expect(leftovers(text)).toEqual([]);
+      expect(text).toContain('Made for iPad and computers.'); // antes da 1.7.9.1 dizia "Also works on iPhone", logo abaixo do aviso de que o iPhone não é compatível
+    });
+  });
+
+  test.describe('iPhone em português', () => {
+    test.use({ userAgent: UA_IPHONE });
+    test('navegador antigo, sem o app carregar: a nota não diz mais que funciona no iPhone', async ({ page }, info) => {
+      test.skip(!isMainView(info), 'roda no tamanho principal');
+      await prepare(page, info, { onboarded: false, terms: false, tours: false, iphone: true });
+      await page.route('**/assets/*.js', r => r.abort()); // só o script de compatibilidade roda
+      await page.goto('/');
+      await expect(page.locator('#onb')).toHaveClass(/bloq/);
+      const text = await page.locator('#onb').innerText();
+      expect(text).toContain('O iPhone não é suportado');
+      expect(text).toContain('Desenvolvido para iPad e computador.'); // antes da 1.7.9.1: "Também funciona no iPhone"
+      expect(text).not.toContain('Também funciona no iPhone');
     });
   });
 

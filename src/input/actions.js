@@ -17,7 +17,8 @@ const ACT={
   'clip.stopAll':()=>engine.send({type:'clip.stopAll'}),
   // atalho 0: "clica" no botão Parar. Na 1.7.8.1 isso não faz nada, porque o botão só reage ao toque (achado registrado,
   // não corrigido)
-  'clip.stopAllKey':()=>{const s=$('#stopall');if(s)s.click();else engine.send({type:'clip.stopAll'})},
+  // tecla 0: o mesmo comando do botão Parar (o botão reage ao toque, pointerdown, e não a click(); por isso a tecla não fazia nada)
+  'clip.stopAllKey':()=>engine.send({type:'clip.stopAll'}),
   'scene.pad':i=>{if(editMode||!scenes[i])openSceneEditor(i);else launchScene(i)}, // toque no botão da cena
   'scene.launch':i=>launchScene(i),
   'bpm.nudge':d=>setBpm(bpm+d),

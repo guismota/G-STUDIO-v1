@@ -33,7 +33,7 @@ App de loops musicais (estilo live set). Hoje roda como PWA no iPad e no computa
 ## Qualidade
 - Depois de mexer em sons, rodar o teste de níveis: nada pode clipar e nenhuma faixa pode ficar muda.
 - Conferir no tamanho de iPad e de Mac antes de entregar.
-- Rodar todos os testes antes de cada commit.
+- Bateria completa de testes (`npm test`) só nas versões x.y.z.3, x.y.z.6 e x.y.z.9, antes de toda publicação, em mudanças muito grandes ou quando o dono pedir. Nas outras versões, rodar só os testes ligados ao que mudou.
 
 ## Estrutura e regras do código
 - Mapa das pastas e do protocolo: `docs/arquitetura.md`.

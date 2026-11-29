@@ -39,7 +39,7 @@
         <li><b>3</b><span>Toque em <em>Adicionar</em> e abra o G-STUDIO pelo ícone na tela de início</span></li>
       </ol>
       <p class="obbest" data-i18n-html="onb.best"><b>Recomendado: use o app instalado.</b> Pelo navegador funciona, mas instalado ele abre em tela cheia, sem a barra do navegador, com o áudio mais estável e funciona até sem internet.</p>
-      <p class="obnote" id="obNote">Desenvolvido para iPad. Também funciona no iPhone.</p>
+      <p class="obnote" id="obNote">Desenvolvido para iPad e computador.</p>
     </div>
     <div class="obbtns">
       <button class="oblite" id="obGo" data-i18n="onb.go">Continuar pelo navegador</button>
@@ -87,7 +87,7 @@
       if(en){ // o app pode nem carregar aqui: os textos fixos das boas-vindas também saem em inglês
         var q=function(s,v){var e=o.querySelector(s);if(e)e.textContent=v};
         q('.obh .l1','Welcome');q('.obao','to');q('.obsub','A loop studio to build scenes, apply effects and play live.');
-        if(n&&!tv&&n.textContent==='Desenvolvido para iPad. Também funciona no iPhone.')n.textContent='Made for iPad. Also works on iPhone.';
+        if(n&&!tv&&n.textContent==='Desenvolvido para iPad e computador.')n.textContent='Made for iPad and computers.';
       }
     }else c.innerHTML='<b>'+tx('Funciona, mas com limitações','Works, with limitations')+'</b><ul>'+li+'</ul>';
   };

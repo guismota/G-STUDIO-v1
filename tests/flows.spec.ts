@@ -2,7 +2,7 @@
 // Rodam igual na 1.7.8.1 e na versão nova (mudos, como os outros testes).
 import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
-import { prepare, gs, isMainView } from './helpers';
+import { prepare, gs, isMainView, TARGET } from './helpers';
 
 async function enterHouse(page: Page) {
   await page.goto('/');
@@ -115,6 +115,20 @@ test('pads, fila, cena e parar tudo pela tela', async ({ page }, info) => {
   // parar tudo no fim do compasso, pelo botão Parar (na 1.7.8.1 o atalho 0 não funciona: ele "clica" no botão, mas o
   // botão só reage ao toque)
   await press(page.locator('#stopall'));
+  await expect(page.locator('#session .clip.play')).toHaveCount(0, { timeout: 4000 });
+  await page.locator('#play').click();
+  await expect(page.locator('#play')).not.toHaveClass(/on/);
+});
+
+test('atalho 0: parar tudo no fim do compasso (corrigido na 1.7.9.1)', async ({ page }, info) => {
+  test.skip(!isMainView(info) || TARGET === 'legacy', 'só na versão nova: na 1.7.8.1 o atalho 0 não funciona');
+  await prepare(page, info);
+  await enterHouse(page);
+  const pad = page.locator('#session .lane').nth(0).locator('.clip').nth(0);
+  const b = await pad.boundingBox(); await page.mouse.move(b!.x + b!.width / 2, b!.y + b!.height / 2); await page.mouse.down(); await page.mouse.up();
+  await expect(pad).toHaveClass(/play/);
+  await page.mouse.move(5, 5);
+  await page.keyboard.press('0');
   await expect(page.locator('#session .clip.play')).toHaveCount(0, { timeout: 4000 });
   await page.locator('#play').click();
   await expect(page.locator('#play')).not.toHaveClass(/on/);
