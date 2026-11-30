@@ -1,0 +1,4 @@
+/* ===== arquivo .gstudio (1.7.10): a prévia da sessão na janela de abrir ===== */
+.pfopen{display:flex;flex-direction:column;gap:12px}
+.pfopen img{display:block;width:100%;max-width:420px;aspect-ratio:16/10;margin:0 auto;border:1px solid #2a2a2a;border-radius:8px;background:#070707}
+.pfopen .pfmeta{color:#bdbdbd}

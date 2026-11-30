@@ -94,4 +94,4 @@ $('#bkModal').addEventListener('click',e=>{if(e.target.id==='bkModal')bkClose()}
 updBkInfo();
 
 
-export { bkClose, bkExport, bkKeys, bkPick, bkSheet, fmtMB, idbEntries, plural };
+export { ab2b64, b642ab, bkClose, bkExport, bkKeys, bkPick, bkSheet, fmtMB, idbEntries, plural };

@@ -8,6 +8,10 @@ using namespace juce;
 
 namespace gstudio
 {
+#if JUCE_MAC
+bool setFileIcon (const File& file, const void* png, size_t size); // Source/MacFileIcon.mm (1.7.10)
+#endif
+
 // telas dentro do app: Contents/Resources/web (cópia do dist/ feita na montagem, veja native/CMakeLists.txt)
 static File webRoot()
 {
@@ -83,6 +87,11 @@ static const char* autotesteScript = R"JS(
   var send = function(o){ try { window.__JUCE__.backend.emitEvent('gsReport', JSON.stringify(o)); } catch (e) {} };
   window.gsReport = send;
   send({ tipo: 'inicio', juce: !!(window.__JUCE__ && window.__JUCE__.backend) });
+  // arquivo .gstudio aberto pelo Finder (1.7.10): o lado nativo manda gsOpenFile; a página mostra a janela "Abrir projeto"
+  try { window.__JUCE__.backend.addEventListener('gsOpenFile', function(e){
+    send({ tipo: 'arquivo', nome: e && e.name, bytes: e && e.data ? e.data.length : 0 });
+    setTimeout(function(){ send({ tipo: 'arquivo-janela', aberta: !!document.querySelector('#bkModal.open .pfopen'), previa: !!document.querySelector('#bkModal.open .pfopen img') }); }, 1500);
+  }); } catch (e) {}
   document.addEventListener('DOMContentLoaded', function(){ send({ tipo: 'pagina', titulo: document.title }); });
   window.addEventListener('error', function(e){ send({ tipo: 'erro', msg: String(e.message), arq: String(e.filename), linha: e.lineno }); });
   // ambiente, 4 s depois de abrir
@@ -165,7 +174,8 @@ private:
                      .withKeepPageLoadedWhenBrowserIsHidden()
                      .withResourceProvider ([] (const String& url) { return provide (url); })
                      .withEventListener ("gsSaveFile", [this] (const var& v) { saveFile (v); })
-                     .withEventListener ("gsMidiHello", [this] (const var&) { sendMidiDevices(); });
+                     .withEventListener ("gsMidiHello", [this] (const var&) { sendMidiDevices(); })
+                     .withEventListener ("gsFileHello", [this] (const var&) { pageReady = true; sendPendingFile(); });
        #if GS_AUTOTESTE
         o = o.withUserScript (autotesteScript)
               .withEventListener ("gsReport", [] (const var& v) { appendReport (v); })
@@ -179,22 +189,55 @@ private:
     void saveFile (const var& v)
     {
         const auto id = v.getProperty ("id", 0);
-        auto bytes = std::make_shared<MemoryOutputStream>();
+        auto bytes = std::make_shared<MemoryOutputStream>(), icon = std::make_shared<MemoryOutputStream>();
         Base64::convertFromBase64 (*bytes, v.getProperty ("data", "").toString());
+        Base64::convertFromBase64 (*icon, v.getProperty ("icon", "").toString()); // prévia do projeto .gstudio (1.7.10)
         const auto name = File::createLegalFileName (v.getProperty ("name", "G-STUDIO").toString());
 
         chooser = std::make_unique<FileChooser> ("Salvar", File::getSpecialLocation (File::userHomeDirectory).getChildFile ("Downloads").getChildFile (name));
         chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::canSelectFiles | FileBrowserComponent::warnAboutOverwriting,
-                              [this, id, bytes] (const FileChooser& fc)
+                              [this, id, bytes, icon] (const FileChooser& fc)
                               {
                                   const auto f = fc.getResult();
                                   const bool ok = f != File() && f.replaceWithData (bytes->getData(), bytes->getDataSize());
+                                 #if JUCE_MAC
+                                  if (ok && icon->getDataSize() > 0)
+                                      setFileIcon (f, icon->getData(), icon->getDataSize()); // o ícone do arquivo no Finder vira a prévia
+                                 #endif
                                   auto* done = new DynamicObject();
                                   done->setProperty ("id", id);
                                   done->setProperty ("ok", ok);
                                   browser.emitEventIfBrowserIsVisible ("gsSaveFileDone", var (done));
                               });
     }
+
+public:
+    // projeto .gstudio aberto com dois cliques no Finder (ou arrastado para o ícone do app): manda o arquivo para a página
+    // (evento gsOpenFile, src/state/project-file.js), que pergunta se abre. Se a página ainda está carregando, espera o
+    // aviso gsFileHello.
+    void openDocument (const File& f)
+    {
+        MemoryBlock mb;
+        if (! f.hasFileExtension ("gstudio") || ! f.loadFileAsData (mb))
+            return;
+        auto* o = new DynamicObject();
+        o->setProperty ("name", f.getFileName());
+        o->setProperty ("data", Base64::toBase64 (mb.getData(), mb.getSize()));
+        pendingFile = var (o);
+        sendPendingFile();
+    }
+
+private:
+    void sendPendingFile()
+    {
+        if (! pageReady || pendingFile.isVoid())
+            return;
+        browser.emitEventIfBrowserIsVisible ("gsOpenFile", pendingFile);
+        pendingFile = var();
+    }
+
+    bool pageReady = false;
+    var pendingFile;
 
     // ---------- MIDI: o lado nativo ouve todos os aparelhos e manda cada mensagem para a página (evento gsMidi);
     // a página liga as mensagens às ações das telas (src/input/midi.js) ----------
@@ -272,7 +315,7 @@ public:
         : DocumentWindow (name, Colours::black, DocumentWindow::allButtons)
     {
         setUsingNativeTitleBar (true);
-        setContentOwned (new MainComponent(), true);
+        setContentOwned (content = new MainComponent(), true);
         setResizable (true, true);
         setResizeLimits (1024, 700, 10000, 10000);
         centreWithSize (getWidth(), getHeight());
@@ -280,6 +323,8 @@ public:
     }
 
     void closeButtonPressed() override { JUCEApplication::getInstance()->systemRequestedQuit(); }
+
+    MainComponent* content = nullptr; // a janela é dona dele (setContentOwned)
 
 private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MainWindow)
@@ -292,12 +337,31 @@ public:
     const String getApplicationVersion() override    { return JUCE_APPLICATION_VERSION_STRING; }
     bool moreThanOneInstanceAllowed() override       { return false; }
 
-    void initialise (const String&) override         { window = std::make_unique<MainWindow> (getApplicationName()); }
+    void initialise (const String& cl) override
+    {
+        window = std::make_unique<MainWindow> (getApplicationName());
+        openFiles (cl);
+        for (auto& f : pending) window->content->openDocument (f);
+        pending.clear();
+    }
+    // arquivo .gstudio aberto pelo Finder: o JUCE entrega o caminho (entre aspas se tiver espaço), às vezes antes de a janela existir
+    void anotherInstanceStarted (const String& cl) override { openFiles (cl); if (window != nullptr) { for (auto& f : pending) window->content->openDocument (f); pending.clear(); } }
     void shutdown() override                         { window = nullptr; }
     void systemRequestedQuit() override              { quit(); }
 
 private:
+    void openFiles (const String& cl)
+    {
+        for (auto t : StringArray::fromTokens (cl, " ", "\""))
+        {
+            const File f (t.unquoted());
+            if (t.isNotEmpty() && File::isAbsolutePath (t.unquoted()) && f.hasFileExtension ("gstudio") && f.existsAsFile())
+                pending.add (f);
+        }
+    }
+
     std::unique_ptr<MainWindow> window;
+    Array<File> pending;
 };
 } // namespace gstudio
 

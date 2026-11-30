@@ -3,7 +3,7 @@
 // O que é comum a toda a sessão (cabeçalhos da grade, Tela livre, desfazer) fica para a área da Sessão.
 const TX_NOVO={
  // barra do Criar novo (index.html)
- 'novo.saveGenre':{pt:'Salvar como gênero',en:'Save as genre'},
+ 'novo.saveGenre':{pt:'Salvar na tela inicial',en:'Save to home screen'}, // até a 1.7.9.9: "Salvar como gênero" (troca pedida pelo dono)
  'novo.saveNewGenre':{pt:'Salvar como novo gênero',en:'Save as new genre'},
  'novo.genreMenu':{pt:'Gênero ',en:'Genre '}, // antes do ⋯ (o espaço no fim faz parte)
  // página em branco (src/ui/session.js)
@@ -66,6 +66,23 @@ const TX_NOVO={
  'proj.sure':{pt:'Certeza?',en:'Sure?'},
  'proj.isOpen':{pt:'aberto',en:'open'},
  'proj.opened':{pt:'Abriu: {name}',en:'Opened: {name}'},
+ // arquivo .gstudio (1.7.10, src/state/project-file.js)
+ 'file.saveComputer':{pt:'Salvar no computador',en:'Save to computer'},
+ 'file.saveFile':{pt:'Salvar em arquivo',en:'Save to file'},
+ 'file.saveHome':{pt:'Salvar na tela inicial',en:'Save to home screen'},
+ 'file.open':{pt:'Abrir arquivo',en:'Open file'},
+ 'file.ready':{pt:'Arquivo pronto',en:'File ready'},
+ 'file.share':{pt:'Escolha onde guardar: Arquivos, AirDrop, WhatsApp…',en:'Choose where to keep it: Files, AirDrop, WhatsApp…'},
+ 'file.downloads':{pt:'O arquivo vai para a pasta de downloads.',en:'The file goes to your downloads folder.'},
+ 'file.saved':{pt:'Arquivo salvo: {name}',en:'File saved: {name}'},
+ 'file.fail':{pt:'Não deu para salvar o arquivo',en:"Couldn't save the file"},
+ 'file.openTitle':{pt:'Abrir projeto',en:'Open project'},
+ 'file.openWarn':{pt:'Abrir troca a sessão atual. O que não estiver salvo se perde.',en:'Opening replaces the current session. Anything unsaved is lost.'},
+ 'file.sounds1':{pt:'1 som seu vem junto',en:'1 of your sounds comes with it'},
+ 'file.soundsN':{pt:'{n} sons seus vêm junto',en:'{n} of your sounds come with it'},
+ 'file.notFile.h':{pt:'Este arquivo não é um projeto do G-STUDIO',en:'This file is not a G-STUDIO project'},
+ 'file.notFile.d':{pt:'Escolha um arquivo .gstudio.',en:'Pick a .gstudio file.'},
+ 'file.newer':{pt:'Feito numa versão mais nova do G-STUDIO: atualize o app para abrir.',en:'Made with a newer G-STUDIO version: update the app to open it.'},
  // backup (index.html e src/state/backup.js)
  'bk.export':{pt:'Exportar',en:'Export'},
  'bk.restore':{pt:'Restaurar',en:'Restore'},

@@ -39,9 +39,13 @@ juce_add_gui_app(GStudio
   VERSION ${GS_VERSION}
   ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/../public/logo-512.png"
   MICROPHONE_PERMISSION_ENABLED TRUE
-  MICROPHONE_PERMISSION_TEXT "O G-STUDIO usa o microfone só quando você grava um som no Explorar.")
+  MICROPHONE_PERMISSION_TEXT "O G-STUDIO usa o microfone só quando você grava um som no Explorar."
+  DOCUMENT_EXTENSIONS gstudio) # projetos .gstudio abrem no app com dois cliques (1.7.10)
 
 target_sources(GStudio PRIVATE Source/Main.cpp)
+if(APPLE)
+  target_sources(GStudio PRIVATE Source/MacFileIcon.mm) # ícone do arquivo .gstudio no Finder (a prévia do projeto)
+endif()
 
 target_compile_definitions(GStudio PRIVATE
   JUCE_WEB_BROWSER=1

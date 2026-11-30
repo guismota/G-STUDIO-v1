@@ -338,7 +338,11 @@ test.describe('idiomas', () => {
       // salvar um projeto pela sessão
       await gs(page, 'enterGenre', 'house');
       await page.clock.runFor(1500);
+      // desde a 1.7.10 o disquete abre um menu: "Salvar no computador" (ou "em arquivo", no iPad) e "Salvar na tela inicial"
       await page.locator('#saveBtn').click();
+      await page.clock.runFor(400);
+      await check('#xMenu');
+      await page.locator('#xMenu button').nth(1).click();
       await page.clock.runFor(400);
       await expect(page.locator('#projSave')).toHaveClass(/open/);
       await check('#projSave', en ? 'en-salvar-projeto.png' : undefined);

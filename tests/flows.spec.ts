@@ -306,3 +306,62 @@ test('Linha entre Drums e Synth: arrastar muda os dois grupos juntos, fica salvo
   await page.waitForTimeout(200);
   expect(Math.abs((await H()).d - h0.d)).toBeLessThan(4);
 });
+
+// ---------- 1.7.10 ----------
+test('Arquivo .gstudio: salvar com a prévia e um som importado e abrir num aparelho sem dados (1.7.10)', async ({ page, browser }, info) => {
+  test.skip(!isMainView(info) || TARGET === 'legacy', 'só na versão nova');
+  test.setTimeout(120_000);
+  const noShare = () => page.addInitScript(() => { Object.defineProperty(Navigator.prototype, 'canShare', { value: undefined, configurable: true }) }); // sempre o caminho do download
+  await prepare(page, info); await noShare();
+  await page.goto('/');
+  await page.locator('#expOpen').waitFor({ state: 'visible' }); await page.waitForTimeout(1500);
+  await page.locator('#expOpen').click(); await page.waitForTimeout(1500);
+  await page.setInputFiles('#xFile', 'tests/fixtures/som-usuario.wav');
+  await page.waitForFunction(() => (window as any).__gs.lib().items.length === 1);
+  const it = (await gs<any>(page, 'lib')).items[0];
+  await page.keyboard.press('Escape'); await page.waitForTimeout(500);
+  await gs(page, 'novoEnter'); await page.waitForTimeout(800);
+  await gs(page, 'novoAddLib', it.id); await page.waitForTimeout(800);
+  await page.locator('#saveBtn').click();
+  const item = page.locator('#xMenu.open button', { hasText: 'Salvar em arquivo' }); // no iPad
+  await expect(item).toBeVisible();
+  await expect(page.locator('#xMenu.open button', { hasText: 'Salvar na tela inicial' })).toBeVisible();
+  await item.click();
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#bkFoot .hw.pri').click()]);
+  expect(dl.suggestedFilename()).toMatch(/\.gstudio$/);
+  const file = info.outputPath('projeto.gstudio'); await dl.saveAs(file);
+  const d = JSON.parse(fs.readFileSync(file, 'utf8'));
+  expect(d).toMatchObject({ app: 'G-STUDIO', kind: 'project', v: 1 });
+  expect(d.thumb).toMatch(/^data:image\/png;base64,/);
+  expect(d.lib.map((x: any) => x.id)).toEqual([it.id]);
+  expect(typeof d.files[it.id]).toBe('string');
+  expect(d.project.novo.lanes.map((l: any) => l.smp)).toContain(it.id);
+  // "outro aparelho": navegador novo, sem nenhum dado salvo
+  const u = info.project.use as any;
+  const ctx2 = await browser.newContext({ viewport: u.viewport, userAgent: u.userAgent, hasTouch: u.hasTouch, deviceScaleFactor: u.deviceScaleFactor, locale: u.locale, baseURL: u.baseURL, serviceWorkers: 'block' });
+  const p2 = await ctx2.newPage();
+  await prepare(p2, info);
+  await p2.goto('/'); await p2.locator('#projOpen').waitFor({ state: 'visible' }); await p2.waitForTimeout(1500);
+  expect((await gs<any>(p2, 'lib')).items.length).toBe(0);
+  await p2.locator('#projOpen').click(); await p2.waitForTimeout(400);
+  const [fc] = await Promise.all([p2.waitForEvent('filechooser'), p2.locator('#plOpenFile').click()]);
+  await fc.setFiles(file);
+  await expect(p2.locator('.pfopen img')).toBeVisible();
+  await expect(p2.locator('.pfopen .pfsnd')).toHaveText('1 som seu vem junto');
+  await p2.locator('#pfOpen').click();
+  await p2.waitForFunction(() => document.body.classList.contains('in-session') && document.body.classList.contains('novo'));
+  expect((await gs<any>(p2, 'lib')).items.map((x: any) => x.id)).toEqual([it.id]);
+  expect((await gs<[string, number][]>(p2, 'idbKeys')).map(x => x[0])).toEqual([it.id]);
+  expect((await gs<any>(p2, 'state')).lanes.length).toBeGreaterThan(0);
+  await ctx2.close();
+});
+
+test('Salvar: no Mac aparece "Salvar no computador" e "Salvar na tela inicial" leva para Projetos (1.7.10)', async ({ page }, info) => {
+  test.skip(TARGET === 'legacy' || !info.project.name.includes('mac'), 'só na versão nova, no tamanho de Mac');
+  await prepare(page, info);
+  await enterHouse(page);
+  await page.locator('#saveBtn').click();
+  await expect(page.locator('#xMenu.open button', { hasText: 'Salvar no computador' })).toBeVisible();
+  await page.locator('#xMenu.open button', { hasText: 'Salvar na tela inicial' }).click();
+  await expect(page.locator('#projSave')).toHaveClass(/open/);
+});

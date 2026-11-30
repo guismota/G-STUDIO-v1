@@ -1,5 +1,5 @@
 import { LATE } from '../app/late.js';
-import { $, ALL, FREE, FX, FXKEYS, K, LANG, NOVO, NOVO_STY, NV, OS, SC, STYLES, TYPES, bpm, engine, enterGenre, flash, freeN, fxSyncAll, kFiltK, kMstK, kPump, makeLane, novoFill, novoSer, playing, refreshFx, saveAsGenre, saveFree, saveFx, saveNovo, saveOs, saveScenes, saveUser, screen, setBpm, setScreen, showXMenu, style, tr, ugenList, updOsUI, userPats } from '../app/all.js';
+import { $, ALL, DEV, FREE, FX, FXKEYS, K, LANG, NOVO, NOVO_STY, NV, OS, SC, STYLES, TYPES, bpm, engine, enterGenre, flash, freeN, fxSyncAll, kFiltK, kMstK, kPump, makeLane, novoFill, novoSer, pickProjectFile, playing, refreshFx, saveAsGenre, saveFree, saveFx, saveNovo, saveOs, saveProjectFile, saveScenes, saveUser, screen, setBpm, setScreen, showXMenu, style, tr, ugenList, updOsUI, userPats } from '../app/all.js';
 // ---------- Projetos: guardar e abrir ideias com nome ----------
 const PROJ={list:[],cur:null};
 (()=>{try{const a=JSON.parse(localStorage.getItem('gstudio_projects'));if(Array.isArray(a))PROJ.list=a.filter(x=>x&&x.id&&x.data)}catch(e){}
@@ -74,11 +74,15 @@ function renderProjList(){
   });
 }
 function openProjList(){renderProjList();$('#projList').classList.add('open')}
-$('#saveBtn').onclick=e=>{if(document.body.classList.contains('novo')){const draft=!ugenList().some(x=>x.id===NV.ctx);showXMenu(e.currentTarget,[{l:tr('proj.save'),f:openProjSave},{l:tr(draft?'novo.saveGenre':'novo.saveNewGenre'),f:saveAsGenre}])}else openProjSave()};
+// Salvar (1.7.10): "Salvar no computador" (no iPad, "Salvar em arquivo"): o arquivo .gstudio, src/state/project-file.js;
+// "Salvar na tela inicial": no Criar novo vira um gênero com card na tela inicial; nos gêneros, vai para Projetos
+$('#saveBtn').onclick=e=>{const nv=document.body.classList.contains('novo'),ug=nv&&ugenList().some(x=>x.id===NV.ctx);
+  showXMenu(e.currentTarget,[{l:tr(DEV.kind==='desktop'?'file.saveComputer':'file.saveFile'),f:saveProjectFile},{l:tr(ug?'novo.saveNewGenre':'file.saveHome'),f:nv?saveAsGenre:openProjSave}])};
+$('#plOpenFile').onclick=()=>{closeModal('projList');pickProjectFile()};
 $('#psSave').onclick=()=>storeProject(false);$('#psNew').onclick=()=>storeProject(true);
 $('#psCancel').onclick=()=>closeModal('projSave');$('#psList').onclick=()=>{closeModal('projSave');openProjList()};
 $('#psName').onkeydown=e=>{if(e.key==='Enter')storeProject(false)};
 $('#projOpen').onclick=openProjList;$('#plClose').onclick=()=>closeModal('projList');
 updProjN();
 
-export { PROJ, closeModal, curProj, fmtDate, openProjList, openProjSave, snapshot, two };
+export { PROJ, closeModal, curProj, fmtDate, openProjList, openProjSave, restore, saveProjList, snapshot, two };

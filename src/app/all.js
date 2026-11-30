@@ -92,6 +92,9 @@ export * from '../engine/samples-user.js';
 export * from '../ui/explore.js';
 export * from '../ui/novo.js';
 export * from '../state/library.js';
+// arquivo .gstudio e a prévia da sessão (1.7.10)
+export * from '../ui/project-thumb.js';
+export * from '../state/project-file.js';
 export * from '../engine/mic.js';
 export * from '../ui/mic.js';
 export * from '../ui/explore-view.js';

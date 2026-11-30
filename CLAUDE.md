@@ -55,7 +55,7 @@ App de loops musicais (estilo live set). Hoje roda como PWA no iPad e no computa
 ## Partes delicadas (não podem quebrar)
 1. Tela de compatibilidade: o primeiro `<script>` do `index.html` é ES5 de propósito e fica inline, antes de tudo. Não pode virar módulo nem passar pelo Vite/TypeScript. Ele depende dos elementos `#onb`, `#obCompat`, `#obGo`, `#obNote` e `#welcome` já existirem no HTML acima dele.
 2. Motor de áudio: agendador `tick()` com lookahead de 0,18 s e `setInterval` de 25 ms; limpeza de vozes (`inVoice` / `VB` / `voiceInit`) tem que funcionar exatamente igual; o Remix FX usa um ScriptProcessor conectado só enquanto o painel está aberto; cuidado com nomes repetidos e uso antes da inicialização.
-3. Dados salvos: chaves `gstudio_*` e `looppads_*` do `localStorage` e o banco IndexedDB `gstudio` (loja `files`, com os sons importados e gravados). Nomes e formatos não mudam. Backup e restauração em .json continuam compatíveis nos dois sentidos.
+3. Dados salvos: chaves `gstudio_*` e `looppads_*` do `localStorage` e o banco IndexedDB `gstudio` (loja `files`, com os sons importados e gravados). Nomes e formatos não mudam. Backup e restauração em .json continuam compatíveis nos dois sentidos. Arquivos de projeto `.gstudio` (desde a 1.7.10, formato em `docs/arquitetura.md`) antigos sempre abrem nas versões novas.
 4. PWA: manifest, ícones, service worker e offline, sempre com caminhos relativos (o site fica em /G-STUDIO-v1/).
 5. iPad (Safari): desbloqueio do áudio no primeiro toque (o comando tem que chegar ao motor dentro do próprio toque), tela sem rolagem livre, layouts em 1180x820, 1024x768 e 1366x1024.
 6. Fontes do Google Fonts (Archivo, Big Shoulders Display, Rubik Mono One, Rubik 900, Instrument Serif) e a função `monoFix`.
