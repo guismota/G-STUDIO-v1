@@ -14,6 +14,7 @@ O app é feito de duas partes que só conversam por mensagens: as **telas** (HTM
 | `src/genres/` | Um arquivo por gênero (`house.js`, `cumbia.js`...): andamento, tom, cenas, sons, loops, card, paleta, capa e símbolo. `notation.js` é a "linguagem" para escrever os loops; `styles.js` só monta a lista. |
 | `src/ui/` | As telas: início, capas, sessão, cenas, editores, piano roll, efeitos, Remix FX, One Shots, Ajustes, Explorar, Criar novo, termos, boas-vindas, tour. |
 | `src/input/` | Entrada de controles: `actions.js` (as ações do usuário), atalhos de teclado, Musical Typing e `midi.js` (plano do MIDI, ainda não implementado). |
+| `src/platform/` | `native.js`: diz se a página está dentro do app nativo e faz o que o WebView não faz sozinho (salvar arquivos pela janela do sistema). |
 | `src/state/` | Dados salvos: projetos, backup, biblioteca, desfazer. As chaves do localStorage e o IndexedDB são os mesmos de sempre. |
 | `src/shared/` | Tabelas e contas sem áudio usadas pelos dois lados (padrões, efeitos, Remix FX). |
 | `src/styles/` | O CSS, em arquivos numerados na ordem original (a ordem importa). |
@@ -44,7 +45,10 @@ O app é feito de duas partes que só conversam por mensagens: as **telas** (HTM
 - Plano aprovado em 2026-11-29 (Opção A): primeiro o app de Mac com as telas e o motor de som atuais dentro da janela; depois MIDI pelo lado nativo, distribuição aos testadores (exige a conta paga de desenvolvedor da Apple), motor em C++ parte por parte (comparado com os testes de níveis e controles), plugins AU/VST3, iPad e, mais tarde, Windows e Android.
 - Etapa 1 (1.7.9.4): `npm run app:mac` faz o build do site e monta `native/build/GStudio_artefacts/Release/G-STUDIO.app`. O JUCE 9.0.6 é baixado na primeira montagem e fica em `native/build/` (fora do git). A versão do app vem do `package.json` (`appVersion`).
 - As telas são servidas pelo `ResourceProvider` do JUCE (endereço `juce://juce.backend/`); os dados salvos (localStorage e IndexedDB) ficam no armazenamento do próprio app, separados do Safari. Para levar projetos do site para o app, usa-se o backup .json.
-- Nesta etapa o motor de som ainda é o de JavaScript, dentro da janela; as fontes do Google ainda vêm da internet.
+- Nesta etapa o motor de som ainda é o de JavaScript, dentro da janela (conferido na versão de teste: House com as 14 faixas tocando e a mesma saída do site).
+- Etapa 2 (1.7.9.5): a página sabe que está no app por `IS_NATIVE` (`src/platform/native.js`, verdadeiro quando o JUCE injeta `window.__JUCE__`). No app, as boas-vindas e Configurações não mostram como instalar; backup e gravação são salvos pela janela "Salvar" do Mac (a página manda o evento `gsSaveFile` e o lado nativo responde `gsSaveFileDone`). Importar arquivos usa a janela "Abrir" que o JUCE já oferece. A janela é um contexto seguro, então o microfone pode ser pedido (o Mac pede a permissão na primeira vez).
+- Fontes sem internet: `native/fonts/` (geradas por `node tools/fonts-native.mjs`, licença SIL OFL 1.1 em `native/fonts/licencas/`). Ao servir o `index.html`, o app troca o endereço do Google Fonts por `fonts/fonts.css`. O site continua com o Google Fonts.
+- Versão de teste do app (`npm run app:mac:teste`, em `native/build-teste/`, nome "G-STUDIO Teste"): usa o build de teste do site, fica muda como os testes e grava um relatório (ambiente e uma medição de som depois de entrar num gênero) em `~/Library/Application Support/G-STUDIO Teste/autoteste.jsonl`.
 
 ## Saída final do som (src/engine/context.js)
 

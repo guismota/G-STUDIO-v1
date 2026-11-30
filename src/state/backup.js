@@ -1,4 +1,4 @@
-import { $, LANG, closeModal, engine, fmtDate, idb, idbDo, idbPut, playing, tr, two } from '../app/all.js';
+import { $, IS_NATIVE, LANG, closeModal, engine, fmtDate, idb, idbDo, idbPut, nativeSave, playing, tr, two } from '../app/all.js';
 // ---------- Backup: tudo num arquivo (projetos, gêneros criados, biblioteca, sons do usuário) ----------
 const BK={file:null,data:null,busy:false};
 // fora do backup: o que é do aparelho (tour visto, boas-vindas, aceite dos termos e o idioma)
@@ -36,14 +36,15 @@ async function bkExport(){
     BK.file=new File([json],'G-STUDIO backup '+stamp+'.json',{type:'application/json'});
     try{localStorage.setItem('gstudio_bkdate',String(Date.now()))}catch(e){}
     BK.busy=false;updBkInfo();
-    const c=bkCounts(ls,Object.keys(files).length),canSh=!!(navigator.canShare&&navigator.canShare({files:[BK.file]}));
+    const c=bkCounts(ls,Object.keys(files).length),canSh=!IS_NATIVE&&!!(navigator.canShare&&navigator.canShare({files:[BK.file]})); // no app nativo: a janela "Salvar" do sistema
     bkSheet(tr('bk.ready'),fmtMB(BK.file.size),
-      '<div class="bkmsg"><b>'+bkSummary(c)+'</b><span>'+tr(canSh?'bk.share':'bk.downloads')+'</span></div>',
-      [{l:tr('ui.close'),f:bkClose},{l:tr(canSh?'proj.saveBtn':'bk.dl'),pri:true,f:async()=>{
+      '<div class="bkmsg"><b>'+bkSummary(c)+'</b><span>'+tr(IS_NATIVE?'bk.native':canSh?'bk.share':'bk.downloads')+'</span></div>',
+      [{l:tr('ui.close'),f:bkClose},{l:tr(canSh||IS_NATIVE?'proj.saveBtn':'bk.dl'),pri:true,f:async()=>{
         if(canSh){try{await navigator.share({files:[BK.file],title:BK.file.name})}catch(e){if(e&&e.name==='AbortError')return;dl0(BK.file)}}else dl0(BK.file)}}]);
   }catch(e){BK.busy=false;bkSheet(tr('bk.exportTitle'),'','<div class="bkmsg"><b>'+tr('bk.fail')+'</b><span>'+String(e&&e.message||e).slice(0,120)+'</span></div>',[{l:tr('ui.close'),pri:true,f:bkClose}])}
 }
-function dl0(f){const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
+function dl0(f){if(IS_NATIVE){nativeSave(f,f.name);return} // no app nativo, a janela "Salvar" do sistema
+  const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
 function bkPick(){const i=$('#bkFile');i.value='';i.click()}
 async function bkRead(f){
   if(!f)return;

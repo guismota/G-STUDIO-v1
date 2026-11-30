@@ -19,10 +19,23 @@ FetchContent_Declare(JUCE
   GIT_SHALLOW TRUE)
 FetchContent_MakeAvailable(JUCE)
 
+# versão de teste (GS_AUTOTESTE=ON, em native/build-teste): outro nome e outro identificador, som mudo e um relatório
+# do que funciona dentro do app (veja Source/Main.cpp). Usa o build de teste do site (dist-test, com o gancho __gs).
+option(GS_AUTOTESTE "Monta a versão de teste do app (muda, com relatório)" OFF)
+if(GS_AUTOTESTE)
+  set(GS_NAME "G-STUDIO Teste")
+  set(GS_BUNDLE "io.github.guismota.gstudio.teste")
+  set(GS_WEB "${CMAKE_CURRENT_SOURCE_DIR}/../dist-test")
+else()
+  set(GS_NAME "G-STUDIO")
+  set(GS_BUNDLE "io.github.guismota.gstudio")
+  set(GS_WEB "${CMAKE_CURRENT_SOURCE_DIR}/../dist")
+endif()
+
 juce_add_gui_app(GStudio
-  PRODUCT_NAME "G-STUDIO"
+  PRODUCT_NAME "${GS_NAME}"
   COMPANY_NAME "G-STUDIO"
-  BUNDLE_ID "io.github.guismota.gstudio"
+  BUNDLE_ID "${GS_BUNDLE}"
   VERSION ${GS_VERSION}
   ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/../public/logo-512.png"
   MICROPHONE_PERMISSION_ENABLED TRUE
@@ -34,19 +47,22 @@ target_compile_definitions(GStudio PRIVATE
   JUCE_WEB_BROWSER=1
   JUCE_USE_CURL=0
   JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:GStudio,JUCE_PRODUCT_NAME>"
-  JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:GStudio,JUCE_VERSION>")
+  JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:GStudio,JUCE_VERSION>"
+  GS_AUTOTESTE=$<BOOL:${GS_AUTOTESTE}>)
 
 target_link_libraries(GStudio
   PRIVATE juce::juce_gui_extra
   PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 
 # as telas vão dentro do app: Contents/Resources/web (cópia nova a cada montagem, sem sobras de versões antigas)
-set(GS_WEB "${CMAKE_CURRENT_SOURCE_DIR}/../dist")
 if(NOT EXISTS "${GS_WEB}/index.html")
-  message(FATAL_ERROR "Falta o build do site (dist/). Rode antes: npm run build")
+  message(FATAL_ERROR "Falta o build do site (${GS_WEB}). Rode antes: npm run build (ou npm run build:test, para a versão de teste)")
 endif()
-add_custom_command(TARGET GStudio POST_BUILD
+# roda em toda montagem (mesmo quando só as telas mudaram e o código nativo não)
+add_custom_target(GStudioWeb ALL
   COMMAND ${CMAKE_COMMAND} -E rm -rf "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web"
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${GS_WEB}" "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web"
   COMMAND ${CMAKE_COMMAND} -E rm -f "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/.DS_Store"
-  COMMENT "Copiando as telas (dist/) para dentro do app")
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/fonts" "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/fonts"
+  COMMENT "Copiando as telas e as fontes para dentro do app")
+add_dependencies(GStudioWeb GStudio)

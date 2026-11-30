@@ -1,7 +1,8 @@
-import { $, gateTerms, powerOnHome } from '../app/all.js';
+import { $, IS_NATIVE, gateTerms, powerOnHome } from '../app/all.js';
 // ---------- primeira vez: boas-vindas e como instalar ----------
 const ONB={key:'gstudio_onboarded'};
-const isStandalone=()=>(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+// instalado: app da tela de início (PWA) ou o app nativo (JUCE), onde as instruções de instalar não fazem sentido
+const isStandalone=()=>IS_NATIVE||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
 function showOnb(force){
   if(window.GSC&&GSC.lvl==='bloq')force=true;
   else if(isStandalone())return false; // dentro do app instalado não precisa

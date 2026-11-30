@@ -76,6 +76,7 @@ const TX_NOVO={
  'bk.share':{pt:'Toque em Salvar e escolha "Salvar em Arquivos", AirDrop ou onde preferir. Guarde fora do aparelho para não perder.',en:"Tap Save and choose \"Save to Files\", AirDrop or wherever you prefer. Keep it somewhere off this device so you don't lose it."},
  'bk.downloads':{pt:'O arquivo vai para a pasta de downloads. Guarde fora do aparelho para não perder.',en:"The file goes to your downloads folder. Keep it somewhere off this device so you don't lose it."},
  'bk.dl':{pt:'Baixar arquivo',en:'Download file'},
+ 'bk.native':{pt:'Escolha onde salvar o arquivo. Guarde uma cópia fora deste computador para não perder.',en:"Choose where to save the file. Keep a copy off this computer so you don't lose it."}, // no app nativo
  'bk.fail':{pt:'Não deu para gerar o backup',en:"Couldn't create the backup"},
  'bk.restoreTitle':{pt:'Restaurar backup',en:'Restore backup'},
  'bk.notBackup.h':{pt:'Esse arquivo não é um backup do G-STUDIO',en:'This file is not a G-STUDIO backup'},

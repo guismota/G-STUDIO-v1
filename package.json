@@ -1,7 +1,7 @@
 {
   "name": "g-studio",
   "private": true,
-  "appVersion": "1.7.9.4",
+  "appVersion": "1.7.9.5",
   "i18nReady": true,
   "type": "module",
   "scripts": {
@@ -15,6 +15,7 @@
     "test:fixtures": "GS_TARGET=legacy GS_MAKE_FIXTURES=1 playwright test tests/data.spec.ts --project=chromium-ipad-1180x820",
     "test:baseline:en": "vite build --mode test && GS_TARGET=build playwright test tests/i18n.spec.ts --update-snapshots=all",
     "app:mac": "vite build && cmake -S native -B native/build -DCMAKE_BUILD_TYPE=Release && cmake --build native/build --config Release -j 8",
+    "app:mac:teste": "vite build --mode test && cmake -S native -B native/build-teste -DCMAKE_BUILD_TYPE=Release -DGS_AUTOTESTE=ON && cmake --build native/build-teste --config Release -j 8",
     "levels:report": "node tests/levels-report.mjs",
     "serve:legacy": "GS_HOOK=1 node tests/serve.mjs legacy 4173",
     "typecheck": "tsc --noEmit"
