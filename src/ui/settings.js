@@ -1,4 +1,4 @@
-import { $, APPV, BIP, CFG, DEV, I18N_READY, LANG, LANG_NAMES, MAIN, bkClose, bkExport, bkPick, bkSheet, closeModal, engine, fmtDate, fmtDay, fmtMB, idbDo, idbEntries, installNow, isStandalone, kbTitles, langChoice, layoutRows, openDoc, openKb, playing, plural, saveCfg, setLangChoice, showOnb, startTour, termsAt, tr } from '../app/all.js';
+import { $, APPV, BIP, CFG, DEV, I18N_READY, LANG, LANG_NAMES, MAIN, MIDI, bkClose, bkExport, bkPick, bkSheet, closeModal, engine, fmtDate, fmtDay, fmtMB, idbDo, idbEntries, installNow, isStandalone, kbTitles, langChoice, layoutRows, openDoc, openKb, playing, plural, saveCfg, setLangChoice, showOnb, startTour, termsAt, tr } from '../app/all.js';
 // ---------- Configurações ----------
 const WAKE={s:null};
 async function wakeOn(){if(!CFG.wake||!playing||WAKE.s||!navigator.wakeLock)return;try{const s=await navigator.wakeLock.request('screen');if(!playing||!CFG.wake){s.release().catch(()=>{});return}WAKE.s=s;s.addEventListener('release',()=>{if(WAKE.s===s)WAKE.s=null})}catch(e){}}
@@ -45,6 +45,13 @@ function langSection(){
     g.appendChild(b)});
   r.querySelector('.cc').appendChild(g);sec.appendChild(r);return sec;
 }
+// aparelhos MIDI conectados (só no app nativo; a lista chega do lado nativo e se atualiza quando um aparelho entra ou sai)
+const midiText=()=>(MIDI.devices.length?tr('midi.list',{list:MIDI.devices.join(', ')}):tr('midi.none'))+' '+tr('midi.help');
+function midiSection(){
+  const sec=document.createElement('section');sec.className='cfgsec';sec.id='cfgMidi';sec.innerHTML='<h3></h3>';sec.querySelector('h3').textContent=tr('midi.sec');
+  sec.appendChild(cfgRow(tr('midi.row'),midiText()));return sec;
+}
+document.addEventListener('gs:midi',()=>{const d=document.querySelector('#cfgMidi small');if(d)d.textContent=midiText()});
 function renderCfg(){
   const box=$('#cfgBody');box.innerHTML='';
   if(I18N_READY)box.appendChild(langSection());
@@ -69,6 +76,7 @@ function renderCfg(){
     const rl=cfgRow(tr('cfg.allKeys'),tr('cfg.allKeys.d'));rl.querySelector('.cc').innerHTML='<button class="hw" id="cfgKb"></button>';rl.querySelector('#cfgKb').textContent=tr('cfg.view');sk.appendChild(rl);rl.querySelector('#cfgKb').onclick=openKb;
     box.appendChild(sk);
   }
+  if(MIDI.on)box.appendChild(midiSection()); // app nativo: aparelhos MIDI conectados
   // Dados
   const sd=document.createElement('section');sd.className='cfgsec';sd.innerHTML='<h3></h3>';sd.querySelector('h3').textContent=tr('cfg.data');
   const rb=cfgRow(tr('cfg.backup'),'');rb.querySelector('.ct').insertAdjacentHTML('beforeend','<small id="cfgBk"></small>');

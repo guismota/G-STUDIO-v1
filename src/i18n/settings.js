@@ -131,5 +131,11 @@ const TX_SETTINGS={
  'dev.linux':{pt:'PC com Linux',en:'Linux PC'},
  'dev.other':{pt:'Computador',en:'Computer'},
  'dev.browser':{pt:'navegador',en:'browser'},
+// MIDI (só no app nativo)
+ 'midi.sec':{pt:'MIDI',en:'MIDI'},
+ 'midi.row':{pt:'Aparelhos MIDI',en:'MIDI devices'},
+ 'midi.none':{pt:'Nenhum aparelho MIDI conectado.',en:'No MIDI device connected.'},
+ 'midi.list':{pt:'Conectado: {list}.',en:'Connected: {list}.'},
+ 'midi.help':{pt:'Teclados MIDI tocam e gravam notas no piano roll. Play e Stop do aparelho tocam e param a música.',en:"MIDI keyboards play and record notes in the piano roll. The device's Play and Stop start and stop the music."},
 };
 export { TX_SETTINGS };

@@ -2,6 +2,7 @@
 // As telas falam com o motor de áudio só pelo protocolo (src/engine/protocol.ts). Nesta etapa o motor ainda é o de
 // JavaScript, rodando dentro da janela (WKWebView, o mesmo do Safari); o motor em C++ entra nas próximas etapas.
 #include <juce_gui_extra/juce_gui_extra.h>
+#include <juce_audio_devices/juce_audio_devices.h>
 
 using namespace juce;
 
@@ -96,13 +97,30 @@ static const char* autotesteScript = R"JS(
     try { var rq = indexedDB.open('gs_teste', 1); rq.onsuccess = function(){ rep.indexedDB = true; rq.result.close(); indexedDB.deleteDatabase('gs_teste'); send(rep); };
           rq.onerror = function(){ rep.indexedDB = false; send(rep); }; } catch (e) { rep.indexedDB = 'erro: ' + e; send(rep); }
   }, 4000); });
+  // MIDI sem teclado: o app cria um aparelho de mentira e manda uma nota (Dó central) e depois Start e Stop
+  var aparelhos = null;
+  try { window.__JUCE__.backend.addEventListener('gsMidiDevices', function(e){ aparelhos = e && e.devices; }); } catch (e) {}
+  function testeMidi(){
+    window.__gs.openClipEditor('bass', 0);
+    setTimeout(function(){
+      var key = function(){ var k = document.querySelector('#rlKb [data-m="60"]'); return !!(k && k.classList.contains('dn')); };
+      var tocando = function(){ return document.getElementById('play').classList.contains('on') || window.__gs.state().playing; };
+      var r = { tipo: 'midi', aparelhos: aparelhos, pianoRoll: document.getElementById('roll').classList.contains('open') };
+      window.__JUCE__.backend.emitEvent('gsMidiTestSend', {});
+      setTimeout(function(){ r.teclaAcesa = key(); }, 200);
+      setTimeout(function(){ r.teclaApagou = !key(); }, 700);
+      setTimeout(function(){ r.tocouComStart = tocando(); }, 1700);
+      setTimeout(function(){ r.parouComStop = !tocando(); send(r); }, 3200);
+    }, 1200);
+  }
   // som: quando alguém entra num gênero com um toque de verdade (é o toque que liga o áudio), mede 2 compassos do
   // padrão 1, mudo
   var medido = false;
   setInterval(function(){ if (medido || !document.body.classList.contains('in-session')) return; medido = true; setTimeout(function(){
     if (!window.__gs) { send({ tipo: 'som', erro: 'sem gancho de teste' }); return; }
     window.__gs.measure(0, 2).then(function(r){ var on = Object.keys(r.lanes).filter(function(k){ return r.lanes[k] > -60; });
-      send({ tipo: 'som', estado: window.__gs.state().style, saida: r.masterRaw, clip: r.clip, faixasComSom: on.length, faixas: Object.keys(r.lanes).length, segundos: r.seconds }); },
+      send({ tipo: 'som', estado: window.__gs.state().style, saida: r.masterRaw, clip: r.clip, faixasComSom: on.length, faixas: Object.keys(r.lanes).length, segundos: r.seconds });
+      testeMidi(); },
       function(e){ send({ tipo: 'som', erro: String(e) }); });
   }, 3000); }, 500);
 })();
@@ -117,7 +135,8 @@ static void appendReport (const var& v)
 }
 #endif
 
-class MainComponent final : public Component
+class MainComponent final : public Component,
+                            private MidiInputCallback
 {
 public:
     MainComponent()
@@ -126,7 +145,14 @@ public:
         addAndMakeVisible (browser);
         browser.goToURL (WebBrowserComponent::getResourceProviderRoot());
         setSize (1440, 900); // o tamanho de Mac em que as telas são conferidas
+       #if GS_AUTOTESTE
+        testOut = MidiOutput::createNewDevice ("G-STUDIO Teste MIDI"); // aparelho MIDI de mentira, para testar sem teclado
+       #endif
+        openMidi();
+        midiConn = MidiDeviceListConnection::make ([this] { openMidi(); }); // aparelho ligado ou desligado
     }
+
+    ~MainComponent() override { inputs.clear(); }
 
     void resized() override { browser.setBounds (getLocalBounds()); }
 
@@ -138,9 +164,12 @@ private:
                      .withNativeIntegrationEnabled()
                      .withKeepPageLoadedWhenBrowserIsHidden()
                      .withResourceProvider ([] (const String& url) { return provide (url); })
-                     .withEventListener ("gsSaveFile", [this] (const var& v) { saveFile (v); });
+                     .withEventListener ("gsSaveFile", [this] (const var& v) { saveFile (v); })
+                     .withEventListener ("gsMidiHello", [this] (const var&) { sendMidiDevices(); });
        #if GS_AUTOTESTE
-        o = o.withUserScript (autotesteScript).withEventListener ("gsReport", [] (const var& v) { appendReport (v); });
+        o = o.withUserScript (autotesteScript)
+              .withEventListener ("gsReport", [] (const var& v) { appendReport (v); })
+              .withEventListener ("gsMidiTestSend", [this] (const var&) { sendTestMidi(); });
        #endif
         return o;
     }
@@ -167,8 +196,72 @@ private:
                               });
     }
 
+    // ---------- MIDI: o lado nativo ouve todos os aparelhos e manda cada mensagem para a página (evento gsMidi);
+    // a página liga as mensagens às ações das telas (src/input/midi.js) ----------
+    void openMidi()
+    {
+        inputs.clear();
+        for (const auto& d : MidiInput::getAvailableDevices())
+            if (auto in = MidiInput::openDevice (d.identifier, this))
+            {
+                in->start();
+                inputs.push_back (std::move (in));
+            }
+        sendMidiDevices();
+    }
+
+    void sendMidiDevices()
+    {
+        Array<var> names;
+        for (const auto& in : inputs)
+            names.add (in->getName());
+        auto* o = new DynamicObject();
+        o->setProperty ("devices", names);
+        browser.emitEventIfBrowserIsVisible ("gsMidiDevices", var (o));
+    }
+
+    // chega na linha do MIDI (não na da tela): monta a mensagem e entrega à página pela linha da tela
+    void handleIncomingMidiMessage (MidiInput* source, const MidiMessage& m) override
+    {
+        auto* o = new DynamicObject();
+        if (m.isNoteOn())           { o->setProperty ("k", "on");  o->setProperty ("n", m.getNoteNumber()); o->setProperty ("v", (int) m.getVelocity()); }
+        else if (m.isNoteOff())     { o->setProperty ("k", "off"); o->setProperty ("n", m.getNoteNumber()); }
+        else if (m.isController())  { o->setProperty ("k", "cc");  o->setProperty ("c", m.getControllerNumber()); o->setProperty ("v", m.getControllerValue()); }
+        else if (m.isMidiStart())     o->setProperty ("k", "start");
+        else if (m.isMidiContinue())  o->setProperty ("k", "cont");
+        else if (m.isMidiStop())      o->setProperty ("k", "stop");
+        else if (m.isMidiMachineControlMessage())
+        {
+            const auto c = m.getMidiMachineControlCommand();
+            if (c == MidiMessage::mmc_play || c == MidiMessage::mmc_deferredplay) o->setProperty ("k", "start");
+            else if (c == MidiMessage::mmc_stop)                                    o->setProperty ("k", "stop");
+            else { delete o; return; }
+        }
+        else { delete o; return; } // relógio MIDI e o resto ficam de fora (o relógio chega 24 vezes por batida)
+        o->setProperty ("ch", m.getChannel());
+        o->setProperty ("dev", source != nullptr ? source->getName() : String());
+        const var payload (o);
+        Component::SafePointer<MainComponent> self (this);
+        MessageManager::callAsync ([self, payload] { if (self != nullptr) self->browser.emitEventIfBrowserIsVisible ("gsMidi", payload); });
+    }
+
+   #if GS_AUTOTESTE
+    // teste sem teclado: uma nota (Dó central, força 100) e depois Start e Stop, pelo aparelho de mentira
+    void sendTestMidi()
+    {
+        if (testOut == nullptr) return;
+        testOut->sendMessageNow (MidiMessage::noteOn (1, 60, (uint8) 100));
+        Timer::callAfterDelay (400,  [this] { testOut->sendMessageNow (MidiMessage::noteOff (1, 60)); });
+        Timer::callAfterDelay (900,  [this] { testOut->sendMessageNow (MidiMessage::midiStart()); });
+        Timer::callAfterDelay (2400, [this] { testOut->sendMessageNow (MidiMessage::midiStop()); });
+    }
+    std::unique_ptr<MidiOutput> testOut;
+   #endif
+
     WebBrowserComponent browser;
     std::unique_ptr<FileChooser> chooser;
+    std::vector<std::unique_ptr<MidiInput>> inputs;
+    MidiDeviceListConnection midiConn;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MainComponent)
 };
 

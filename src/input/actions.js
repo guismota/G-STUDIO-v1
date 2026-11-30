@@ -1,6 +1,6 @@
 // ---------- Entrada de controles: as ações do usuário ----------
-// Toques nos pads e nas cenas, botões principais, atalhos de teclado, o Musical Typing do piano roll e, no futuro, MIDI
-// (veja input/midi.js) chamam estas ações; elas geram os comandos do protocolo (engine.send) ou abrem telas. Assim, um
+// Toques nos pads e nas cenas, botões principais, atalhos de teclado, o Musical Typing do piano roll e o MIDI do app
+// nativo (veja input/midi.js) chamam estas ações; elas geram os comandos do protocolo (engine.send) ou abrem telas. Assim, um
 // controlador MIDI vai disparar exatamente o mesmo que um toque na tela.
 import { $, RL, RX, bpm, closeRmx, cols, doRedo, doUndo, editMode, engine, flash, getPat, launchScene, openCfg, openKb, openProjList, openProjSave, openRmx, openSceneEditor, padTap, playing, rlNoteOff, rlNoteOn, scenes, setBpm, tr } from '../app/all.js';
 const ACT={
@@ -15,8 +15,6 @@ const ACT={
   },
   'clip.pad':(ci,pi)=>padTap(ci,pi), // toque num pad: no modo editar (ou pad vazio) abre o editor; senão solta o loop
   'clip.stopAll':()=>engine.send({type:'clip.stopAll'}),
-  // atalho 0: "clica" no botão Parar. Na 1.7.8.1 isso não faz nada, porque o botão só reage ao toque (achado registrado,
-  // não corrigido)
   // tecla 0: o mesmo comando do botão Parar (o botão reage ao toque, pointerdown, e não a click(); por isso a tecla não fazia nada)
   'clip.stopAllKey':()=>engine.send({type:'clip.stopAll'}),
   'scene.pad':i=>{if(editMode||!scenes[i])openSceneEditor(i);else launchScene(i)}, // toque no botão da cena
@@ -25,7 +23,7 @@ const ACT={
   // linhas: mute e solo da linha escolhida (os mesmos botões da tela)
   'lane.solo':li=>{const c=cols[li];if(c&&c.padEls&&c.padEls[0]){const sb=c.padEls[0].parentElement.querySelector('.solo');if(sb)sb.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));return true}},
   'lane.mute':li=>{const c=cols[li];if(c&&c.padEls&&c.padEls[0]){const mb=c.padEls[0].parentElement.querySelector('.mute');if(mb)mb.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));return true}},
-  // notas ao vivo no piano roll (teclado da tela, Musical Typing e, no futuro, teclado MIDI)
+  // notas ao vivo no piano roll (teclado da tela, Musical Typing e teclado MIDI no app nativo)
   'note.on':(m,id,v)=>{if(!RL.keys[id]){engine.send({type:'audio.unlock'});rlNoteOn(m,id,v)}},
   'note.off':id=>rlNoteOff(id),
   // botões e telas

@@ -51,6 +51,7 @@ export declare const MAIN: any;
 export declare const MET: any;
 export declare const MIC: any;
 export declare const MICU: any;
+export declare const MIDI: any;
 export declare const MODE_N: any;
 export declare const MT_CODES: any;
 export declare const N: any;

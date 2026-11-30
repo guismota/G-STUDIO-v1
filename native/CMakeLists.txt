@@ -51,7 +51,7 @@ target_compile_definitions(GStudio PRIVATE
   GS_AUTOTESTE=$<BOOL:${GS_AUTOTESTE}>)
 
 target_link_libraries(GStudio
-  PRIVATE juce::juce_gui_extra
+  PRIVATE juce::juce_gui_extra juce::juce_audio_devices
   PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 
 # as telas vão dentro do app: Contents/Resources/web (cópia nova a cada montagem, sem sobras de versões antigas)
