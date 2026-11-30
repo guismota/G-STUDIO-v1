@@ -1,27 +1,29 @@
 import { late } from '../app/late.js';
-import { NOVO, NV, STYLES, engine, nm, novoPat, saveNovo } from '../app/all.js';
+import { DEF_SCENES, LANE_T, NOVO, NV, STYLES, engine, nm, novoPat, saveNovo } from '../app/all.js';
 late({get HW(){return HW},set HW(v){HW=v},get SW(){return SW},set SW(v){SW=v},get cols(){return cols},set cols(v){cols=v},get draft(){return draft},set draft(v){draft=v},get editMode(){return editMode},set editMode(v){editMode=v},get editing(){return editing},set editing(v){editing=v},get freeN(){return freeN},set freeN(v){freeN=v},get saveFree(){return saveFree},set saveFree(v){saveFree=v},get saveScenes(){return saveScenes},set saveScenes(v){saveScenes=v},get saveUser(){return saveUser},set saveUser(v){saveUser=v},get sceneOn(){return sceneOn},set sceneOn(v){sceneOn=v},get scenes(){return scenes},set scenes(v){scenes=v},get screen(){return screen},set screen(v){screen=v},get style(){return style},set style(v){style=v},get userVer(){return userVer},set userVer(v){userVer=v}});
 let style='house';
 
 // Instrumentos disponíveis (paleta de quente a frio)
+// nome, cor e alturas são da tela; o volume de fábrica e o tipo vêm da tabela comum (shared/lane-types.js)
 const TYPES={
- kick:{name:'Kick',color:'#FFA63D',vol:.9},
- clap:{name:'Clap',color:'#FF6A3D',vol:.55},
- snare:{name:'Snare',color:'#FF3DAE',vol:.5},
- hat:{name:'Hi-hat',color:'#C8FF3D',vol:.42},
- ohat:{name:'Open Hat',color:'#5CFF8A',vol:.34},
- tom:{name:'Toms',color:'#FFA63D',vol:.5,rows:[{l:'High',f:200},{l:'Mid',f:150},{l:'Low',f:110}]},
- perc:{name:'Perc',color:'#FF6A3D',vol:.38},
- bass:{name:'Bass',color:'#6C8BFF',vol:.8,kind:'note',range:[28,57]},
- sub:{name:'Sub',color:'#6C8BFF',vol:.72,kind:'note',range:[24,48]},
- chord:{name:'Keys',color:'#FF3DAE',vol:.5,kind:'note',range:[48,76]},
- pad:{name:'Pad',color:'#C8FF3D',vol:.42,kind:'note',range:[45,79]},
- arp:{name:'Arp',color:'#FFA63D',vol:.42,kind:'note',range:[55,88]},
- lead:{name:'Lead',color:'#5CFF8A',vol:.4,kind:'note',range:[64,93]},
- fx:{name:'FX',color:'#FF3DAE',vol:.38,kind:'fx',rows:[{l:'Riser',f:1},{l:'Down',f:2},{l:'Impact',f:3},{l:'Reverse',f:4}]},
- smp:{name:nm('Som','ln'),color:'#FFE600',vol:.8,hidden:true},
- loopa:{name:'Loop',color:'#FFE600',vol:.8,kind:'loop',hidden:true}
+ kick:{name:'Kick',color:'#FFA63D'},
+ clap:{name:'Clap',color:'#FF6A3D'},
+ snare:{name:'Snare',color:'#FF3DAE'},
+ hat:{name:'Hi-hat',color:'#C8FF3D'},
+ ohat:{name:'Open Hat',color:'#5CFF8A'},
+ tom:{name:'Toms',color:'#FFA63D',rows:[{l:'High',f:200},{l:'Mid',f:150},{l:'Low',f:110}]},
+ perc:{name:'Perc',color:'#FF6A3D'},
+ bass:{name:'Bass',color:'#6C8BFF',range:[28,57]},
+ sub:{name:'Sub',color:'#6C8BFF',range:[24,48]},
+ chord:{name:'Keys',color:'#FF3DAE',range:[48,76]},
+ pad:{name:'Pad',color:'#C8FF3D',range:[45,79]},
+ arp:{name:'Arp',color:'#FFA63D',range:[55,88]},
+ lead:{name:'Lead',color:'#5CFF8A',range:[64,93]},
+ fx:{name:'FX',color:'#FF3DAE',rows:[{l:'Riser',f:1},{l:'Down',f:2},{l:'Impact',f:3},{l:'Reverse',f:4}]},
+ smp:{name:nm('Som','ln'),color:'#FFE600',hidden:true},
+ loopa:{name:'Loop',color:'#FFE600',hidden:true}
 };
+for(const t in TYPES)Object.assign(TYPES[t],LANE_T[t]);
 function makeLane(type,key,name){
   const T=TYPES[type];
   return {key,type,name:name||T.name,color:T.color,vol:T.vol,kind:T.kind||'drum',rows:T.rows||[{l:T.name}],range:T.range,h:null,
@@ -38,8 +40,9 @@ function loadFree(){
 }
 function saveFree(){try{localStorage.setItem('gstudio_free',JSON.stringify({n:freeN,lanes:FREE.map(l=>({key:l.key,type:l.type,name:l.name,h:l.h}))}))}catch(e){}}
 // linhas descritas para o motor (o que ele precisa para montar o áudio de cada uma)
-const laneDefs=()=>ALL().map(l=>({key:l.key,type:l.type,kind:l.kind,group:MAIN.includes(l)?'main':FREE.includes(l)?'free':'novo',name:l.name,src:l.src||null,smp:l.smp||null,
-  bars:l.bars||null,lbpm:l.lbpm||null,rows:l.rows.map(r=>({f:r.f==null?null:r.f})),base:l.src||l.bpats?[0,1,2,3].map(i=>getPat(l,i)):null,vol:l.vol,muted:!!l.muted,solo:!!l.solo}));
+const laneDef=(l,group)=>({key:l.key,type:l.type,kind:l.kind,group,name:l.name,src:l.src||null,smp:l.smp||null,
+  bars:l.bars||null,lbpm:l.lbpm||null,rows:l.rows.map(r=>({f:r.f==null?null:r.f})),base:l.src||l.bpats?[0,1,2,3].map(i=>getPat(l,i)):null,vol:l.vol,muted:!!l.muted,solo:!!l.solo});
+const laneDefs=()=>ALL().map(l=>laneDef(l,MAIN.includes(l)?'main':FREE.includes(l)?'free':'novo'));
 // loops do usuário como eles soam em cada linha (as de um gênero do usuário guardam os seus)
 function patDefs(){const u=Object.assign({},userPats);ALL().forEach(l=>{if(l.upats)u[l.key]=l.upats});return u}
 // avisa o motor de tudo sobre as linhas: quem muda a lista, o tom, o volume de várias de uma vez etc. chama isto no fim
@@ -75,12 +78,6 @@ let HW=LAY.hw||(window.innerWidth<1100?112:190),SW=LAY.sw||176;
 
 // Cenas: 8 por tela; cada uma guarda {linha: slot}
 const SC={main:null,free:null};
-// cenas prontas: intro, groove, pico e break
-const DEF_SCENES=[
- {kick:0,hat:0,perc:0,sub:0,pad:0},
- {kick:0,clap:0,hat:1,ohat:0,perc:1,bass:0,sub:0,chord:0,arp:0},
- {kick:1,clap:1,snare:1,hat:2,ohat:1,tom:0,perc:2,bass:1,sub:0,chord:1,pad:1,arp:1,lead:0},
- {sub:2,chord:3,pad:2,arp:2,lead:2,fx:0}];
 const OLDK=['kick','clap','snare','hat','ohat','tom','perc','bass','chord','lead'];
 function loadScenes(){
   let j=null;try{j=JSON.parse(localStorage.getItem('gstudio_scenes'))}catch(e){}
@@ -105,4 +102,4 @@ loadScenes();
 let scenes=SC.main,sceneOn=-1,editMode=false,editing=-1,draft={};
 function saveScenes(){try{localStorage.setItem('gstudio_scenes',JSON.stringify(SC))}catch(e){}if(typeof NV!=='undefined'&&NV&&screen==='novo')saveNovo()}
 
-export { ALL, DEF_SCENES, FREE, HW, LAY, MAIN, SC, SW, TYPES, cols, draft, editMode, editing, freeN, getPat, laneDefs, makeLane, patDefs, saveFree, saveLay, saveScenes, saveUser, sceneOn, scenes, screen, sortByKind, style, syncLanes, userPats, userVer };
+export { ALL, FREE, HW, LAY, MAIN, SC, SW, TYPES, cols, draft, editMode, editing, freeN, getPat, laneDef, laneDefs, makeLane, patDefs, saveFree, saveLay, saveScenes, saveUser, sceneOn, scenes, screen, sortByKind, style, syncLanes, userPats, userVer };

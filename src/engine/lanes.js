@@ -30,14 +30,17 @@ function laneRemove(c){
   if(c.stopSource)stopLaneSrc(l);
   laneCut(l);EL.map.delete(c.lane);EL.all=EL.all.filter(x=>x!==l);setCols();
 }
+// gênero em uso pelo motor: o Criar novo não é um gênero (as linhas trazem o seu som e os seus loops); sem outro, vale o House
+const BLANK={snd:STYLES.house.snd,swing:0,p:{}};
+const styleOf=k=>k==='novo'?BLANK:STYLES[k];
 // loops: 0 a 3 de fábrica (do gênero, ou os da própria linha), 4 a 7 do usuário
 function lanePat(l,i){
   if(i<0)return null;
-  if(i<4)return (l.base||STYLES[ES.genre].p[l.type]||[])[i]||null;
-  const u=ES.user[l.key];return u?u[i-4]||null:null;
+  if(i<4)return (l.base||styleOf(ES.genre).p[l.type]||[])[i]||null;
+  const u=l.user||ES.user[l.key];return u?u[i-4]||null:null; // l.user: linha da prévia de um gênero do usuário, que traz os seus
 }
 // apagaram um loop do usuário: se estava tocando ou na fila, sai
 function clipClear(c){const l=laneOf(c.lane);if(!l)return;if(l.active===c.slot)l.active=-1;if(l.queued===c.slot)l.queued=null;emitClips()}
 // o que está tocando e na fila em cada linha, e a cena ativa
 function emitClips(){const o={};EL.all.forEach(c=>{o[c.key]={active:c.active,queued:c.queued}});emit({type:'clips',scene:ES.scene,lanes:o})}
-export { EL, clipClear, emitClips, laneOf, lanePat, laneRemove, lanesSync, lanesView };
+export { EL, clipClear, copy, emitClips, laneOf, lanePat, laneRemove, lanesSync, lanesView, styleOf };

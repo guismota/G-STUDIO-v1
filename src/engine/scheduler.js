@@ -1,4 +1,4 @@
-import { EL, ES, PQ, STYLES, ctx, emit, emitClips, inVoice, initAudio, lanePat, metClick, nbOf, playCol, pm2, pmN, stopLaneSrc } from '../app/all.js';
+import { EL, ES, PQ, ctx, emit, emitClips, inVoice, initAudio, lanePat, metClick, nbOf, playCol, pm2, pmN, stopLaneSrc, styleOf } from '../app/all.js';
 // ---------- Relógio ----------
 function applyQueues(free){
   let ch=false;
@@ -21,7 +21,7 @@ function tick(){
       if(ES.step%4===0&&qHit(ES.step,mb))applyQueues(ES.cfg.launch==='beat');
       if(ES.step===0){if(ES.screen==='novo')EL.all.forEach(c=>{if(c.group==='novo'&&c.lsrc&&c.active<0)stopLaneSrc(c,ES.nextTime)})}
       if(ES.step%4===0&&EL.cols.some(c=>c.active>=0))PQ.push({t:ES.nextTime,v:.4});
-      const sw=(ES.step%2===1&&ES.cfg.swing)?(STYLES[ES.genre].swing||0)*sd:0;
+      const sw=(ES.step%2===1&&ES.cfg.swing)?(styleOf(ES.genre).swing||0)*sd:0;
       EL.cols.forEach(c=>playCol(c,ES.step,ES.nextTime+sw));
     }
     ES.uiQ.push({t:ES.nextTime,s:ES.step,b:mb});

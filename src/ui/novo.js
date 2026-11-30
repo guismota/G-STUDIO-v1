@@ -1,5 +1,5 @@
 import { LATE } from '../app/late.js';
-import { $, CFG, LASTK, MODE_N, NOTE_PT, NOVO, NV, SC, STYLES, TYPES, UGEN, XCATC, bpm, buildSession, engine, flash, goHome, histPush, makeLane, openNvKey, playing, previewPlay, refreshSlots, saveUser, screen, setScreen, setStyle, showXMenu, stopPreview, syncLanes, tr, updNvKey, userPats, xAsk, xToast } from '../app/all.js';
+import { $, CFG, LASTK, MODE_N, NOTE_PT, NOVO, NV, SC, STYLES, TYPES, UGEN, XCATC, bpm, buildSession, engine, flash, goHome, histPush, laneDef, makeLane, openNvKey, playing, previewPlay, refreshSlots, saveUser, screen, setScreen, setStyle, showXMenu, stopPreview, syncLanes, tr, updNvKey, userPats, xAsk, xToast } from '../app/all.js';
 // ---------- Criar novo: estado ----------
 const NOVO_STY=STYLES.novo={name:tr('home.new'),bpm:124,swing:0,key:{root:9,mode:'minor'},snd:STYLES.house.snd,p:{},novo:true};
 Object.keys(TYPES).forEach(t=>{NOVO_STY.p[t]=[]});
@@ -54,7 +54,9 @@ function ugenPreview(id,done){
   const g=ugenList().find(x=>x.id===id);if(!g||!(g.lanes||[]).length){done&&done();return}
   engine.send({type:'audio.unlock'});
   const nk={root:(g.nv||{}).root??9,mode:(g.nv||{}).mode||'minor',auto:(g.nv||{}).auto!==false};
-  const lanes=g.lanes.map(o=>{const m=(g.mix||[]).find(x=>x.key===o.key);return {def:o,nvk:nk,pats:(g.pats&&g.pats[o.key])||[null,null,null,null],mix:m?{vol:+m.vol,muted:!!m.muted}:null}});
+  // as linhas vão descritas como em lanes.sync (loops já no tom do gênero), mais os loops do usuário de cada uma
+  const lanes=g.lanes.map(o=>{const m=(g.mix||[]).find(x=>x.key===o.key),l=Object.assign(novoLane(o),{nvk:nk},m?{vol:+m.vol,muted:!!m.muted}:null); // linha avulsa, só para descrever
+    return Object.assign(laneDef(l,'novo'),{user:(g.pats&&g.pats[o.key])||[null,null,null,null]})});
   const P=ugenPlan(g),k=ugenStingKey(g)==='novo'?'house':ugenStingKey(g);
   previewPlay({type:'preview.start',id:'ug:'+id,genre:k,lanes,plan:Array.from({length:P.bars},(_,b)=>P.plan(b)),bars:P.bars,end:false,volume:.62,bpm:(g.nv&&g.nv.bpm)||124},()=>{done&&done()});
 }

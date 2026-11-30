@@ -15,7 +15,7 @@
 //    (engine.request(comando, tipoDaResposta) faz isso e devolve a resposta).
 // Para mudar o protocolo: acrescente aqui, suba PROTOCOL_VERSION e implemente nos dois lados.
 
-export const PROTOCOL_VERSION = 2; // 2 (1.7.10.7): lanes.sync completo, lanes.view com reset e clip.clear
+export const PROTOCOL_VERSION = 3; // 2 (1.7.10.7): lanes.sync completo, lanes.view com reset e clip.clear; 3 (1.7.10.8): preview.start com as linhas como em lanes.sync, depósito de arquivos
 
 export type LaneKey = string;
 export type FxKey = 'rev' | 'dly' | 'ech' | 'dst' | 'flt';
@@ -23,6 +23,12 @@ export type FxKey = 'rev' | 'dly' | 'ech' | 'dst' | 'flt';
 // (master), modo da janela, se o X-Pad está sendo tocado (xt) e a divisão de tempo escolhida no X-Pad do delay (xb)
 export type FxState = { on: boolean; style: number; p: Record<string, number>; links: LaneKey[]; master: boolean; mode: 'knob' | 'xpad'; xt: boolean; xb: number | null };
 export type Slot = number;
+// uma linha descrita para o motor (a explicação dos campos está em lanes.sync)
+export type LaneDef = { key: LaneKey; type: string; kind: string; group: string; name: string; src: string | null; smp: string | null; bars: number | null; lbpm: number | null;
+  rows: { f: number | null }[]; base: unknown[] | null; vol: number; muted: boolean; solo: boolean };
+// depósito dos arquivos de som do usuário (gravados e importados), pelo mesmo id dos comandos. Não é da tela nem do motor:
+// hoje é o IndexedDB, entregue ao motor com engine.useFiles; no app nativo será uma pasta no disco
+export interface FileStore { get(id: string): Promise<ArrayBuffer | undefined>; put(id: string, data: ArrayBuffer): Promise<unknown> }
 
 // ---------------------------------------------------------------- comandos (tela -> motor)
 export type Command =
@@ -77,8 +83,7 @@ export type Command =
   // kind: drum, note, fx ou loop; group: main, free ou novo; src: gênero de onde veio o som (Criar novo); smp: som gravado,
   // com bars e lbpm nos loops; rows: frequência de cada altura (toms, efeitos); base: os 4 loops de fábrica da linha, já no
   // tom certo (null = os do gênero em uso). reset: trocou de tela (zera os solos e a cena)
-  | { type: 'lanes.sync'; lanes: { key: LaneKey; type: string; kind: string; group: string; name: string; src: string | null; smp: string | null; bars: number | null; lbpm: number | null;
-      rows: { f: number | null }[]; base: unknown[] | null; vol: number; muted: boolean; solo: boolean }[] }
+  | { type: 'lanes.sync'; lanes: LaneDef[] }
   | { type: 'lanes.view'; screen: string; lanes: LaneKey[]; reset?: boolean }
   | { type: 'lane.remove'; lane: LaneKey; stopSource?: boolean; reset?: boolean }
   | { type: 'lane.stopSource'; lane: LaneKey }
@@ -87,9 +92,9 @@ export type Command =
   | { type: 'patterns.set'; user: Record<LaneKey, unknown[]> }
   // prévia da tela inicial e som de entrada no canal
   // id: quem pediu (volta no evento preview.state); plan: o que toca em cada compasso ({linha: slot}); lanes: linhas de
-  // um gênero criado pelo usuário (def = como foi salvo, pats = os 4 loops, mix = volume e mute)
+  // um gênero criado pelo usuário, como em lanes.sync, mais os 4 loops do usuário de cada uma (user)
   | { type: 'preview.start'; id: string; genre: string; plan?: Record<LaneKey, Slot>[]; bars?: number; end?: boolean; volume?: number; bpm?: number;
-      lanes?: { def: Record<string, unknown>; nvk: { root: number; mode: string; auto: boolean }; pats: unknown[]; mix: { vol: number; muted: boolean } | null }[] }
+      lanes?: (LaneDef & { user: unknown[] })[] }
   | { type: 'preview.stop' }
   | { type: 'preview.volume'; value: number } // volume das prévias (Ajustes)
   | { type: 'sting.play'; genre: string } // som ao entrar num canal (desligado hoje)

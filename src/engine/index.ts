@@ -1,4 +1,4 @@
-import type { Command, CommandType, EngineEvent, EventType } from './protocol.ts';
+import type { Command, CommandType, EngineEvent, EventType, FileStore } from './protocol.ts';
 // Porta de entrada do motor de áudio em JavaScript: a implementação de referência do protocolo
 // (src/engine/protocol.ts). As telas falam com o motor só por aqui:
 //   engine.send({ type: 'remix.filter', x, y, on })   manda um comando
@@ -95,6 +95,8 @@ function request(cmd: Command, replyType: EventType): Promise<any> {
 }
 // arquivos gerados pelo motor (gravações): no app nativo serão arquivos no disco
 function file(id: string): Blob | null { return recFileById(id) }
+// depósito dos arquivos de som do usuário (hoje o IndexedDB): a tela entrega ao abrir, e o motor só o conhece por aqui
+function useFiles(store: FileStore) { ES.files = store }
 function on<T extends EventType>(type: T, fn: (e: Extract<EngineEvent, { type: T }>) => void) {
   if (!listeners.has(type)) listeners.set(type, new Set());
   listeners.get(type)!.add(fn);
@@ -102,5 +104,5 @@ function on<T extends EventType>(type: T, fn: (e: Extract<EngineEvent, { type: T
 }
 // usado pelo código do motor para avisar as telas
 function emit(evt: EngineEvent) { const s = listeners.get(evt.type); if (s) for (const fn of s) fn(evt) }
-const engine = { send, on, request, file };
+const engine = { send, on, request, file, useFiles };
 export { emit, engine };

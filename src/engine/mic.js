@@ -1,4 +1,4 @@
-import { AUD, UBUF, audStop, ctx, emit, idbPut, initAudio, out } from '../app/all.js';
+import { AUD, ES, UBUF, audStop, ctx, emit, initAudio, out } from '../app/all.js';
 // ---------- gravação pelo microfone ----------
 var MIC={on:false,stream:null,node:null,src:null,chunks:[],len:0,t0:0,timer:null,buf:null,sr:44100,peak:0,ab:null};
 async function micStart(){
@@ -31,9 +31,9 @@ function micStop(){
 function wavMono(f,sr){const n=f.length,ab=new ArrayBuffer(44+n*2),v=new DataView(ab),w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
   w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
   for(let i=0;i<n;i++){const x=Math.max(-1,Math.min(1,f[i]));v.setInt16(44+i*2,x<0?x*32768:x*32767,true)}return ab}
-// guarda a gravação do microfone (o arquivo vai para o IndexedDB e o som fica pronto para tocar)
+// guarda a gravação do microfone (o arquivo vai para o depósito e o som fica pronto para tocar)
 function micSave(c){if(!MIC.buf){emit({type:'mic.saved',token:c.token,ok:false});return}const buf=MIC.buf,ab=MIC.ab;
-  idbPut(c.id,ab).then(()=>{UBUF[c.id]=buf;MIC.buf=null;emit({type:'mic.saved',token:c.token,ok:true,duration:buf.duration,size:ab.byteLength})},()=>emit({type:'mic.saved',token:c.token,ok:false}))}
+  ES.files.put(c.id,ab).then(()=>{UBUF[c.id]=buf;MIC.buf=null;emit({type:'mic.saved',token:c.token,ok:true,duration:buf.duration,size:ab.byteLength})},()=>emit({type:'mic.saved',token:c.token,ok:false}))}
 // ouve a gravação do microfone (usa a mesma vaga da audição da biblioteca)
 function micPlay(){if(!MIC.buf)return;audStop();const s=ctx.createBufferSource();s.buffer=MIC.buf;s.connect(out);s.start();AUD.src=s;AUD.g={gain:{setTargetAtTime(){}}};AUD.token='rec'}
 export { MIC, micPlay, micSave, micStart, micStop };

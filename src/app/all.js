@@ -30,6 +30,7 @@ export * from '../genres/vice.js';
 export * from '../genres/cumbia.js';
 export * from '../genres/afro.js';
 export * from '../genres/styles.js';
+export * from '../shared/lane-types.js';
 export * from '../state/session.js';
 export * from '../shared/notes.js';
 export * from '../engine/state.js';

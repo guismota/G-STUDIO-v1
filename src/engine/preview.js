@@ -1,5 +1,5 @@
 import { LATE } from '../app/late.js';
-import { DEF_SCENES, ES, STYLES, TYPES, chord, ctx, emit, fin, fxHit, getPat, initAudio, kick, lead, loadBuf, makeIR, noise, noiseBuf, novoLane, out, playCol, stopLaneSrc } from '../app/all.js';
+import { DEF_SCENES, ES, LANE_T, STYLES, chord, copy, ctx, emit, fin, fxHit, initAudio, kick, lanePat, lead, loadBuf, makeIR, noise, noiseBuf, out, playCol, stopLaneSrc } from '../app/all.js';
 // ----- prévia de cada gênero: 8 compassos com os próprios loops do gênero (sem One Shots) -----
 // partes de 2 compassos: intro -> groove -> break (riser) -> pico (impacto), depois um golpe final
 const PV_SECTIONS=[0,1,3,2];
@@ -19,7 +19,7 @@ function pvTick(){
       return;
     }
     const sec=PV.plan?PV.plan(PV.bar):pvSection(PV.bar>>1),pos=(PV.bar%4)*16+PV.step;
-    for(const k in sec){let c,pat;if(PV.cl){c=PV.cl[k];pat=c?getPat(c,sec[k]):null}else{pat=S.p[k]&&S.p[k][sec[k]];c=PV.lanes[k]}if(pat&&c)playCol(c,PV.step,t+sw,{pat,pos})}
+    for(const k in sec){let c,pat;if(PV.cl){c=PV.cl[k];pat=c?lanePat(c,sec[k]):null}else{pat=S.p[k]&&S.p[k][sec[k]];c=PV.lanes[k]}if(pat&&c)playCol(c,PV.step,t+sw,{pat,pos})}
     PV.next+=sd;PV.step++;if(PV.step===16){PV.step=0;PV.bar++}
   }
 }
@@ -30,7 +30,7 @@ function pvStart(k,onDone,opt){
   PV.out=ctx.createGain();PV.out.gain.value=.0001;PV.out.connect(out);
   const rv=ctx.createConvolver();rv.buffer=makeIR(1.6,.35);const rg=ctx.createGain();rg.gain.value=.16;rv.connect(rg);rg.connect(PV.out);
   PV.dk=ctx.createGain();PV.dk.connect(PV.out);PV.dk.connect(rv);
-  PV.lanes={};Object.keys(TYPES).forEach(t=>{const T=TYPES[t],g=ctx.createGain();g.gain.value=T.vol;g.connect(t==='kick'?PV.out:PV.dk);
+  PV.lanes={};Object.keys(LANE_T).forEach(t=>{const T=LANE_T[t],g=ctx.createGain();g.gain.value=T.vol;g.connect(t==='kick'?PV.out:PV.dk);
     PV.lanes[t]={key:t,type:t,kind:T.kind||'drum',gain:g,vol:T.vol,lastM:null,muted:false}});
   if(opt.custom){PV.cl={};opt.custom.forEach(c=>{const g=ctx.createGain();g.gain.value=c.muted?0:c.vol;g.connect(c.type==='kick'?PV.out:PV.dk);c.gain=g;PV.cl[c.key]=c})}
   const t0=ctx.currentTime+.08;PV.out.gain.setValueAtTime(.0001,ctx.currentTime);PV.out.gain.linearRampToValueAtTime(PV.vol,t0+.02);
@@ -53,7 +53,7 @@ function previewStart(c){
   const done=()=>emit({type:'preview.state',id:c.id,playing:false});
   if(!c.lanes){pvStart(c.genre,done,opt);return}
   initAudio();
-  const lanes=c.lanes.map(d=>{const l=novoLane(d.def);l.nvk=d.nvk;l.upats=d.pats;if(d.mix){l.vol=+d.mix.vol;l.muted=!!d.mix.muted}return l});
+  const lanes=c.lanes.map(d=>({key:d.key,type:d.type,kind:d.kind,src:d.src,smp:d.smp,bars:d.bars,lbpm:d.lbpm,base:copy(d.base),user:copy(d.user),vol:d.vol,muted:d.muted}));
   Promise.all(lanes.filter(l=>l.smp).map(l=>loadBuf(l.smp))).then(()=>{if(tok!==pvTok)return;opt.custom=lanes;pvStart(c.genre,done,opt)});
 }
 function previewStop(){pvTok++;pvStop(false)}
@@ -62,7 +62,7 @@ function previewVolume(v){if(PV.out&&PV.timer)PV.out.gain.value=Math.max(.0001,(
 function genreSting(k){
   return; // sem som nas animações de entrada
   if(!ES.cfg.sting||!ctx||!noiseBuf)return;
-  const g=STYLES[k]&&!STYLES[k].novo?k:'house',S=STYLES[g],t=ctx.currentTime+.02,o=ctx.createGain();o.gain.value=.5;o.connect(out);
+  const g=STYLES[k]&&k!=='novo'?k:'house',S=STYLES[g],t=ctx.currentTime+.02,o=ctx.createGain();o.gain.value=.5;o.connect(out);
   const n=noise(t,.34),f=ctx.createBiquadFilter(),ng=ctx.createGain();f.type='bandpass';f.Q.value=2.2;
   f.frequency.setValueAtTime(320,t);f.frequency.exponentialRampToValueAtTime(7500,t+.3);
   ng.gain.setValueAtTime(.0001,t);ng.gain.exponentialRampToValueAtTime(.32,t+.27);ng.gain.linearRampToValueAtTime(.0001,t+.31);n.connect(f);f.connect(ng);ng.connect(o);

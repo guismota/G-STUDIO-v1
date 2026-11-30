@@ -1,6 +1,6 @@
 // ---------- sons do usuário e amostras no motor: decodificar, guardar em memória e tocar ----------
-// (os arquivos ficam no IndexedDB; a lista da biblioteca fica na tela, em state/library.js)
-import { EL, ES, SMP, ctx, emit, idbGet, out, smpReady } from '../app/all.js';
+// (os arquivos ficam no depósito que a tela entrega ao motor, engine.useFiles; a lista da biblioteca fica na tela, em state/library.js)
+import { EL, ES, SMP, ctx, emit, out, smpReady } from '../app/all.js';
 var UBUF={},UPEND={};
 let OAC=null; // contexto só para decodificar antes de o áudio ser liberado
 // ---------- buffers ----------
@@ -11,7 +11,7 @@ function getBuf(id){if(!id)return null;if(id.startsWith('c:'))return SMP[id.slic
 function loadBuf(id){
   if(id&&id.startsWith('c:'))return smpReady(id.slice(2)); // amostra do app: espera ficar pronta se o áudio acabou de ligar
   if(!id||!id.startsWith('u:')||UBUF[id]||UPEND[id])return UPEND[id]||Promise.resolve(UBUF[id]||null);
-  return UPEND[id]=idbGet(id).then(ab=>ab?decodeAB(ab.slice(0)):null).then(b=>{if(b)UBUF[id]=b;delete UPEND[id];return b}).catch(()=>{delete UPEND[id];return null});
+  return UPEND[id]=ES.files.get(id).then(ab=>ab?decodeAB(ab.slice(0)):null).then(b=>{if(b)UBUF[id]=b;delete UPEND[id];return b}).catch(()=>{delete UPEND[id];return null});
 }
 // ---------- tocar lanes de amostra no Criar novo ----------
 function smpHit(c,t,o,v){const b=getBuf(c.smp);if(!b)return;

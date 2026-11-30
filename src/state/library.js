@@ -6,6 +6,7 @@ function idb(){if(IDBP)return IDBP;IDBP=new Promise((res,rej)=>{try{const r=inde
 function idbDo(mode,fn){return idb().then(db=>new Promise((res,rej)=>{const tx=db.transaction('files',mode),st=tx.objectStore('files');const r=fn(st);tx.oncomplete=()=>res(r&&'result' in r?r.result:undefined);tx.onerror=()=>rej(tx.error);tx.onabort=()=>rej(tx.error)}))}
 const idbPut=(id,ab)=>idbDo('readwrite',st=>st.put(ab,id));
 const idbGet=id=>idbDo('readonly',st=>st.get(id));
+engine.useFiles({get:idbGet,put:idbPut}); // o motor lê e guarda os arquivos de som por aqui
 const idbDel=id=>idbDo('readwrite',st=>st.delete(id));
 function loadLib(){try{const j=JSON.parse(localStorage.getItem('gstudio_lib'));if(j){LIBM.items=Array.isArray(j.items)?j.items:[];LIBM.folders=Array.isArray(j.folders)?j.folders:[];LIBM.favs=Array.isArray(j.favs)?j.favs:[]}}catch(e){}}
 function saveLib(){try{localStorage.setItem('gstudio_lib',JSON.stringify(LIBM))}catch(e){xToast(tr('x.noSpace'))}}

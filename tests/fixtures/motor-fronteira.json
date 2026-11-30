@@ -1,12 +1,5 @@
 {
- "imports": [
-  "DEF_SCENES <- src/state/session.js",
-  "TYPES <- src/state/session.js",
-  "getPat <- src/state/session.js",
-  "idbGet <- src/state/library.js",
-  "idbPut <- src/state/library.js",
-  "novoLane <- src/ui/novo.js"
- ],
+ "imports": [],
  "late": [],
  "writes": [
   "app/core/prelude.js (solto) bpm",
