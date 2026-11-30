@@ -67,5 +67,8 @@ const TX_WELCOME={
  'tour.s4.d':{pt:'Grava tudo o que sai do app. No fim, você salva ou compartilha o áudio.',en:'Records everything the app plays. At the end, you save or share the audio.'},
  'tour.s5':{pt:'Editar',en:'Edit'},
  'tour.s5.d':{pt:'Com Editar ligado, você cria seus próprios loops e monta suas cenas.',en:'With Edit on, you create your own loops and build your scenes.'},
+ 'tour.s6':{pt:'Mixer',en:'Mixer'},
+ 'tour.s6.d':{pt:'Todos os canais numa tela só: volume, mudo, solo e efeitos de cada um. Também abre com a tecla Tab.',en:'Every channel on one screen: volume, mute, solo and effects for each one. The Tab key opens it too.'},
+ 'tour.s6.dTouch':{pt:'Arraste da borda direita da tela para dentro e abra o mixer: volume, mudo, solo e efeitos de cada canal.',en:'Swipe in from the right edge of the screen to open the mixer: volume, mute, solo and effects for each channel.'},
 };
 export { TX_WELCOME };

@@ -1,4 +1,4 @@
-import { $, CFG, DEV, FX, FXKEYS, LANG, MIDI, OS, RL, RX, TOUR, XS, act, bkClose, bkSheet, closeDoc, closeExplore, closeFx, closeOnb, closeOs, closeRmx, closeXMenu, cols, editMode, midiLearn, qClose, tr } from '../app/all.js';
+import { $, CFG, DEV, FX, FXKEYS, LANG, MIDI, OS, RL, RX, TOUR, XS, act, bkClose, bkSheet, closeDoc, closeExplore, closeFx, closeMixer, closeOnb, closeOs, closeRmx, closeXMenu, cols, editMode, midiLearn, qClose, tr } from '../app/all.js';
 // ---------- Aparelho, instalação e atalhos de teclado ----------
 const MODK=DEV.apple?'⌘':'Ctrl',SHK=DEV.apple?'⇧':'Shift';
 let BIP=null; // pedido de instalação do Chrome/Edge/Android
@@ -57,6 +57,7 @@ function kbEsc(){
   const dlg=[...document.querySelectorAll('.xdlg.open')].pop();if(dlg){const n=dlg.querySelector('.no,#ugNo,#nvKeyOk');if(n)n.click();else dlg.classList.remove('open');return true}
   if($('#xMenu').classList.contains('open')){closeXMenu();return true}
   if(qClose())return true; // janelinha do Q
+  if(closeMixer())return true; // mixer (1.7.10.2)
   const mods=[...document.querySelectorAll('.modal.open')];
   if(mods.length){const m=mods[mods.length-1];if(m.id==='bkModal'){bkClose();return true}
     const map={clipEd:'#ceCancel',sceneEd:'#mcancel',picker:'#pkDone',projSave:'#psCancel',projList:'#plClose',recDone:'#rdClose',cfgModal:'#cfgClose'};const b=map[m.id]&&$(map[m.id]);if(b)b.click();else m.classList.remove('open');return true}
@@ -78,6 +79,7 @@ document.addEventListener('keydown',e=>{
   const mod=DEV.apple?e.metaKey:e.ctrlKey,k=e.key,inS=document.body.classList.contains('in-session');
   const blocked=!!document.querySelector('.modal.open,.xdlg.open')||RL.open||XS.open||(typeof TOUR!=='undefined'&&TOUR.on)||$('#onb').classList.contains('show')||$('#terms').classList.contains('show')||$('#docv').classList.contains('show');
   if(k==='Escape'){if(kbEsc()){e.preventDefault();const ae=document.activeElement;if(ae&&ae!==document.body&&ae.blur)ae.blur()}return}
+  if(k==='Tab'&&inS&&!blocked&&!e.altKey&&!e.metaKey&&!e.ctrlKey){e.preventDefault();act('mixer.toggle');return} // mixer (1.7.10.2)
   if(mod&&!e.altKey){
     if(k===','){e.preventDefault();if(!blocked)act('app.settings');return}
     if(k==='o'||k==='O'){e.preventDefault();if(!blocked)act('projects.open');return}

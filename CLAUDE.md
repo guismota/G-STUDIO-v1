@@ -34,6 +34,7 @@ App de loops musicais (estilo live set). Hoje roda como PWA no iPad e no computa
 - Depois de mexer em sons, rodar o teste de níveis: nada pode clipar e nenhuma faixa pode ficar muda.
 - Conferir no tamanho de iPad e de Mac antes de entregar.
 - Testes só quando uma mudança puder ter comprometido algo: bateria completa (`npm test`) quando mexer em partes que muitas telas usam (motor de som, dados salvos, build, CSS ou telas compartilhadas) ou quando o dono pedir; nas outras mudanças, só os testes ligados ao que mudou; se nada do app mudou, nenhum. O número da versão não obriga a rodar. Antes de publicar, rodar o que a mudança desde a última bateria exigir.
+- Subagentes (`.claude/agents/`), autorizados pelo dono a serem chamados sem pedir: `gtester` para rodar testes e `gvisualchecker` para conferir capturas. Não usar em tarefas pequenas (um teste rápido, uma imagem só), nem os dois ao mesmo tempo se ambos usarem `dist-test`.
 
 ## Estrutura e regras do código
 - Mapa das pastas e do protocolo: `docs/arquitetura.md`.

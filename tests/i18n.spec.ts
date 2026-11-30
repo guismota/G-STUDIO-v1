@@ -327,6 +327,19 @@ test.describe('idiomas', () => {
     }, true);
   }
 
+  test('Mixer em inglês: sem português, nada saindo da caixa e capturas (1.7.10.2)', async ({ page }, info) => {
+    await bothLangs(page, info, async (check, en) => {
+      await gs(page, 'enterGenre', 'house');
+      await page.clock.runFor(1500);
+      await page.keyboard.press('Tab');
+      await page.clock.runFor(600);
+      await expect(page.locator('#mixer')).toHaveClass(/open/);
+      await check('#mixer', en ? 'en-mixer.png' : undefined);
+      await page.keyboard.press('Escape');
+      await page.clock.runFor(600);
+    });
+  });
+
   test('Projetos e backup em inglês: sem português, nada saindo da caixa e capturas', async ({ page }, info) => {
     await bothLangs(page, info, async (check, en) => {
       const sheet = '#bkModal', foot = (t: string) => page.locator('#bkFoot button', { hasText: t });
@@ -623,7 +636,7 @@ test.describe('idiomas', () => {
     await gs(page, 'enterGenre', 'house');
     await page.clock.runFor(2500);
     await expect(tour).toHaveClass(/on/);
-    for (let i = 0; i < 5 && await tour.evaluate(e => e.classList.contains('on')); i++) {
+    for (let i = 0; i < 6 && await tour.evaluate(e => e.classList.contains('on')); i++) { // 6 passos desde a 1.7.10.2 (mixer)
       await checkEnglish(page, '#tour .tcard', []);
       await page.locator('#tour .tgo').click();
       await page.clock.runFor(400);

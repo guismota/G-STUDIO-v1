@@ -74,6 +74,8 @@ export * from '../ui/remix.js';
 export * from '../engine/recorder.js';
 export * from '../ui/recorder.js';
 export * from '../ui/meters.js';
+// mixer em tela cheia (1.7.10.2)
+export * from '../ui/mixer.js';
 export * from '../ui/home.js';
 export * from '../ui/covers.js';
 export * from '../ui/visuals.js';

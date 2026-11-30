@@ -29,6 +29,13 @@ const TX_SESSION={
  'sess.remove':{pt:'Remover',en:'Remove'},
  'sess.mute':{pt:'Mutar',en:'Mute'},
  'sess.autoHeight':{pt:'Altura automática',en:'Automatic height'},
+ // mixer (1.7.10.2, src/ui/mixer.js)
+ 'mixer.open':{pt:'Abrir o mixer',en:'Open the mixer'},
+ 'mixer.back':{pt:'Sessão',en:'Session'},
+ 'mixer.edge':{pt:'Arraste para abrir o mixer',en:'Swipe to open the mixer'},
+ 'mixer.soon':{pt:'Plugins: em breve · BETA',en:'Plugins: coming soon · BETA'},
+ 'mixer.tipDesk':{pt:'Novo: o mixer. Toque em Mixer, no alto, ou aperte Tab',en:'New: the mixer. Tap Mixer at the top or press Tab'},
+ 'mixer.tipTouch':{pt:'Novo: o mixer. Arraste da borda direita para dentro',en:'New: the mixer. Swipe in from the right edge'},
  'sess.groupResize':{pt:'Arraste para mudar o tamanho de Drums e Synth (dois toques: automático)',en:'Drag to resize Drums and Synth (double-tap: automatic)'},
  'sess.audioLoopFull':{pt:'Loop de áudio toca inteiro',en:'Audio loops play in full'},
  'sess.audioLoopPad':{pt:'Loops de áudio usam só o primeiro pad',en:'Audio loops only use the first pad'},

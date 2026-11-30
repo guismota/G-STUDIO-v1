@@ -1,4 +1,4 @@
-import { $, XS, screen, tr } from '../app/all.js';
+import { $, DEV, XS, screen, tr } from '../app/all.js';
 // ===================== TOUR RÁPIDO (primeiro uso, pode pular) =====================
 const TOURS={
  home:[
@@ -12,7 +12,8 @@ const TOURS={
   {sel:'#scenes .sc',t:tr('tour.s2'),d:tr('tour.s2.d')},
   {sel:'.fxc',t:tr('tour.s3'),d:tr('tour.s3.d')},
   {sel:'#recBtn',t:tr('tour.s4'),d:tr('tour.s4.d')},
-  {sel:'#editTog',t:tr('tour.s5'),d:tr('tour.s5.d')}]
+  {sel:'#editTog',t:tr('tour.s5'),d:tr('tour.s5.d')},
+  DEV.kind==='desktop'?{sel:'#mixBtn',t:tr('tour.s6'),d:tr('tour.s6.d')}:{sel:'#mixEdge',t:tr('tour.s6'),d:tr('tour.s6.dTouch')}] // mixer (1.7.10.2): no Mac/PC o botão; no iPad a borda
 };
 var TOUR={on:false,k:null,i:0};
 function tourDone(k){try{return localStorage.getItem('gstudio_tour_'+k)==='1'}catch(e){return true}}
@@ -23,7 +24,7 @@ function maybeTour(k){
   startTour(k);
 }
 function startTour(k){TOUR.on=true;TOUR.k=k;TOUR.i=0;$('#tour').classList.add('on');showTourStep()}
-function endTour(){try{localStorage.setItem('gstudio_tour_'+TOUR.k,'1')}catch(e){}TOUR.on=false;$('#tour').classList.remove('on')}
+function endTour(){try{localStorage.setItem('gstudio_tour_'+TOUR.k,'1');if(TOUR.k==='sess')localStorage.setItem('gstudio_tour_mixer','1')}catch(e){}TOUR.on=false;$('#tour').classList.remove('on')}
 function showTourStep(){
   const L=TOURS[TOUR.k],st=L[TOUR.i];if(!st){endTour();return}
   const el=document.querySelector(st.sel);

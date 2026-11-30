@@ -115,4 +115,4 @@ function fitPlug(k){
 }
 function fxFront(el){el.style.zIndex=String(++zTop)}
 
-export { PW_MIN, bigKnobSVG, drawBig, fitPlug, fxFront, fxLinkedHere, placePlug, pwMax, refreshFx, refreshFxTags, setFxParam, setLinks, updFxUI, updPlugLcd };
+export { PW_MIN, bigKnobSVG, drawBig, fitPlug, fxFront, fxLinkedHere, placePlug, pwMax, refreshFx, refreshFxTags, setFxParam, setLinks, toggleLink, updFxUI, updPlugLcd };

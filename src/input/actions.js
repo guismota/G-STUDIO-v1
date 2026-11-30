@@ -2,7 +2,7 @@
 // Toques nos pads e nas cenas, botões principais, atalhos de teclado, o Musical Typing do piano roll e o MIDI do app
 // nativo (veja input/midi.js) chamam estas ações; elas geram os comandos do protocolo (engine.send) ou abrem telas. Assim, um
 // controlador MIDI vai disparar exatamente o mesmo que um toque na tela.
-import { $, K, RL, RX, bpm, closeRmx, cols, doRedo, doUndo, editMode, engine, flash, getPat, kFiltK, kMstK, kPump, launchScene, openCfg, openKb, openProjList, openProjSave, openRmx, openSceneEditor, padTap, playing, rlNoteOff, rlNoteOn, scenes, setBpm, tr } from '../app/all.js';
+import { $, K, RL, RX, bpm, closeRmx, cols, doRedo, doUndo, editMode, engine, flash, getPat, kFiltK, kMstK, kPump, launchScene, openCfg, openKb, openProjList, openProjSave, openRmx, openSceneEditor, padTap, playing, rlNoteOff, rlNoteOn, scenes, setBpm, toggleMixer, tr, updSoloUI } from '../app/all.js';
 const ACT={
   // transporte e clipes
   'transport.toggle':()=>{ // botão tocar/parar e barra de espaço
@@ -27,6 +27,11 @@ const ACT={
   'note.on':(m,id,v)=>{if(!RL.keys[id]){engine.send({type:'audio.unlock'});rlNoteOn(m,id,v)}},
   'note.off':id=>rlNoteOff(id),
   // volume de uma linha e knobs do master, pelo MIDI (os mesmos comandos dos knobs da tela; o knob acompanha)
+  // mudo e solo de uma linha (botões M e S da sessão e do mixer, 1.7.10.2)
+  'lane.mute':key=>{const c=cols.find(x=>x.key===key);if(!c)return;c.muted=!c.muted;engine.send({type:'mixer.mute',lane:key,on:c.muted});
+    const row=document.querySelector('#session .lane[data-lane="'+key+'"]');if(row){row.classList.toggle('muted',c.muted);const b=row.querySelector('.mute');if(b)b.classList.toggle('on',c.muted)}},
+  'lane.solo':key=>{const c=cols.find(x=>x.key===key);if(!c)return;c.solo=!c.solo;engine.send({type:'mixer.solo',lane:key,on:c.solo});updSoloUI()},
+  'mixer.toggle':()=>toggleMixer(),
   'lane.volume':(key,v)=>{const c=cols.find(x=>x.key===key);if(!c)return;c.vol=v;engine.send({type:'mixer.volume',lane:key,value:v});if(c.kvKnob)c.kvKnob.set(v)},
   'master.knob':(k,v)=>{
     if(k==='sc'){K.sc=v;engine.send({type:'master.pump',value:v});kPump.set(v)}

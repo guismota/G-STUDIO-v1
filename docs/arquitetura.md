@@ -40,6 +40,13 @@ O app é feito de duas partes que só conversam por mensagens: as **telas** (HTM
 - Termos de Uso e Política de Privacidade (`docs.js`): um item por seção, com a marcação HTML junto. O português é o texto original e vale em caso de diferença; a frase que diz isso aparece só no inglês, abaixo do resumo. Se o texto mudar, suba `TERMS.v` em `src/ui/terms.js` (o app pede o aceite de novo) e mude os dois idiomas.
 - O inglês está ligado no build final desde a 1.7.9 (`"i18nReady": true` no `package.json`). Com `false`, o build final fica só em português (útil para um idioma novo em andamento); em desenvolvimento e nos testes o inglês sempre aparece.
 
+## Mixer (1.7.10.2, src/ui/mixer.js)
+
+- Tela cheia por cima da sessão (`#mixer`, desenho A2 escolhido pelo dono), com um canal por linha da sessão atual (`cols`), separados em Drums e Synth, e o Master. Cada canal: número, nome, o loop que está tocando (cor do canal), os efeitos ligados a ele (aceso: ligado e efeito ligado; contorno: ligado ao canal com o efeito desligado), "+" para plugins (hoje só o aviso "Plugins: em breve · BETA"), fader com dB (vol é ganho linear; dois toques voltam ao de fábrica), medidor (o mesmo `c.lv` da sessão), mudo e solo. Master: Pump, Filtro, volume geral, medidor e luz de clip. Com mais canais que cabem (Criar novo, Livre), rola para o lado.
+- Tudo passa pelas ações da sessão (`lane.volume`, `lane.mute`, `lane.solo`, `master.knob`, `toggleLink`), então mexer num muda o outro; a tela só atualiza o que mudou a cada quadro enquanto está aberta. Nada do motor mudou; o mudo e o solo da sessão agora também usam as ações `lane.mute`/`lane.solo`.
+- Abrir: no Mac/PC, botão "Mixer" na barra da sessão (`#mixBtn`, escondido em iPad e tablets); no iPad, arrastar da borda direita (`#mixEdge`, faixa invisível de 16 px, só em aparelhos de toque); tecla Tab em qualquer um; Esc ou arrastar o topo para a direita fecha. Sai ao voltar ao início.
+- Tour: um passo a mais na sessão (no Mac o botão, no iPad a borda). Quem já tinha visto o tour recebe um aviso único (`gstudio_tour_mixer`, fora do backup como as outras chaves de tour).
+
 ## Arquivo .gstudio e o menu Salvar (1.7.10)
 
 - O disquete da sessão abre um menu com duas escolhas (pedido do dono): "Salvar no computador" (no iPad e tablets, "Salvar em arquivo") e "Salvar na tela inicial". Na tela inicial: no Criar novo vira um gênero com card (o antigo "Salvar como gênero"); nos gêneros, vai para Projetos. Em Projetos, "Abrir arquivo" abre um .gstudio.

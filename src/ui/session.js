@@ -95,8 +95,8 @@ function buildLane(c,ci){
   const kvEl=lh.querySelector('.kv');kvEl.dataset.kv='1'; // o knob troca a classe; data-kv marca o volume da linha para o MIDI Learn
   c.kvKnob=makeKnob(kvEl,{v:c.vol,small:true,onChange:v=>{c.vol=v;engine.send({type:'mixer.volume',lane:c.key,value:v})}}); // o MIDI também move este knob
   const mb=lh.querySelector('.mute');
-  mb.addEventListener('pointerdown',e=>{e.preventDefault();c.muted=!c.muted;mb.classList.toggle('on',c.muted);row.classList.toggle('muted',c.muted);engine.send({type:'mixer.mute',lane:c.key,on:c.muted})});
-  lh.querySelector('.solo').addEventListener('pointerdown',e=>{e.preventDefault();c.solo=!c.solo;engine.send({type:'mixer.solo',lane:c.key,on:c.solo});updSoloUI()});
+  mb.addEventListener('pointerdown',e=>{e.preventDefault();act('lane.mute',c.key)});
+  lh.querySelector('.solo').addEventListener('pointerdown',e=>{e.preventDefault();act('lane.solo',c.key)});
   if(cols.some(x=>x.solo)&&!c.solo)row.classList.add('soloff');
   const rm=lh.querySelector('.rm');if(rm)rm.addEventListener('click',()=>removeLane(c));
   row.appendChild(lh);
@@ -143,4 +143,4 @@ function buildSession(){
   }
   g._spec=spec;layoutRows();applyCols();refreshPads();refreshFx();
 }
-export { applyCols, buildSession, layoutRows, padTap, refreshPads };
+export { applyCols, buildSession, layoutRows, padTap, refreshPads, updSoloUI };

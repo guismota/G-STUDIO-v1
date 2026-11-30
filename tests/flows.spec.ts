@@ -382,3 +382,53 @@ test('Modo economia: a faixa some na sessão e para na tela inicial, e os enfeit
   await expect(page.locator('.stape')).toBeHidden(); // na sessão a faixa some
   await expect(page.locator('#lights')).toBeHidden();
 });
+
+// ---------- 1.7.10.2 ----------
+test('Mixer: abre pela tecla e pela borda; volume, mudo, solo e efeito mudam a sessão; fecha pelo gesto e pelo Esc (1.7.10.2)', async ({ page }, info) => {
+  test.skip(!isMainView(info) || TARGET === 'legacy', 'só na versão nova');
+  await prepare(page, info);
+  await enterHouse(page);
+  await expect(page.locator('#mixBtn')).toBeHidden(); // no iPad o botão fica escondido: abre pela borda
+  const lane = (k: string) => gs<any>(page, 'state').then(s => s.lanes.find((l: any) => l.key === k));
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#mixer')).toHaveClass(/open/);
+  await page.waitForTimeout(500); // o mixer entra deslizando
+  expect(await page.locator('#mixer .mxs:not(.mxm)').count()).toBe((await gs<any>(page, 'state')).lanes.length);
+  // volume do Kick: arrastar o fader para baixo
+  const v0 = (await lane('kick')).vol, f = (await page.locator('#mixer .mxs[data-lane="kick"] .mxf').boundingBox())!;
+  await page.mouse.move(f.x + f.width / 2, f.y + f.height * .3); await page.mouse.down(); await page.mouse.move(f.x + f.width / 2, f.y + f.height * .6, { steps: 6 }); await page.mouse.up();
+  expect((await lane('kick')).vol).toBeLessThan(v0 - .1);
+  // mudo no Clap e solo no Snare: a sessão acompanha
+  await page.locator('#mixer .mxs[data-lane="clap"] .m').click();
+  expect((await lane('clap')).muted).toBe(true);
+  await expect(page.locator('#session .lane[data-lane="clap"]')).toHaveClass(/muted/);
+  await page.locator('#mixer .mxs[data-lane="snare"] .s').click();
+  await expect(page.locator('#mixer .mxs[data-lane="snare"] .s')).toHaveClass(/on/);
+  // efeito: liga o delay no Arp
+  await page.locator('#mixer .mxs[data-lane="arp"] .fxl button[data-fx="dly"]').click();
+  await expect(page.locator('#mixer .mxs[data-lane="arp"] .fxl button[data-fx="dly"]')).toHaveClass(/\b(ln|on)\b/); // ligado ao canal (aceso se o delay estiver ligado)
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('gstudio_fx') || '{}').dly?.links || [])).toContain('arp');
+  // "+" dos plugins: em breve
+  await page.locator('#mixer .mxs[data-lane="kick"] .plus').click();
+  await expect(page.locator('#xToast')).toHaveText('Plugins: em breve · BETA');
+  // fecha arrastando para a direita no topo do mixer; abre de novo pela borda direita; Esc fecha
+  const t = (await page.locator('#mixer .mxtop').boundingBox())!;
+  await page.mouse.move(t.x + 300, t.y + t.height / 2); await page.mouse.down(); await page.mouse.move(t.x + 420, t.y + t.height / 2, { steps: 6 }); await page.mouse.up();
+  await expect(page.locator('#mixer')).not.toHaveClass(/open/);
+  await page.waitForTimeout(500);
+  const vw = page.viewportSize()!.width, e = (await page.locator('#mixEdge').boundingBox())!;
+  await page.mouse.move(vw - 6, e.y + e.height / 2); await page.mouse.down(); await page.mouse.move(vw - 140, e.y + e.height / 2, { steps: 8 }); await page.mouse.up();
+  await expect(page.locator('#mixer')).toHaveClass(/open/);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#mixer')).not.toHaveClass(/open/);
+});
+
+test('Mixer no Mac: botão no alto abre e fecha (1.7.10.2)', async ({ page }, info) => {
+  test.skip(TARGET === 'legacy' || !info.project.name.includes('mac'), 'só na versão nova, no tamanho de Mac');
+  await prepare(page, info);
+  await enterHouse(page);
+  await page.locator('#mixBtn').click();
+  await expect(page.locator('#mixer')).toHaveClass(/open/);
+  await page.locator('#mxBack').click();
+  await expect(page.locator('#mixer')).not.toHaveClass(/open/);
+});
