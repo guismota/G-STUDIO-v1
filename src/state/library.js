@@ -1,5 +1,5 @@
 import { LATE } from '../app/late.js';
-import { $, CC0, GENRES, LANECAT, LIBM, NOVO, NOVO_STY, NV, STYLES, TYPES, XCATN, XS, buildSession, engine, fmtNum, guessHit, laneDefs, nm, novoLane, novoLoadDraft, openNovoSession, playing, previewPlay, refreshPads, saveNovo, saveUser, screen, sortByKind, stopPreview, tr, undoReset, userPats, xRender, xToast } from '../app/all.js';
+import { $, CC0, GENRES, LANECAT, LIBM, NOVO, NOVO_STY, NV, STYLES, TYPES, XCATN, XS, buildSession, engine, fmtNum, guessHit, nm, novoLane, novoLoadDraft, openNovoSession, playing, previewPlay, refreshPads, saveNovo, saveUser, screen, sortByKind, stopPreview, syncLanes, tr, undoReset, userPats, xRender, xToast } from '../app/all.js';
 // ---------- IndexedDB ----------
 var IDBP=null;
 function idb(){if(IDBP)return IDBP;IDBP=new Promise((res,rej)=>{try{const r=indexedDB.open('gstudio',1);r.onupgradeneeded=()=>{r.result.createObjectStore('files')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});return IDBP}
@@ -108,7 +108,7 @@ function novoAdd(it){
   else if(it.kind==='loop')o={key,type:'loopa',name:it.name,smp:it.id,cat:it.cat,lbpm:it.bpm,bars:it.bars};
   else o={key,type:'smp',name:it.name,smp:it.id,cat:it.cat,h:it.h||guessHit(it.name,it.cat)};
   const l=novoLane(o);NOVO.push(l);sortByKind(NOVO);userPats[key]=[null,null,null,null];if(NV.ctx!=='draft')l.upats=userPats[key];
-  engine.send({type:'lanes.sync',lanes:laneDefs()});
+  syncLanes();
   saveNovo();saveUser();
   if(screen==='novo')buildSession();
   xToast(tr('x.addedToPage',{name:l.name}));xRender();
@@ -131,6 +131,6 @@ function openNvKey(){
   Object.keys(MODE_N).forEach(k=>{const b=document.createElement('button');b.className='hw'+(k===NV.mode?' on':'');b.textContent=MODE_N[k];b.onclick=()=>{NV.mode=k;nvKeyApply()};md.appendChild(b)});
   m.querySelector('#nvAuto').checked=NV.auto;m.classList.add('open');
 }
-function nvKeyApply(){NOVO_STY.key={root:NV.root,mode:NV.mode};NOVO.forEach(c=>{c._tp={}});LATE.userVer++;saveNovo();updNvKey();refreshPads();if($('#nvKeyDlg').classList.contains('open'))openNvKey()}
+function nvKeyApply(){NOVO_STY.key={root:NV.root,mode:NV.mode};NOVO.forEach(c=>{c._tp={}});LATE.userVer++;saveNovo();syncLanes();updNvKey();refreshPads();if($('#nvKeyDlg').classList.contains('open'))openNvKey()}
 
 export { MODE_N, NOTE_PT, classify, enterNovo, genreName, idb, idbDel, idbDo, idbGet, idbPut, importFiles, libAll, libSub, libVisible, loadLib, novoAdd, nvKeyApply, openNvKey, saveLib, uid, updNvKey, xAudition, xStopAud };

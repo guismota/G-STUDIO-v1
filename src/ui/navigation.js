@@ -1,5 +1,5 @@
 import { LATE } from '../app/late.js';
-import { $, FX, FXKEYS, LASTK, MAIN, RECU, RL, SC, TOUR, buildHome, closeFx, closeMixer, closeOs, closeRmx, closeRoll, engine, enterNovo, histPush, maybeTour, mixerTip, mixerWarm, playing, powerOnHome, qClose, reduceMotion, saveNovo, screen, setScreen, setStyle, szClose, tr, undoReset } from '../app/all.js';
+import { $, FX, FXKEYS, LASTK, MAIN, RECU, RL, SC, TOUR, buildHome, closeFx, closeMixer, closeOs, closeRmx, closeRoll, engine, enterNovo, histPush, maybeTour, mixerTip, mixerWarm, playing, powerOnHome, qClose, reduceMotion, saveNovo, screen, setScreen, setStyle, syncLanes, szClose, tr, undoReset } from '../app/all.js';
 // troca de página: uma faixa na cor do canal atravessa a tela
 function pageWipe(o,mid){
   const w=$('#wipe');if(reduceMotion()||!w){mid();return}
@@ -22,7 +22,7 @@ function enterGenre(k){
 function goHome(){
   if(RL.open)closeRoll();
   if(playing)engine.send({type:'transport.stop'});
-  if(screen==='novo'){saveNovo();LATE.screen='main';LATE.cols=MAIN;LATE.scenes=SC.main}document.body.classList.remove('novo','ugen');
+  if(screen==='novo'){saveNovo();LATE.screen='main';LATE.cols=MAIN;LATE.scenes=SC.main;syncLanes()}document.body.classList.remove('novo','ugen');
   FXKEYS.forEach(k=>{if(FX[k].win.open)closeFx(k)});closeOs();if(RECU.on)engine.send({type:'rec.stop'});
   document.querySelectorAll('.modal.open').forEach(m=>m.classList.remove('open'));
   const d=document.querySelector('.dev');

@@ -1,11 +1,11 @@
 import { LATE } from '../app/late.js';
-import { $, FREE, FX, FXKEYS, MAIN, NOVO, SC, TYPES, buildSession, cols, engine, flash, freeN, fxSyncAll, laneDefs, makeLane, playing, refreshSlots, saveFree, saveFx, saveNovo, saveScenes, saveUser, screen, sortByKind, tr, userPats } from '../app/all.js';
+import { $, FREE, FX, FXKEYS, MAIN, NOVO, SC, TYPES, buildSession, cols, engine, flash, freeN, fxSyncAll, makeLane, playing, refreshSlots, saveFree, saveFx, saveNovo, saveScenes, saveUser, screen, sortByKind, syncLanes, tr, userPats } from '../app/all.js';
 // ---------- Tela livre ----------
 function addLane(type){
   LATE.freeN++;const same=FREE.filter(l=>l.type===type).length;
   const l=makeLane(type,'f'+freeN,TYPES[type].name+(same?' '+(same+1):''));
   FREE.push(l);sortByKind(FREE);userPats[l.key]=[null,null,null,null];
-  engine.send({type:'lanes.sync',lanes:laneDefs()});
+  syncLanes();
   saveFree();buildSession();flash(tr('free.joined',{name:l.name}),false);updPickCount();
 }
 function removeLane(c){
@@ -30,7 +30,7 @@ function setScreen(s){
   if(playing)engine.send({type:'transport.stop'});
   [MAIN,NOVO,FREE].forEach(A=>A.forEach(c=>{c.solo=false}));
   LATE.screen=s;LATE.cols=s==='main'?MAIN:s==='novo'?NOVO:FREE;LATE.scenes=SC[s];LATE.sceneOn=-1;
-  engine.send({type:'lanes.view',screen:s,lanes:cols.map(c=>c.key)});
+  engine.send({type:'lanes.view',screen:s,lanes:cols.map(c=>c.key),reset:true});
   document.querySelectorAll('.tabs .tab').forEach(b=>b.classList.toggle('on',b.dataset.s===s));
   buildSession();refreshSlots();
 }

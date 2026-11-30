@@ -1,13 +1,13 @@
 // ---------- audição nos editores e notas tocadas no piano roll (teclado da tela, teclado do computador e, no futuro, MIDI) ----------
-import { ALL, ES, arpSynth, bass, chord, clapOnly, ctx, emit, fxHit, hat, inVoice, kick, lead, padSynth, perc, smpHit, snare, subBass, tom } from '../app/all.js';
+import { ES, arpSynth, bass, chord, clapOnly, ctx, emit, fxHit, hat, inVoice, kick, laneOf, lead, padSynth, perc, smpHit, snare, subBass, tom } from '../app/all.js';
 function auditionHit(lane,r,v){return inVoice(auditionHit0,null,[lane,r,v])}
 function auditionHit0(lane,r,v){
-  const c=ALL().find(x=>x.key===lane);if(!c||!ctx)return;const t=ctx.currentTime+.01,o=c.gain;v=v||1;
+  const c=laneOf(lane);if(!c||!ctx)return;const t=ctx.currentTime+.01,o=c.gain;v=v||1;
   switch(c.type){case 'smp':smpHit(c,t,o,v);break;case 'kick':kick(t,o,v);break;case 'clap':clapOnly(t,o,v);break;case 'snare':snare(t,o,v);break;case 'hat':hat(t,o,false,v);break;case 'ohat':hat(t,o,true,v);break;case 'perc':perc(t,o,v);break;case 'tom':tom(t,c.rows[r].f,o,v);break;case 'fx':fxHit(t,c.rows[r].f,1.6,o,v);break}
 }
 function auditionNote(lane,m,v){return inVoice(auditionNote0,null,[lane,m,v])}
 function auditionNote0(lane,m,v){
-  const c=ALL().find(x=>x.key===lane);if(!c||!ctx)return;const t=ctx.currentTime+.01;let o=c.gain;
+  const c=laneOf(lane);if(!c||!ctx)return;const t=ctx.currentTime+.01;let o=c.gain;
   if(v&&Math.abs(v-1)>.01){const g=ctx.createGain();g.gain.value=v;g.connect(o);o=g;setTimeout(()=>{try{g.disconnect()}catch(e){}},4000)}
   if(c.type==='bass')bass(t,m,.3,o,1,0,null);else if(c.type==='sub')subBass(t,m,.3,o,1);else if(c.type==='chord')chord(t,[m],.5,o);else if(c.type==='pad')padSynth(t,[m],.8,o);else if(c.type==='arp')arpSynth(t,m,.25,o,1);else lead(t,m,.3,o,1);
 }

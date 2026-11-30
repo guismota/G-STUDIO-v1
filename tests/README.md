@@ -55,4 +55,5 @@ Os testes enxergam o estado interno do app por `window.__gs`.
 | `enterGenre(k)`, `goHome()`, `openClipEditor(linha, i)` | navegação |
 | `setBpm`, `setLane`, `setUserPat`, `setScene`, `setFx`, `novoEnter`, `novoAddInst`, `novoAddLib`, `enterUgen` | montar os dados do teste de dados salvos |
 | `snapshot()`, `projects()`, `ugen()`, `lib()`, `idbKeys()` | ler os dados para comparar |
+| `syncDiff()` | o que a cópia do motor tem de diferente da tela (só na versão nova; lista vazia = iguais) |
 | `voices()`, `audioTime()` | limpeza de vozes e relógio do áudio |

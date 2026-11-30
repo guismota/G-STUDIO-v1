@@ -38,7 +38,12 @@ function loadFree(){
 }
 function saveFree(){try{localStorage.setItem('gstudio_free',JSON.stringify({n:freeN,lanes:FREE.map(l=>({key:l.key,type:l.type,name:l.name,h:l.h}))}))}catch(e){}}
 // linhas descritas para o motor (o que ele precisa para montar o áudio de cada uma)
-const laneDefs=()=>ALL().map(l=>({key:l.key,type:l.type,name:l.name,src:l.src||null,smp:l.smp||null,vol:l.vol,muted:!!l.muted}));
+const laneDefs=()=>ALL().map(l=>({key:l.key,type:l.type,kind:l.kind,group:MAIN.includes(l)?'main':FREE.includes(l)?'free':'novo',name:l.name,src:l.src||null,smp:l.smp||null,
+  bars:l.bars||null,lbpm:l.lbpm||null,rows:l.rows.map(r=>({f:r.f==null?null:r.f})),base:l.src||l.bpats?[0,1,2,3].map(i=>getPat(l,i)):null,vol:l.vol,muted:!!l.muted,solo:!!l.solo}));
+// loops do usuário como eles soam em cada linha (as de um gênero do usuário guardam os seus)
+function patDefs(){const u=Object.assign({},userPats);ALL().forEach(l=>{if(l.upats)u[l.key]=l.upats});return u}
+// avisa o motor de tudo sobre as linhas: quem muda a lista, o tom, o volume de várias de uma vez etc. chama isto no fim
+function syncLanes(){engine.send({type:'lanes.sync',lanes:laneDefs()});engine.send({type:'patterns.set',user:patDefs()});engine.send({type:'lanes.view',screen,lanes:cols.map(c=>c.key)})}
 const ALL=()=>MAIN.concat(FREE,(typeof NOVO!=='undefined'&&NOVO)||[]);
 let screen='main',cols=MAIN;
 function sortByKind(a){const d=a.filter(l=>l.kind==='drum'),n=a.filter(l=>l.kind!=='drum');a.length=0;a.push(...d,...n)}
@@ -53,7 +58,7 @@ function loadUser(){
   ALL().forEach(l=>{if(!u[l.key])u[l.key]=[null,null,null,null]});
   return u;
 }
-function saveUser(){try{localStorage.setItem('looppads_user',JSON.stringify(userPats))}catch(e){}engine.send({type:'patterns.set',user:userPats});if(typeof NV!=='undefined'&&NV&&NV.ctx&&NV.ctx!=='draft'&&screen==='novo')saveNovo()}
+function saveUser(){try{localStorage.setItem('looppads_user',JSON.stringify(userPats))}catch(e){}engine.send({type:'patterns.set',user:patDefs()});if(typeof NV!=='undefined'&&NV&&NV.ctx&&NV.ctx!=='draft'&&screen==='novo')saveNovo()}
 function getPat(c,i){
   if(i<0)return null;
   if(i<4){if(c.src)return novoPat(c,i);if(c.bpats)return c.bpats[i]||null;return (STYLES[style].p[c.type]||[])[i]||null}
@@ -100,4 +105,4 @@ loadScenes();
 let scenes=SC.main,sceneOn=-1,editMode=false,editing=-1,draft={};
 function saveScenes(){try{localStorage.setItem('gstudio_scenes',JSON.stringify(SC))}catch(e){}if(typeof NV!=='undefined'&&NV&&screen==='novo')saveNovo()}
 
-export { ALL, DEF_SCENES, FREE, HW, LAY, MAIN, SC, SW, TYPES, cols, draft, editMode, editing, freeN, getPat, laneDefs, makeLane, saveFree, saveLay, saveScenes, saveUser, sceneOn, scenes, screen, sortByKind, style, userPats, userVer };
+export { ALL, DEF_SCENES, FREE, HW, LAY, MAIN, SC, SW, TYPES, cols, draft, editMode, editing, freeN, getPat, laneDefs, makeLane, patDefs, saveFree, saveLay, saveScenes, saveUser, sceneOn, scenes, screen, sortByKind, style, syncLanes, userPats, userVer };

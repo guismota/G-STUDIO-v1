@@ -1,17 +1,17 @@
 import { late } from '../app/late.js';
-import { ES, PQ, PV, STYLES, arpSynth, audible, bass, chord, clapOnly, duckAt, fxHit, getPat, hat, inVoice, kick, lead, loopStep, padSynth, perc, pmN, pvDuck, smpHit, snare, style, subBass, sweep, tom } from '../app/all.js';
+import { ES, PQ, PV, STYLES, arpSynth, audible, bass, chord, clapOnly, duckAt, fxHit, hat, inVoice, kick, lanePat, lead, loopStep, padSynth, perc, pmN, pvDuck, smpHit, snare, subBass, sweep, tom } from '../app/all.js';
 // ----- tocar uma linha -----
 late({get LSND(){return LSND},set LSND(v){LSND=v}});
 var LSND=null; // conjunto de sons de outro gênero, quando a linha veio de outro gênero (Criar novo)
-const snd=()=>(typeof LSND!=='undefined'&&LSND)||STYLES[(typeof PV!=='undefined'&&PV.k)||style].snd; // conjunto de sons em uso
+const snd=()=>(typeof LSND!=='undefined'&&LSND)||STYLES[(typeof PV!=='undefined'&&PV.k)||ES.genre].snd; // conjunto de sons em uso
 function hitAt(d,pos){for(const x of d){if(x===pos)return 1;if(Array.isArray(x)&&x[0]===pos)return x[1]||1}return 0}
 function playCol(c,s,t,P){return inVoice(()=>{LSND=c.src?STYLES[c.src].snd:null;try{playCol0(c,s,t,P)}finally{LSND=null}})}
 function playCol0(c,s,t,P){
-  const pat=P?P.pat:(c.preview||(c.active>=0?getPat(c,c.active):null));
+  const pat=P?P.pat:(c.preview||(c.active>=0?lanePat(c,c.active):null));
   if(!pat)return;
   const d=pat.data,L=pat.len||16,pos=P?P.pos%L:pmN(ES.bar-ES.barOff,L/16)*16+s,sd=60/ES.bpm/4,o=c.gain,syn=pat.syn;
   if(c.kind==='loop'){if(d==='loop'&&pos===0)loopStep(c,t);return}
-  const HU=((c.src?STYLES[c.src]:STYLES[style])||{}).human;let vm=1;
+  const HU=((c.src?STYLES[c.src]:STYLES[ES.genre])||{}).human;let vm=1;
   if(HU){const k=c.type==='kick'||c.type==='bass'||c.type==='sub'?.35:c.type==='lead'?.7:1;t+=Math.random()*HU.t*k;vm=1-Math.random()*HU.v*k}
   if(c.kind==='drum'){
     if(c.type==='tom'){d.forEach(n=>{if(Array.isArray(n)&&n[0]===pos)tom(t,n[1],o,(n[2]||1)*vm)});return}

@@ -15,7 +15,7 @@
 //    (engine.request(comando, tipoDaResposta) faz isso e devolve a resposta).
 // Para mudar o protocolo: acrescente aqui, suba PROTOCOL_VERSION e implemente nos dois lados.
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2; // 2 (1.7.10.7): lanes.sync completo, lanes.view com reset e clip.clear
 
 export type LaneKey = string;
 export type FxKey = 'rev' | 'dly' | 'ech' | 'dst' | 'flt';
@@ -37,6 +37,7 @@ export type Command =
   | { type: 'clip.tap'; lane: LaneKey; slot: Slot } // solta (ou tira) o loop no tempo certo
   | { type: 'clip.stopAll' } // parar tudo no fim do compasso
   | { type: 'clips.set'; lanes: Record<LaneKey, Slot> } // escolhe o loop de cada linha sem fila (com o transporte parado)
+  | { type: 'clip.clear'; lane: LaneKey; slot: Slot } // apagaram esse loop: se estava tocando ou na fila, sai
   | { type: 'clip.preview'; lane: LaneKey; pattern: unknown | null } // no editor: o loop em edição toca no lugar do ativo
   | { type: 'scene.launch'; index: number; lanes: Record<LaneKey, Slot> } // slot de cada linha na cena (-1 = desligada)
   // mixer
@@ -72,9 +73,13 @@ export type Command =
   // se estiver gravando, encaixa na grade e avisa com note.recorded
   | { type: 'note.on'; id: string | number; lane: LaneKey; note: number; velocity?: number }
   | { type: 'note.off'; id: string | number; lane: LaneKey | null; record: boolean; len: number }
-  // linhas: montar o áudio das que entraram, desligar uma linha, parar o som gravado de uma linha; quais estão na tela
-  | { type: 'lanes.sync'; lanes: { key: LaneKey; type: string; name: string; src: string | null; smp: string | null; vol: number; muted: boolean }[] }
-  | { type: 'lanes.view'; screen: string; lanes: LaneKey[] }
+  // linhas: a lista inteira (as que faltam nela saem), quais estão na tela, desligar uma linha, parar o som gravado dela.
+  // kind: drum, note, fx ou loop; group: main, free ou novo; src: gênero de onde veio o som (Criar novo); smp: som gravado,
+  // com bars e lbpm nos loops; rows: frequência de cada altura (toms, efeitos); base: os 4 loops de fábrica da linha, já no
+  // tom certo (null = os do gênero em uso). reset: trocou de tela (zera os solos e a cena)
+  | { type: 'lanes.sync'; lanes: { key: LaneKey; type: string; kind: string; group: string; name: string; src: string | null; smp: string | null; bars: number | null; lbpm: number | null;
+      rows: { f: number | null }[]; base: unknown[] | null; vol: number; muted: boolean; solo: boolean }[] }
+  | { type: 'lanes.view'; screen: string; lanes: LaneKey[]; reset?: boolean }
   | { type: 'lane.remove'; lane: LaneKey; stopSource?: boolean; reset?: boolean }
   | { type: 'lane.stopSource'; lane: LaneKey }
   // gênero e loops do usuário (o motor em C++ guarda a sua cópia)

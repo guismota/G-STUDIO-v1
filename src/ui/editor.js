@@ -229,7 +229,7 @@ function closeClipEditor(){
 $('#ceCancel').onclick=closeClipEditor;
 $('#ceDel').onclick=()=>{
   const c=cols[ED.ci];userPats[c.key][ED.target]=null;
-  if(c.active===4+ED.target)c.active=-1;if(c.queued===4+ED.target)c.queued=null;
+  engine.send({type:'clip.clear',lane:c.key,slot:4+ED.target}); // se estava tocando ou na fila, sai
   saveUser();LATE.userVer++;refreshPads();closeClipEditor();flash(tr('ed.deleted'),false);
 };
 $('#ceSave').onclick=()=>{

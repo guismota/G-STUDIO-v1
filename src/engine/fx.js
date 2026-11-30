@@ -1,4 +1,4 @@
-import { ALL, DLYST, ECHB, ES, REVST, ctx, emit, ensureGain, mix, softCurve } from '../app/all.js';
+import { DLYST, ECHB, EL, ES, REVST, ctx, emit, ensureGain, laneOf, mix, softCurve } from '../app/all.js';
 // ---------- Efeitos (plugins) ----------
 // efeito ativo: ligado no botão ou segurado no X-Pad
 const fxActive=k=>FXE[k].on||FXE[k].xt;
@@ -13,18 +13,18 @@ function fxApply(c){
   if(c.type==='fx.sync'){Object.keys(c.fx).forEach(k=>{FXE[k]=JSON.parse(JSON.stringify(c.fx[k]))});
     if(!ctx)return;
     if(c.rebuild)tailReset();
-    if(c.rebuild==='project'){ALL().forEach(ensureGain);updRevIR();updRev();buildDelayInner();updDly();updEch();ALL().forEach(l=>{if(l.gain)makeShaper(l)});if(MA.sh)MA.sh.curve=dstCurve();routeAll()}
-    else if(c.rebuild==='undo'){ALL().forEach(ensureGain);updRev();updDly();updEch();updFltLfo();routeAll()}
+    if(c.rebuild==='project'){EL.all.forEach(ensureGain);updRevIR();updRev();buildDelayInner();updDly();updEch();EL.all.forEach(l=>{if(l.gain)makeShaper(l)});if(MA.sh)MA.sh.curve=dstCurve();routeAll()}
+    else if(c.rebuild==='undo'){EL.all.forEach(ensureGain);updRev();updDly();updEch();updFltLfo();routeAll()}
     return}
   const k=c.fx;FXE[k]=Object.assign(FXE[k]||{},JSON.parse(JSON.stringify(c.state)));
   switch(c.action){
     case 'param':applyFx(k,c.param);break;                   // um parâmetro (knob, X-Pad)
     case 'power':applyFx(k);routeAll();break;                // ligado/desligado, X-Pad tocado ou solto
     case 'route':routeAll();break;                           // ligações com as linhas, master
-    case 'routeLane':{const l=ALL().find(x=>x.key===c.lane);if(l)routeLane(l);break}
+    case 'routeLane':{const l=laneOf(c.lane);if(l)routeLane(l);break}
     case 'xbeat':updDly();break;                             // divisão do delay escolhida no X-Pad
     case 'style':if(ctx){if(k==='rev'){updRevIR();updRev()}else if(k==='dly'){buildDelayInner();updDly()}
-      else if(k==='dst'){ALL().forEach(l=>{if(l.gain)makeShaper(l)});if(MA.sh)MA.sh.curve=dstCurve();routeAll()}
+      else if(k==='dst'){EL.all.forEach(l=>{if(l.gain)makeShaper(l)});if(MA.sh)MA.sh.curve=dstCurve();routeAll()}
       else if(k==='ech')updEch();else routeAll()}break;
   }
 }
@@ -196,7 +196,7 @@ function routeLane(c){
   c.sDly.gain.setTargetAtTime(fxOn('dly',c)?1:0,t,.02);
   c.sEch.gain.setTargetAtTime(fxOn('ech',c)?1:0,t,.02);
 }
-const routeAll=()=>{ALL().forEach(routeLane);routeMaster()};
+const routeAll=()=>{EL.all.forEach(routeLane);routeMaster()};
 function applyFx(k,param){
   if(ctx){
     if(k==='rev'){if(param==='decay')updRevIRSoon();updRev()}

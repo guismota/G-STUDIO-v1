@@ -1,5 +1,5 @@
 import { LATE } from '../app/late.js';
-import { $, CFG, LASTK, MODE_N, NOTE_PT, NOVO, NV, SC, STYLES, TYPES, UGEN, XCATC, bpm, buildSession, engine, flash, goHome, histPush, laneDefs, makeLane, openNvKey, playing, previewPlay, refreshSlots, saveUser, screen, setScreen, setStyle, showXMenu, stopPreview, tr, updNvKey, userPats, xAsk, xToast } from '../app/all.js';
+import { $, CFG, LASTK, MODE_N, NOTE_PT, NOVO, NV, SC, STYLES, TYPES, UGEN, XCATC, bpm, buildSession, engine, flash, goHome, histPush, makeLane, openNvKey, playing, previewPlay, refreshSlots, saveUser, screen, setScreen, setStyle, showXMenu, stopPreview, syncLanes, tr, updNvKey, userPats, xAsk, xToast } from '../app/all.js';
 // ---------- Criar novo: estado ----------
 const NOVO_STY=STYLES.novo={name:tr('home.new'),bpm:124,swing:0,key:{root:9,mode:'minor'},snd:STYLES.house.snd,p:{},novo:true};
 Object.keys(TYPES).forEach(t=>{NOVO_STY.p[t]=[]});
@@ -24,7 +24,7 @@ function novoFill(data,cx){
   (data.mix||[]).forEach(m=>{const l=NOVO.find(x=>x.key===m.key);if(l){l.vol=Math.max(0,Math.min(1.5,+m.vol||0));l.muted=!!m.muted}});
   SC.novo=Array.isArray(data.scenes)&&data.scenes.length===8?data.scenes:Array(8).fill(null);
   NOVO_STY.bpm=NV.bpm;NOVO_STY.key={root:NV.root,mode:NV.mode};
-  engine.send({type:'lanes.sync',lanes:laneDefs()});
+  syncLanes();
   if(screen==='novo')LATE.scenes=SC.novo;
 }
 function novoLoadDraft(){
@@ -63,7 +63,7 @@ function openNovoSession(){
   NOVO_STY.bpm=NV.bpm;LATE.screen='novo';setStyle('novo');
   document.body.classList.add('in-session','novo');document.body.classList.toggle('ugen',NV.ctx!=='draft');
   const d=document.querySelector('.dev');d.classList.remove('enter');void d.offsetWidth;d.classList.add('enter');
-  engine.send({type:'lanes.sync',lanes:laneDefs()});
+  syncLanes();
   setScreen('novo');updNvKey();
 }
 function enterUgen(id){
@@ -87,7 +87,7 @@ function saveAsGenreGo(){
   const scenes=(SC.novo||Array(8).fill(null)).map(sc=>{if(!sc)return null;const o={};for(const k in sc)if(map[k])o[map[k]]=sc[k];return o});
   const mix=NOVO.map(c=>({key:map[c.key],vol:c.vol,muted:c.muted}));
   LATE.UGEN=ugenList();UGEN.push({id,name,desc,created:Date.now(),nv:{root:NV.root,mode:NV.mode,auto:NV.auto,bpm:NV.bpm,n:lanes.length},lanes,pats,scenes,mix});saveUgens();
-  NOVO.forEach(c=>{engine.send({type:'lane.stopSource',lane:c.key});delete userPats[c.key]});NOVO.length=0;SC.novo=Array(8).fill(null);saveNovo();saveUser();
+  NOVO.forEach(c=>{engine.send({type:'lane.stopSource',lane:c.key});delete userPats[c.key]});NOVO.length=0;SC.novo=Array(8).fill(null);saveNovo();saveUser();syncLanes();
   $('#ugDlg').classList.remove('open');buildSession();refreshSlots();
   flash(tr('novo.onHome',{name}),false);xToast(tr('novo.saved',{name}));
 }

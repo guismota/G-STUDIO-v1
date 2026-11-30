@@ -1,4 +1,4 @@
-import { ALL, ES, MA, buildFxAudio, buildMaster, ensureGain, setFilter, setMono, setupMeters, smpDecode, voiceInit } from '../app/all.js';
+import { EL, ES, MA, buildFxAudio, buildMaster, ensureGain, setFilter, setMono, setupMeters, smpDecode, voiceInit } from '../app/all.js';
 // ---------- Áudio ----------
 // o contexto de áudio e a mesa (saída, mix, filtro, compressor, sidechain) são do motor
 let ctx,out,mix,filt,dly,fb,wet,noiseBuf,fin,CMP=null;
@@ -12,7 +12,7 @@ function initAudio(){
   mix=ctx.createGain();MA.sum=ctx.createGain();MA.sum.connect(filt);filt.connect(out);
   duck=ctx.createGain();duck.connect(mix);
   buildFxAudio();buildMaster();
-  ALL().forEach(ensureGain);
+  EL.all.forEach(ensureGain);
   smpDecode();
   noiseBuf=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);
   const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;

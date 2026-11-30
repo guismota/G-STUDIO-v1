@@ -1,5 +1,5 @@
 import { LATE } from '../app/late.js';
-import { $, ALL, DEV, FREE, FX, FXKEYS, K, LANG, NOVO, NOVO_STY, NV, OS, SC, STYLES, TYPES, bpm, engine, enterGenre, flash, freeN, fxSyncAll, kFiltK, kMstK, kPump, makeLane, novoFill, novoSer, pickProjectFile, playing, refreshFx, saveAsGenre, saveFree, saveFx, saveNovo, saveOs, saveProjectFile, saveScenes, saveUser, screen, setBpm, setScreen, showXMenu, style, tr, ugenList, updOsUI, userPats } from '../app/all.js';
+import { $, ALL, DEV, FREE, FX, FXKEYS, K, LANG, NOVO, NOVO_STY, NV, OS, SC, STYLES, TYPES, bpm, engine, enterGenre, flash, freeN, fxSyncAll, kFiltK, kMstK, kPump, makeLane, novoFill, novoSer, pickProjectFile, playing, refreshFx, saveAsGenre, saveFree, saveFx, saveNovo, saveOs, saveProjectFile, saveScenes, saveUser, screen, setBpm, setScreen, showXMenu, style, syncLanes, tr, ugenList, updOsUI, userPats } from '../app/all.js';
 // ---------- Projetos: guardar e abrir ideias com nome ----------
 const PROJ={list:[],cur:null};
 (()=>{try{const a=JSON.parse(localStorage.getItem('gstudio_projects'));if(Array.isArray(a))PROJ.list=a.filter(x=>x&&x.id&&x.data)}catch(e){}
@@ -21,9 +21,9 @@ function restore(d){
   const ok8=a=>Array.isArray(a)&&a.length===8?a:Array(8).fill(null);
   SC.main=ok8(d.scenes&&d.scenes.main);SC.free=ok8(d.scenes&&d.scenes.free);SC.novo=ok8(d.scenes&&d.scenes.novo);saveScenes();
   if(d.novo){novoFill({nv:d.novo.nv,lanes:d.novo.lanes,scenes:SC.novo},'draft');NOVO_STY.name=tr('home.new');saveNovo()}
-  FREE.length=0;LATE.freeN=d.free?d.free.n|0:0;((d.free&&d.free.lanes)||[]).forEach(l=>{if(l&&TYPES[l.type])FREE.push(makeLane(l.type,l.key,l.name))});saveFree();
+  FREE.length=0;syncLanes();LATE.freeN=d.free?d.free.n|0:0;((d.free&&d.free.lanes)||[]).forEach(l=>{if(l&&TYPES[l.type])FREE.push(makeLane(l.type,l.key,l.name))});saveFree();
   ALL().forEach(l=>{const T=TYPES[l.type];l.vol=T.vol;l.muted=false});
-  (d.mix||[]).forEach(m=>{const l=ALL().find(x=>x.key===m.key);if(l){l.vol=Math.max(0,Math.min(1.5,+m.vol||0));l.muted=!!m.muted}});
+  (d.mix||[]).forEach(m=>{const l=ALL().find(x=>x.key===m.key);if(l){l.vol=Math.max(0,Math.min(1.5,+m.vol||0));l.muted=!!m.muted}});syncLanes();
   FXKEYS.forEach(k=>{const v=d.fx&&d.fx[k],F=FX[k];if(!v)return;F.on=!!v.on;F.style=[0,1,2].includes(v.style)?v.style:0;Object.assign(F.p,v.p||{});
     F.links=Array.isArray(v.links)?v.links.slice():[];F.master=!!v.master;F.mode=v.mode==='xpad'?'xpad':'knob'});saveFx();
   if(d.os){OS.vol=+d.os.vol||.8;OS.q=!!d.os.q;saveOs()}

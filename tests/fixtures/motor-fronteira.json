@@ -1,22 +1,13 @@
 {
  "imports": [
-  "ALL <- src/state/session.js",
   "DEF_SCENES <- src/state/session.js",
-  "NOVO <- src/ui/explore.js",
   "TYPES <- src/state/session.js",
-  "cols <- src/state/session.js",
   "getPat <- src/state/session.js",
   "idbGet <- src/state/library.js",
   "idbPut <- src/state/library.js",
-  "novoLane <- src/ui/novo.js",
-  "sceneOn <- src/state/session.js",
-  "screen <- src/state/session.js",
-  "style <- src/state/session.js"
+  "novoLane <- src/ui/novo.js"
  ],
- "late": [
-  "sceneOn",
-  "style"
- ],
+ "late": [],
  "writes": [
   "app/core/prelude.js (solto) bpm",
   "app/core/prelude.js (solto) playing",
@@ -55,8 +46,6 @@
   "state/session.js (solto) sceneOn",
   "state/session.js (solto) screen",
   "state/session.js (solto) style",
-  "ui/editor.js (solto) c.active",
-  "ui/editor.js (solto) c.queued",
   "ui/editor.js (solto) userPats.[]",
   "ui/explore-view.js (solto) NV.auto",
   "ui/free.js addLane FREE.push",

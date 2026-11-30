@@ -8,6 +8,8 @@ const ES={
   nextTime:0,tT0:0,timer:null, // hora do próximo 1/16, hora em que a música começou e o relógio do agendador
   uiQ:[], // posições já agendadas, para avisar a tela na hora em que o som chega
   met:false, // metrônomo do piano roll
+  genre:'house',screen:'main',scene:-1, // gênero em uso, tela da sessão (main, free, novo) e cena ativa
+  user:{}, // loops do usuário de cada linha (patterns.set)
   cfg:{launch:'bar',swing:true,limit:true,mono:false,pvol:1,eco:false,sting:true}, // settings.set
   k:{mv:.8,fv:1,sc:.5}, // volume geral, filtro e Pump
 };

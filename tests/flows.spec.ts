@@ -555,3 +555,70 @@ test('Motor com estado próprio: volume das prévias, andamento depois da prévi
   await page.locator('#play').click();
   await expect(page.locator('#lcdPos')).toHaveText('1.1.1');
 });
+
+// ---------- 1.7.10.7 (A3: o motor tem a própria cópia das linhas, dos loops, do solo e da cena) ----------
+test('Motor com linhas próprias: solo não sobra ao trocar de tela (1.7.10.7)', async ({ page }, info) => {
+  test.skip(!isMainView(info) || TARGET === 'legacy', 'só na versão nova');
+  test.setTimeout(90_000);
+  await prepare(page, info);
+  await enterHouse(page);
+  await page.locator('#session .lane[data-lane="kick"] .solo').click();
+  let m = await gs<any>(page, 'measure', 0, 1);
+  expect(m.raw.kick).toBeGreaterThan(.1); expect(m.raw.clap).toBe(0);
+  // troca de tela e volta: a tela mostra que o solo acabou, e o som tem que acompanhar
+  await page.locator('.tab[data-s="free"]').click(); await page.locator('.tab[data-s="main"]').click();
+  await expect(page.locator('#session .lane.soloff')).toHaveCount(0);
+  m = await gs<any>(page, 'measure', 0, 1);
+  expect(m.raw.kick).toBeGreaterThan(.1); expect(m.raw.clap).toBeGreaterThan(.02); expect(m.raw.bass).toBeGreaterThan(.02);
+});
+
+test('Motor com linhas próprias: depois de cada ação, a cópia do motor é igual à da tela (1.7.10.7)', async ({ page }, info) => {
+  test.skip(!isMainView(info) || TARGET === 'legacy', 'só na versão nova');
+  test.setTimeout(120_000);
+  await prepare(page, info);
+  await page.goto('/');
+  await page.locator('#hero').waitFor({ state: 'visible' });
+  await page.waitForTimeout(1200);
+  const same = async (what: string) => expect(await gs<string[]>(page, 'syncDiff'), what).toEqual([]);
+  const clk = (sel: string, n = 0) => page.evaluate(({ sel, n }) => { const e = document.querySelectorAll<HTMLElement>(sel)[n]; if (!e) throw new Error('sem ' + sel); e.click() }, { sel, n });
+  const w = (ms = 250) => page.waitForTimeout(ms);
+  const last = (s: string) => page.evaluate(s => document.querySelectorAll(s).length - 1, s);
+  await same('ao abrir');
+  await enterHouse(page); await same('House');
+  await page.locator('#session .lane[data-lane="kick"] .solo').click(); await page.locator('#session .lane[data-lane="clap"] .mute').click(); await same('solo e mudo');
+  await page.locator('#bp').click(); await same('andamento');
+  // loop do usuário tocando: salvar, tocar e apagar pelo editor
+  await gs(page, 'setUserPat', 'kick', 0, { name: 'Meu 1', len: 16, data: [0, 3, 8], syn: undefined }); await same('loop do usuário');
+  await gs(page, 'playSlot', 4); await w(); await same('tocando o loop do usuário');
+  expect((await gs<any>(page, 'state')).lanes.find((l: any) => l.key === 'kick').active).toBe(4);
+  await gs(page, 'openClipEditor', 'kick', 4); await w(500); await clk('#ceDel'); await w();
+  expect((await gs<any>(page, 'state')).lanes.find((l: any) => l.key === 'kick').active).toBe(-1); await same('loop apagado');
+  await clk('#undoBtn'); await w(500); await same('desfazer'); await clk('#redoBtn'); await w(); await same('refazer');
+  // cena, parar, pausa
+  await clk('#scenes .sc'); await w(2500); await same('cena'); await clk('#stopall'); await w(2500); await same('parar tudo');
+  await gs(page, 'stop'); await same('parado');
+  // tela Livre: adicionar, tocar, tirar e desfazer
+  await clk('.tab[data-s="free"]'); await w(); await same('tela Livre (sem solo)');
+  for (const t of [0, 7, 2]) { await page.evaluate(t => { const add = document.querySelector<HTMLElement>('#grid .empty-state button, #grid .addrow'); if (!document.querySelector('#picker.open') && add) add.click(); const b = document.querySelectorAll<HTMLElement>('#pkGrid .pk')[t]; if (!b) throw new Error('sem instrumento'); b.click() }, t); await w(); await same('instrumento ' + t) }
+  await clk('#pkDone'); await w();
+  await gs(page, 'playSlot', 1); await w(600); await same('Livre tocando'); await gs(page, 'stop');
+  await clk('#session .lane .rm', await last('#session .lane .rm')); await w(600); await same('instrumento tirado');
+  await clk('#undoBtn'); await w(600); await same('desfazer na Livre');
+  await clk('.tab[data-s="main"]'); await w(); await same('volta à principal');
+  await gs(page, 'setLane', 'bass', { vol: .3, muted: true }); await same('volume e mudo do Bass');
+  await gs(page, 'goHome'); await w(1500); await same('início');
+  // Criar novo: linhas, tom, salvar como gênero, abrir, apagar
+  await gs(page, 'novoEnter'); await w(1200); await same('Criar novo');
+  for (const [t, g] of [['kick', 'techno'], ['bass', 'house'], ['chord', 'deep']] as const) { await gs(page, 'novoAddInst', t, t, g); await w(); await same('linha ' + t) }
+  await gs(page, 'playSlot', 0); await w(800); await same('Criar novo tocando');
+  await clk('#nvKey'); await w(); await clk('#nvKeyDlg .nkr button', 3); await w(); await same('tom'); await clk('#nvKeyDlg .nkm button', 1); await w(); await same('modo');
+  await clk('#nvAuto'); await w(); await same('tom automático desligado'); await clk('#nvAuto'); await w(); await clk('#nvKeyOk'); await same('tom automático ligado');
+  await clk('#nvSave'); await w(400); await page.locator('#ugName').fill('Teste'); await clk('#ugOk'); await w(900); await same('salvo como gênero');
+  await gs(page, 'goHome'); await w(1500); await same('início de novo');
+  const id = (await gs<any[]>(page, 'ugen')).slice(-1)[0].id;
+  await gs(page, 'enterUgen', id); await w(1200); await same('gênero do usuário');
+  await gs(page, 'setUserPat', id + '_1', 0, { name: 'Meu 1', len: 16, data: [0, 4], syn: undefined }); await same('loop no gênero do usuário');
+  await gs(page, 'playSlot', 0); await w(700); await same('gênero do usuário tocando'); await gs(page, 'stop');
+  await gs(page, 'goHome'); await w(1500); await gs(page, 'novoEnter'); await w(1200); await same('Criar novo vazio');
+  await gs(page, 'goHome'); await w(1500); await gs(page, 'enterGenre', 'cumbia'); await w(1200); await same('Cumbia');
+});
