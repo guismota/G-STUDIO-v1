@@ -35,7 +35,7 @@ const TX_SESSION={
  'mixer.edge':{pt:'Arraste para abrir o mixer',en:'Swipe to open the mixer'},
  'mixer.soon':{pt:'Plugins: em breve · BETA',en:'Plugins: coming soon · BETA'},
  'mixer.tipDesk':{pt:'Novo: o mixer. Toque em Mixer, no alto, ou aperte Tab',en:'New: the mixer. Tap Mixer at the top or press Tab'},
- 'mixer.tipTouch':{pt:'Novo: o mixer. Arraste da borda direita para dentro',en:'New: the mixer. Swipe in from the right edge'},
+ 'mixer.tipTouch':{pt:'Novo: o mixer. Toque em Mixer ou arraste da borda direita',en:'New: the mixer. Tap Mixer or swipe in from the right edge'},
  'sess.groupResize':{pt:'Arraste para mudar o tamanho de Drums e Synth (dois toques: automático)',en:'Drag to resize Drums and Synth (double-tap: automatic)'},
  'sess.audioLoopFull':{pt:'Loop de áudio toca inteiro',en:'Audio loops play in full'},
  'sess.audioLoopPad':{pt:'Loops de áudio usam só o primeiro pad',en:'Audio loops only use the first pad'},

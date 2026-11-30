@@ -3,7 +3,8 @@ import { $, DEV, FX, FXKEYS, K, LN, STYLES, TYPES, VZ, act, bpm, cols, fxOn, get
 // Cada canal: número, nome, o loop que está tocando, os efeitos ligados a ele (Rev, Dly, Ech, Dist, Flt), um "+" para
 // os plugins (em breve), fader de volume com dB, medidor, mudo e solo. Master: Pump, Filtro, volume geral, medidor e
 // luz de clip. Tudo passa pelas mesmas ações da sessão (input/actions.js), então mexer aqui muda a sessão e vice-versa.
-// Abre pelo botão "Mixer" no alto (Mac/PC), arrastando da borda direita (iPad e tablets) ou pela tecla Tab.
+// Abre pelo botão "Mixer" no alto (em todos os aparelhos desde a 1.7.10.3), arrastando da borda direita (iPad e tablets)
+// ou pela tecla Tab.
 const MX={open:false,raf:0,strips:[],sig:'',mk:null};
 const FXT={rev:'REV',dly:'DLY',ech:'ECH',dst:'DIST',flt:'FLT'};
 const mxClamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -76,11 +77,10 @@ function closeMixer(){if(!MX.open)return false;MX.open=false;cancelAnimationFram
 function toggleMixer(){MX.open?closeMixer():openMixer()}
 // gestos no iPad: da borda direita para dentro abre; da borda esquerda do mixer (ou no topo dele) para a direita fecha
 function swipe(el,dir,fn){let sx=null,sy=0,pid=null;
-  el.addEventListener('pointerdown',e=>{if(el.id==='mixer'&&e.clientX>28&&!e.target.closest('.mxtop'))return;if(e.target.closest('button'))return;sx=e.clientX;sy=e.clientY;pid=e.pointerId;try{el.setPointerCapture(pid)}catch(_){}});
+  el.addEventListener('pointerdown',e=>{if(el.id==='mixer'&&e.clientX>40&&!e.target.closest('.mxtop'))return;if(e.target.closest('button'))return;sx=e.clientX;sy=e.clientY;pid=e.pointerId;try{el.setPointerCapture(pid)}catch(_){}});
   el.addEventListener('pointermove',e=>{if(sx===null||e.pointerId!==pid)return;const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.abs(dy)>60){sx=null;return}if(dx*dir>50){sx=null;fn()}});
   const end=()=>{sx=null};el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end)}
 $('#mixBtn').onclick=toggleMixer;$('#mxBack').onclick=closeMixer;
-$('#mixBtn').hidden=DEV.kind!=='desktop'; // no iPad e nos tablets o mixer abre pelo gesto da borda
 $('#mixEdge').classList.toggle('touch',DEV.kind!=='desktop');
 swipe($('#mixEdge'),-1,openMixer);swipe($('#mixer'),1,closeMixer);
 // aviso único (1.7.10.2) para quem já tinha visto o tour da sessão: como abrir o mixer

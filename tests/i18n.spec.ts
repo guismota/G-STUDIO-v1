@@ -636,7 +636,7 @@ test.describe('idiomas', () => {
     await gs(page, 'enterGenre', 'house');
     await page.clock.runFor(2500);
     await expect(tour).toHaveClass(/on/);
-    for (let i = 0; i < 6 && await tour.evaluate(e => e.classList.contains('on')); i++) { // 6 passos desde a 1.7.10.2 (mixer)
+    for (let i = 0; i < 7 && await tour.evaluate(e => e.classList.contains('on')); i++) { // mixer: 6 passos no Mac e 7 no iPad (1.7.10.3)
       await checkEnglish(page, '#tour .tcard', []);
       await page.locator('#tour .tgo').click();
       await page.clock.runFor(400);

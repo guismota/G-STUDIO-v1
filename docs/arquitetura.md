@@ -44,8 +44,8 @@ O app é feito de duas partes que só conversam por mensagens: as **telas** (HTM
 
 - Tela cheia por cima da sessão (`#mixer`, desenho A2 escolhido pelo dono), com um canal por linha da sessão atual (`cols`), separados em Drums e Synth, e o Master. Cada canal: número, nome, o loop que está tocando (cor do canal), os efeitos ligados a ele (aceso: ligado e efeito ligado; contorno: ligado ao canal com o efeito desligado), "+" para plugins (hoje só o aviso "Plugins: em breve · BETA"), fader com dB (vol é ganho linear; dois toques voltam ao de fábrica), medidor (o mesmo `c.lv` da sessão), mudo e solo. Master: Pump, Filtro, volume geral, medidor e luz de clip. Com mais canais que cabem (Criar novo, Livre), rola para o lado.
 - Tudo passa pelas ações da sessão (`lane.volume`, `lane.mute`, `lane.solo`, `master.knob`, `toggleLink`), então mexer num muda o outro; a tela só atualiza o que mudou a cada quadro enquanto está aberta. Nada do motor mudou; o mudo e o solo da sessão agora também usam as ações `lane.mute`/`lane.solo`.
-- Abrir: no Mac/PC, botão "Mixer" na barra da sessão (`#mixBtn`, escondido em iPad e tablets); no iPad, arrastar da borda direita (`#mixEdge`, faixa invisível de 16 px, só em aparelhos de toque); tecla Tab em qualquer um; Esc ou arrastar o topo para a direita fecha. Sai ao voltar ao início.
-- Tour: um passo a mais na sessão (no Mac o botão, no iPad a borda). Quem já tinha visto o tour recebe um aviso único (`gstudio_tour_mixer`, fora do backup como as outras chaves de tour).
+- Abrir: botão "Mixer" na barra da sessão (`#mixBtn`, em todos os aparelhos desde a 1.7.10.3); no iPad, também arrastando da borda direita (`#mixEdge`, faixa invisível de 28 px ao lado da grade e 18 px no resto, para não cobrir o Salvar nem o Parar; só em aparelhos de toque); tecla Tab em qualquer um; Esc ou arrastar o topo para a direita fecha. Sai ao voltar ao início.
+- Tour: um passo com o botão em todos os aparelhos e, nos de toque, mais um com o gesto da borda (1.7.10.3). Quem já tinha visto o tour recebe um aviso único (`gstudio_tour_mixer`, fora do backup como as outras chaves de tour).
 
 ## Arquivo .gstudio e o menu Salvar (1.7.10)
 

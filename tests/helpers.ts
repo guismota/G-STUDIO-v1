@@ -93,14 +93,14 @@ export async function applyRenames(page: Page) {
 // a mudança antes da captura (com o CSS da própria versão nova), e o resto da tela continua comparado com a 1.7.8.1.
 //   1.7.9.8: botão Q ("Quando a cena entra") na barra da sessão, depois do Remix FX
 //   1.7.9.9: linha para arrastar entre Drums e Synth, no vão entre os grupos da tela principal
-//   1.7.10.2: botão Mixer na barra da sessão, antes do Remix FX (só no computador; no iPad o mixer abre pela borda)
+//   1.7.10.2: botão Mixer na barra da sessão, antes do Remix FX (no iPad, desde a 1.7.10.3)
 const APPROVED_CSS = ['33-quantize.css', '35-linha-entre-grupos.css', '38-mixer.css'].map(f => readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'styles', f), 'utf8')).join('\n');
 export async function applyApproved(page: Page) {
   await page.evaluate(css => {
     if (!document.getElementById('gsApproved')) { const st = document.createElement('style'); st.id = 'gsApproved'; st.textContent = css; document.head.appendChild(st) }
     const rmx = document.getElementById('rmxBtn');
     if (rmx && !document.getElementById('qBtn')) { const q = document.createElement('button'); q.className = 'hw'; q.id = 'qBtn'; q.textContent = 'Q'; rmx.after(q) }
-    if (rmx && !document.getElementById('mixBtn') && !(navigator.maxTouchPoints > 1)) {
+    if (rmx && !document.getElementById('mixBtn')) {
       const m = document.createElement('button'); m.className = 'hw'; m.id = 'mixBtn';
       m.innerHTML = '<svg viewBox="0 0 16 16"><path d="M4 2v12M8 2v12M12 2v12" stroke="currentColor" stroke-width="1.4"/><rect x="2.2" y="8.5" width="3.6" height="2.4" rx=".6" fill="currentColor"/><rect x="6.2" y="4" width="3.6" height="2.4" rx=".6" fill="currentColor"/><rect x="10.2" y="10" width="3.6" height="2.4" rx=".6" fill="currentColor"/></svg>Mixer';
       rmx.before(m);

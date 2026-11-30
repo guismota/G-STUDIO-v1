@@ -13,7 +13,9 @@ const TOURS={
   {sel:'.fxc',t:tr('tour.s3'),d:tr('tour.s3.d')},
   {sel:'#recBtn',t:tr('tour.s4'),d:tr('tour.s4.d')},
   {sel:'#editTog',t:tr('tour.s5'),d:tr('tour.s5.d')},
-  DEV.kind==='desktop'?{sel:'#mixBtn',t:tr('tour.s6'),d:tr('tour.s6.d')}:{sel:'#mixEdge',t:tr('tour.s6'),d:tr('tour.s6.dTouch')}] // mixer (1.7.10.2): no Mac/PC o botão; no iPad a borda
+  // mixer: o botão (em todos) e, nos aparelhos de toque, mais um passo com o gesto da borda (1.7.10.3)
+  {sel:'#mixBtn',t:tr('tour.s6'),d:tr(DEV.kind==='desktop'?'tour.s6.d':'tour.s6.dTouch')},
+  ...(DEV.kind==='desktop'?[]:[{sel:'#mixEdge',t:tr('tour.s7'),d:tr('tour.s7.d')}])]
 };
 var TOUR={on:false,k:null,i:0};
 function tourDone(k){try{return localStorage.getItem('gstudio_tour_'+k)==='1'}catch(e){return true}}

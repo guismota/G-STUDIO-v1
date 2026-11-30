@@ -388,7 +388,13 @@ test('Mixer: abre pela tecla e pela borda; volume, mudo, solo e efeito mudam a s
   test.skip(!isMainView(info) || TARGET === 'legacy', 'só na versão nova');
   await prepare(page, info);
   await enterHouse(page);
-  await expect(page.locator('#mixBtn')).toBeHidden(); // no iPad o botão fica escondido: abre pela borda
+  await expect(page.locator('#mixBtn')).toBeVisible(); // desde a 1.7.10.3 o botão aparece também no iPad
+  await page.locator('#mixBtn').click();
+  await expect(page.locator('#mixer')).toHaveClass(/open/);
+  await page.waitForTimeout(400);
+  await page.locator('#mxBack').click();
+  await expect(page.locator('#mixer')).not.toHaveClass(/open/);
+  await page.waitForTimeout(400);
   const lane = (k: string) => gs<any>(page, 'state').then(s => s.lanes.find((l: any) => l.key === k));
   await page.keyboard.press('Tab');
   await expect(page.locator('#mixer')).toHaveClass(/open/);
@@ -417,7 +423,8 @@ test('Mixer: abre pela tecla e pela borda; volume, mudo, solo e efeito mudam a s
   await expect(page.locator('#mixer')).not.toHaveClass(/open/);
   await page.waitForTimeout(500);
   const vw = page.viewportSize()!.width, e = (await page.locator('#mixEdge').boundingBox())!;
-  await page.mouse.move(vw - 6, e.y + e.height / 2); await page.mouse.down(); await page.mouse.move(vw - 140, e.y + e.height / 2, { steps: 8 }); await page.mouse.up();
+  // a 24 px da borda: só pega na área maior da 1.7.10.3 (antes eram 16)
+  await page.mouse.move(vw - 24, e.y + e.height / 2); await page.mouse.down(); await page.mouse.move(vw - 140, e.y + e.height / 2, { steps: 8 }); await page.mouse.up();
   await expect(page.locator('#mixer')).toHaveClass(/open/);
   await page.keyboard.press('Escape');
   await expect(page.locator('#mixer')).not.toHaveClass(/open/);
@@ -431,4 +438,20 @@ test('Mixer no Mac: botão no alto abre e fecha (1.7.10.2)', async ({ page }, in
   await expect(page.locator('#mixer')).toHaveClass(/open/);
   await page.locator('#mxBack').click();
   await expect(page.locator('#mixer')).not.toHaveClass(/open/);
+});
+
+// ---------- 1.7.10.3 ----------
+test('Borda do mixer no iPad: a área maior não cobre pads, cenas, Salvar nem Parar (1.7.10.3)', async ({ page }, info) => {
+  test.skip(TARGET === 'legacy' || !info.project.name.includes('ipad'), 'só na versão nova, nos iPads');
+  await prepare(page, info);
+  await enterHouse(page);
+  const r = await page.evaluate(() => {
+    const edge = document.getElementById('mixEdge')!, b = edge.getBoundingClientRect();
+    // cada controle visível perto da borda: o ponto mais à direita dele tem que continuar sendo dele
+    const cov = [...document.querySelectorAll('.dev button, .dev .clip, .dev .knob')].filter(e => { const q = e.getBoundingClientRect(); return q.width > 0 && q.right > innerWidth - 60 && q.top >= 0 && q.bottom <= innerHeight }).filter(e => {
+      const q = e.getBoundingClientRect(); return document.elementFromPoint(q.right - 2, q.top + q.height / 2) === edge;
+    }).map(e => e.id || e.className);
+    return { larg: b.width, pega: document.elementFromPoint(innerWidth - 24, innerHeight / 2) === edge, cov };
+  });
+  expect(r).toEqual({ larg: 28, pega: true, cov: [] });
 });

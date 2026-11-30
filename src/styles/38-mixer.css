@@ -46,7 +46,9 @@ body.noanim #mixer{transition:none}
 #mixBtn{flex:none;margin-left:10px;gap:7px;min-height:32px;padding:0 12px;display:flex;align-items:center}
 #mixBtn svg{width:14px;height:14px}
 #mixBtn.on{border-color:#f2f2f2}
-#mixBtn[hidden]{display:none}
-/* borda direita da sessão no iPad: arrastar daqui para dentro abre o mixer (invisível) */
-#mixEdge{position:fixed;right:0;top:90px;bottom:100px;width:16px;z-index:900;display:none;touch-action:none}
+/* borda direita da sessão no iPad: arrastar daqui para dentro abre o mixer (invisível). Desde a 1.7.10.3 tem 28 px ao
+   lado da grade (o vão que sobra até os pads) e 18 px no resto, para não cobrir o Salvar nem o Parar; as pontas da tela
+   ficam livres para os gestos de canto do iPad */
+#mixEdge{position:fixed;right:0;top:60px;bottom:60px;width:28px;z-index:900;display:none;touch-action:none;
+  clip-path:polygon(10px 0,100% 0,100% 100%,10px 100%,10px calc(100% - 45px),0 calc(100% - 45px),0 145px,10px 145px)}
 body.in-session #mixEdge.touch{display:block}

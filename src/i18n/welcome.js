@@ -69,6 +69,8 @@ const TX_WELCOME={
  'tour.s5.d':{pt:'Com Editar ligado, você cria seus próprios loops e monta suas cenas.',en:'With Edit on, you create your own loops and build your scenes.'},
  'tour.s6':{pt:'Mixer',en:'Mixer'},
  'tour.s6.d':{pt:'Todos os canais numa tela só: volume, mudo, solo e efeitos de cada um. Também abre com a tecla Tab.',en:'Every channel on one screen: volume, mute, solo and effects for each one. The Tab key opens it too.'},
- 'tour.s6.dTouch':{pt:'Arraste da borda direita da tela para dentro e abra o mixer: volume, mudo, solo e efeitos de cada canal.',en:'Swipe in from the right edge of the screen to open the mixer: volume, mute, solo and effects for each channel.'},
+ 'tour.s6.dTouch':{pt:'Todos os canais numa tela só: volume, mudo, solo e efeitos de cada um. Toque aqui para abrir.',en:'Every channel on one screen: volume, mute, solo and effects for each one. Tap here to open it.'},
+ 'tour.s7':{pt:'Mixer com um gesto',en:'Mixer with a swipe'},
+ 'tour.s7.d':{pt:'Você também pode arrastar da borda direita da tela para dentro. Para fechar, arraste o topo do mixer para a direita.',en:'You can also swipe in from the right edge of the screen. To close it, drag the top of the mixer to the right.'},
 };
 export { TX_WELCOME };
