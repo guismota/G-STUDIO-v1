@@ -1,7 +1,7 @@
 {
   "name": "g-studio",
   "private": true,
-  "appVersion": "1.7.10.4",
+  "appVersion": "1.7.10.5",
   "i18nReady": true,
   "type": "module",
   "scripts": {
@@ -11,7 +11,7 @@
     "build:desktop": "GS_EDITION=desktop vite build",
     "build:ipad": "GS_EDITION=ipad vite build",
     "preview": "vite preview",
-    "test": "tsc --noEmit && vite build && vite build --mode test && GS_TARGET=build playwright test",
+    "test": "tsc --noEmit && node tools/check-engine.mjs && vite build && vite build --mode test && GS_TARGET=build playwright test",
     "test:legacy": "GS_TARGET=legacy playwright test",
     "test:baseline": "GS_TARGET=legacy GS_BASELINE=1 playwright test tests/screens.spec.ts tests/data.spec.ts tests/genres.spec.ts --update-snapshots=all && GS_TARGET=legacy GS_BASELINE=1 playwright test tests/audio-levels.spec.ts tests/controls.spec.ts --workers=2 && node tests/levels-report.mjs",
     "test:fixtures": "GS_TARGET=legacy GS_MAKE_FIXTURES=1 playwright test tests/data.spec.ts --project=chromium-ipad-1180x820",
@@ -20,7 +20,8 @@
     "app:mac:teste": "GS_EDITION=desktop vite build --mode test && cmake -S native -B native/build-teste -DCMAKE_BUILD_TYPE=Release -DGS_AUTOTESTE=ON && cmake --build native/build-teste --config Release -j 8",
     "levels:report": "node tests/levels-report.mjs",
     "serve:legacy": "GS_HOOK=1 node tests/serve.mjs legacy 4173",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check:engine": "node tools/check-engine.mjs"
   },
   "devDependencies": {
     "@babel/parser": "^8.1.3",

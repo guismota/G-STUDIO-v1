@@ -109,6 +109,14 @@ O app é feito de duas partes que só conversam por mensagens: as **telas** (HTM
 - Neste motor em JavaScript, a tela e o motor ainda compartilham alguns objetos na memória (as linhas, os ajustes `CFG`, os knobs `K`, o andamento e o estado do transporte). Por isso os comandos já levam todos os dados e a tela atualiza o que mostra a partir dos eventos: o motor em C++ vai guardar a sua própria cópia, e as telas não precisam mudar. Os efeitos já têm cópia separada no motor (`FXE`).
 - Os testes de níveis e de controles vão servir para comparar o motor em C++ com o motor em JavaScript, que é a referência.
 
+## Arrumação do motor (parte A do plano do motor em C++, aprovado em 2026-11-30)
+
+- Objetivo: o motor em JavaScript para de ler e gravar a memória das telas, sem mudar nada que se veja ou ouça. Tudo o que muda o som passa a chegar por comando, como será com o motor em C++ (motor próprio com JUCE; o Tracktion foi descartado).
+- `tools/check-engine.mjs` (`npm run check:engine`, e dentro do `npm test`) lê o código e lista o que ainda liga os dois lados: nomes de fora que o motor usa, variáveis de fora que ele grava pela ponte LATE e lugares das telas que gravam direto no que o motor lê. A lista aceita fica em `tests/fixtures/motor-fronteira.json` e só pode diminuir: algo novo reprova; quando diminui, grava-se de novo com `--update`.
+- Retrato da A1 (1.7.10.5): 25 nomes usados, 12 variáveis gravadas e 100 lugares de gravação direta (a maioria já manda o comando ao lado; a lista serve para conferir um por um). Meta no fim da A4: zero nomes e zero variáveis; os lugares de gravação direta que sobrarem são a cópia da própria tela, cada um com o seu comando.
+- Mudanças que hoje chegam ao som sem comando (achadas na leitura; corrigir na A2 e na A3): volume e mudo ao abrir um projeto (`restore`; hoje só chegam pelo `fx.sync`); solos zerados ao trocar de tela (`setScreen`); loop ativo tirado ao apagar um loop do usuário (`#ceDel`, `src/ui/editor.js`); loops ao abrir (`novoFill`) e ao apagar (`ugenMenu`) um gênero do usuário; tom do Criar novo (`nvKeyApply` e o interruptor de tom automático); linhas do Criar novo esvaziadas ao salvar como gênero (`saveAsGenreGo`, manda só `lane.stopSource`); linhas da tela ao voltar do Criar novo para o início (`goHome`).
+- Etapas: A1 esta lista; A2 relógio, transporte, andamento e ajustes; A3 linhas, loops, solo e os casos acima; A4 prévia, Criar novo e sons do usuário.
+
 ## Como rodar
 
 - `npm run dev`: servidor de desenvolvimento (abre também no iPad pela rede Wi-Fi).
