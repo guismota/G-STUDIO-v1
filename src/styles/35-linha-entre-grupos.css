@@ -1,0 +1,6 @@
+/* ===== linha entre Drums e Synth (1.7.9.9): discreta; arrastar muda o tamanho dos dois grupos juntos ===== */
+.gdiv{position:relative;align-self:stretch;cursor:row-resize;touch-action:none;z-index:2;background:linear-gradient(#1a1a1a,#1a1a1a) center/100% 1px no-repeat}
+.gdiv::before{content:'';position:absolute;left:0;right:0;top:-4px;bottom:-4px} /* área de toque maior, só no vão entre as linhas */
+.gdiv::after{content:'';position:absolute;left:50%;top:50%;width:34px;height:2px;margin:-1px 0 0 -17px;border-radius:1px;background:#2a2a2a;transition:background-color .15s ease}
+.gdiv:hover::after,.gdiv.act::after{background:var(--yel)}
+.gdiv.act{background-color:rgba(255,230,0,.06)}

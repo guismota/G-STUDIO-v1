@@ -115,6 +115,7 @@ export type EngineEvent =
   | { type: 'scene.fired'; index: number } // a cena entrou de fato (para a animação)
   | { type: 'note.recorded'; lane: LaneKey; note: number; start: number; length: number; velocity: number } // gravando no piano roll: passo e duração na grade
   | { type: 'oneshot.hit'; index: number; inMs: number } // daqui a quanto o som do One Shot entra (para piscar o pad)
+  | { type: 'fx.tail'; fx: FxKey; sec: number } // efeito de tempo desligado: o rabo ainda soa por sec segundos (0 = acabou ou foi religado)
   // a cada quadro: picos da saída (l, r) e de cada linha (0 a 1, sem escala de medidor), espectro (0 a 255) e taxa de amostragem
   | { type: 'meters'; l: number; r: number; lanes: Record<LaneKey, number>; spectrum: ArrayLike<number>; sr: number }
   | { type: 'preview.state'; id: string; playing: boolean } // a prévia pedida com esse id terminou sozinha

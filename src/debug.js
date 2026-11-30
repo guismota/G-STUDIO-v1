@@ -1,8 +1,9 @@
 // Gancho de teste window.__gs: só existe em desenvolvimento e teste, nunca no build final (veja tests/README.md).
 import { LATE } from './app/late.js';
-import { APPV, COVER, DICT, FX, GENRES, GSYM, HPAL, LANG, LIBM, MIDI, PROJ, STYLES, VBS, VZ, applyGain, bar, bkKeys, bpm, cols, ctx, dbv, enterGenre, enterNovo, enterUgen, fin, flickLoop, flickT, getPat, goHome, idbEntries, initAudio, midiIn, midiLearn, nextTime, nm, novoAdd, openClipEditor, playing, refreshFx, refreshSlots, saveFx, saveScenes, saveUser, scenes, screen, setBpm, snapshot, startTransport, step, stopTransport, style, tT0, ugenList, userPats } from './app/all.js';
+import { APPV, COVER, DICT, EDITION, FX, GENRES, GSYM, HPAL, LANG, LIBM, MIDI, PROJ, STYLES, VBS, VZ, applyGain, bar, bkKeys, bpm, cols, ctx, dbv, enterGenre, enterNovo, enterUgen, fin, flickLoop, flickT, getPat, goHome, idbEntries, initAudio, midiIn, midiLearn, nextTime, nm, novoAdd, openClipEditor, playing, refreshFx, refreshSlots, saveFx, saveScenes, saveUser, scenes, screen, setBpm, snapshot, startTransport, step, stopTransport, style, tT0, ugenList, userPats } from './app/all.js';
 window.__gs={
   version:APPV,
+  edition:EDITION,
   genres:()=>Object.keys(STYLES),
   genreName:k=>STYLES[k]&&STYLES[k].name,
   state:()=>({screen,style,playing,bpm,bar,step,lanes:cols.map(c=>({key:c.key,type:c.type,name:c.name,active:c.active,queued:c.queued,muted:c.muted,vol:c.vol}))}),

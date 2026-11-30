@@ -1,4 +1,4 @@
-import { ALL, DLYST, ECHB, REVST, bpm, ctx, ensureGain, mix, softCurve } from '../app/all.js';
+import { ALL, DLYST, ECHB, REVST, bpm, ctx, emit, ensureGain, mix, softCurve } from '../app/all.js';
 // ---------- Efeitos (plugins) ----------
 // efeito ativo: ligado no botão ou segurado no X-Pad
 const fxActive=k=>FXE[k].on||FXE[k].xt;
@@ -12,6 +12,7 @@ const FXE={};
 function fxApply(c){
   if(c.type==='fx.sync'){Object.keys(c.fx).forEach(k=>{FXE[k]=JSON.parse(JSON.stringify(c.fx[k]))});
     if(!ctx)return;
+    if(c.rebuild)tailReset();
     if(c.rebuild==='project'){ALL().forEach(ensureGain);updRevIR();updRev();buildDelayInner();updDly();updEch();ALL().forEach(l=>{if(l.gain)makeShaper(l)});if(MA.sh)MA.sh.curve=dstCurve();routeAll()}
     else if(c.rebuild==='undo'){ALL().forEach(ensureGain);updRev();updDly();updEch();updFltLfo();routeAll()}
     return}
@@ -65,13 +66,35 @@ function buildEcho(){
   E.out.connect(E.ret);E.out.connect(E.spg);E.spg.connect(E.sp);E.sp.connect(E.ret);E.ret.connect(MA.sum);
   updEch();
 }
+// --- rabo dos efeitos de tempo (1.7.9.9): ao desligar o reverb, o delay ou o echo (botão ou X-Pad solto), o envio para
+// de mandar som novo na hora (routeLane/routeMaster), mas o retorno continua aberto até o que já está no efeito sumir
+// (no máximo 10 s) e só então fecha. Nesse tempo os knobs continuam valendo. A tela recebe fx.tail para mostrar quanto falta.
+const TAIL={rev:null,dly:null,ech:null},TAILMAX=10;
+function tailSec(k){
+  if(k==='rev')return revLen()+REVST[FXE.rev.style].pre+.2;
+  const g=k==='dly'?Math.min(.88,FXE.dly.p.fb*.9):Math.min(.93,FXE.ech.p.fb*.97),d=k==='dly'?dlyTime():echTime();
+  const n=g>.01?Math.log(.001)/Math.log(g):1; // repetições até cair 60 dB
+  return Math.min(TAILMAX,Math.max(1,n*d+.3));
+}
+// abre, mantém ou fecha o retorno de um efeito de tempo (lvl: volume do retorno ligado; off: rapidez para fechar)
+function retGate(k,ret,lvl,off){
+  const t=ctx.currentTime;
+  if(fxActive(k)){if(TAIL[k]){clearTimeout(TAIL[k]);TAIL[k]=null;emit({type:'fx.tail',fx:k,sec:0})}FXA[k].live=true;ret.gain.setTargetAtTime(lvl,t,.03);return}
+  if(TAIL[k]){ret.gain.setTargetAtTime(lvl,t,.03);return}
+  if(!FXA[k].live){ret.gain.setTargetAtTime(0,t,off);return}
+  const sec=tailSec(k);ret.gain.setTargetAtTime(lvl,t,.03);
+  TAIL[k]=setTimeout(()=>{TAIL[k]=null;FXA[k].live=false;ret.gain.setTargetAtTime(0,ctx.currentTime,.25)},sec*1000);
+  emit({type:'fx.tail',fx:k,sec:+sec.toFixed(2)});
+}
+// projeto aberto ou desfazer: os rabos em andamento acabam na hora
+function tailReset(){Object.keys(TAIL).forEach(k=>{if(TAIL[k]){clearTimeout(TAIL[k]);TAIL[k]=null;emit({type:'fx.tail',fx:k,sec:0})}if(FXA[k])FXA[k].live=!!(FXE[k]&&fxActive(k))})}
 function updEch(){
   const E=FXA.ech,F=FXE.ech;if(!ctx||!E.d)return;const t=ctx.currentTime,st=F.style;
   E.d.delayTime.setTargetAtTime(echTime(),t,.03);
   E.hp.frequency.setTargetAtTime(st===1?380:140,t,.02);E.lp.frequency.setTargetAtTime(st===1?2300:st===2?4200:6500,t,.02);
   E.sat.curve=st===1?softCurve(2):null;E.wg.gain.setTargetAtTime(st===1?.0018:0,t,.05);E.spg.gain.setTargetAtTime(st===2?.6:0,t,.05);
   E.fb.gain.setTargetAtTime(Math.min(.93,F.p.fb*.97),t,.02);
-  E.ret.gain.setTargetAtTime(fxActive('ech')?F.p.mix*1.25:0,t,fxActive('ech')?.03:.9);
+  retGate('ech',E.ret,F.p.mix*1.25,.9);
 }
 function buildMaster(){
   MA.dDry=ctx.createGain();MA.dPre=ctx.createGain();MA.sh=ctx.createWaveShaper();MA.sh.curve=dstCurve();MA.dTone=ctx.createBiquadFilter();MA.dTone.type='lowpass';MA.dWet=ctx.createGain();MA.dWet.gain.value=0;
@@ -119,7 +142,7 @@ function updRev(){
   if(!ctx)return;const R=FXA.rev,F=FXE.rev,t=ctx.currentTime;
   R.pre.delayTime.setTargetAtTime(REVST[F.style].pre,t,.02);
   R.tone.frequency.setTargetAtTime(toneHz(F.p.tone),t,.02);
-  R.ret.gain.setTargetAtTime(fxActive('rev')?F.p.mix*5:0,t,fxActive('rev')?.03:.45);
+  retGate('rev',R.ret,F.p.mix*5,.45);
 }
 function panNode(v){if(ctx.createStereoPanner){const p=ctx.createStereoPanner();p.pan.value=v;return p}return ctx.createGain()}
 function buildDelayInner(){
@@ -151,7 +174,7 @@ function updDly(){
   if(!ctx)return;const D=FXA.dly,F=FXE.dly,t=ctx.currentTime;
   D.fb.gain.setTargetAtTime(Math.min(.88,F.p.fb*.9),t,.02);
   D.lp.frequency.setTargetAtTime(toneHz(F.p.tone)*(DLYST[F.style].tape?.35:1),t,.02);
-  D.ret.gain.setTargetAtTime(fxActive('dly')?F.p.mix*1.1:0,t,fxActive('dly')?.03:.7);
+  retGate('dly',D.ret,F.p.mix*1.1,.7);
   const dt=dlyTime();D.times.forEach(d=>d.delayTime.setTargetAtTime(dt,t,.03));
 }
 function makeShaper(c){

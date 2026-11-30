@@ -1,0 +1,4 @@
+/* ===== rabo dos efeitos (1.7.9.9): desligado, o reverb, o delay ou o echo ainda soam; a linha encolhe até acabar ===== */
+.fxtab,#fxPw{position:relative}
+.fxtab.tail::after,#fxPw.tail::after{content:'';position:absolute;left:5px;right:5px;bottom:3px;height:2px;background:var(--yel);transform-origin:left center;animation:fxTail var(--tail,2s) linear var(--tailAt,0s) forwards;pointer-events:none}
+@keyframes fxTail{from{transform:scaleX(1)}to{transform:scaleX(0)}}

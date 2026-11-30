@@ -33,7 +33,7 @@ App de loops musicais (estilo live set). Hoje roda como PWA no iPad e no computa
 ## Qualidade
 - Depois de mexer em sons, rodar o teste de níveis: nada pode clipar e nenhuma faixa pode ficar muda.
 - Conferir no tamanho de iPad e de Mac antes de entregar.
-- Bateria completa de testes (`npm test`) só nas versões x.y.z.3, x.y.z.6 e x.y.z.9, antes de toda publicação, em mudanças muito grandes ou quando o dono pedir. Nas outras versões, rodar só os testes ligados ao que mudou.
+- Testes só quando uma mudança puder ter comprometido algo: bateria completa (`npm test`) quando mexer em partes que muitas telas usam (motor de som, dados salvos, build, CSS ou telas compartilhadas) ou quando o dono pedir; nas outras mudanças, só os testes ligados ao que mudou; se nada do app mudou, nenhum. O número da versão não obriga a rodar. Antes de publicar, rodar o que a mudança desde a última bateria exigir.
 
 ## Estrutura e regras do código
 - Mapa das pastas e do protocolo: `docs/arquitetura.md`.
@@ -47,7 +47,8 @@ App de loops musicais (estilo live set). Hoje roda como PWA no iPad e no computa
 ## Como rodar
 - `npm run dev`: servidor de desenvolvimento (também abre no iPad pela rede Wi-Fi).
 - `npm run build`: build final em `dist/` (o que vai para o site).
-- `npm run app:mac`: monta o app nativo de Mac (JUCE 9) em `native/build/`, com as telas do build dentro. `npm run app:mac:teste`: versão de teste do app, muda e com relatório. Detalhes em `docs/arquitetura.md`.
+- `npm run build:desktop` e `npm run build:ipad`: as edições nativas (Mac/PC e iPad) em `dist-desktop/` e `dist-ipad/`. Mesmo código do site; o que muda entre edições fica em `src/platform/edition.js` (detalhes em `docs/arquitetura.md`).
+- `npm run app:mac`: monta o app nativo de Mac (JUCE 9) em `native/build/`, com a edição Mac/PC do build dentro. `npm run app:mac:teste`: versão de teste do app, muda e com relatório. Detalhes em `docs/arquitetura.md`.
 - `npm test`: monta o build e roda todos os testes contra a 1.7.8.1 (`legacy/`). Detalhes em `tests/README.md`.
 - A versão fica só em `package.json` (`appVersion`); o build grava no app (`APPV`) e no nome do cache do service worker.
 

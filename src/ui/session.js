@@ -42,8 +42,30 @@ function layoutRows(){
   const mn=CFG.size==='l'?46:CFG.size==='s'?24:30,auto=screen!=='main'?'minmax('+(mn+14)+'px,'+(mn*3)+'px)':'minmax('+mn+'px,1fr)';
   const sm=Math.round(mn*.8),mini=screen!=='main'?'minmax('+(sm+8)+'px,'+(mn*2)+'px)':'minmax('+sm+'px,.55fr)';
   const rh=LAY.rh,fix=rh?(t=>(isMini(t)?Math.round(rh*.78):rh)+'px'):null;
-  g.style.gridTemplateRows=g._spec.map(x=>typeof x==='string'?x:(x.h?x.h+'px':fix?fix(x.type):isMini(x.type)?mini:auto)).join(' ');
+  // linha entre Drums e Synth (1.7.9.9): na tela principal, com altura automática, as linhas de Drums ganham o peso gw. O
+  // mínimo de cada linha cai para 22 px (16 nas pequenas), para dar espaço de crescer também nos iPads menores, onde as
+  // linhas já ficam no mínimo. Sem gw (o padrão), tudo fica como sempre foi.
+  const gwOn=screen==='main'&&!!LAY.gw&&!fix,fr=x=>{const w=x.kind==='drum'?LAY.gw:1;return isMini(x.type)?'minmax(16px,'+(.55*w).toFixed(3)+'fr)':'minmax(22px,'+w.toFixed(3)+'fr)'};
+  g.style.gridTemplateRows=g._spec.map(x=>typeof x==='string'?x:(x.h?x.h+'px':fix?fix(x.type):gwOn?fr(x):isMini(x.type)?mini:auto)).join(' ');
 }
+// a linha entre os grupos: arrastar muda o tamanho de todas as linhas de Drums e de Synth juntas; dois toques voltam ao automático
+function groupResizer(el){
+  let last=0,st=null;
+  const rows=()=>[...$('#grid').querySelectorAll('.lane')].map(r=>({r,c:cols.find(x=>x.key===r.dataset.lane)})).filter(o=>o.c&&!o.c.h);
+  dragger(el,{
+    down:()=>{
+      const now=Date.now();
+      if(now-last<320){setGroupWeight(null);last=0;st=null;flash(tr('sess.autoHeight'),false);return}
+      last=now;st={d:0,s:0,ud:0,us:0,nd:0,ns:0};
+      rows().forEach(({r,c})=>{const h=r.getBoundingClientRect().height,u=isMini(c.type)?.55:1;if(c.kind==='drum'){st.d+=h;st.ud+=u;st.nd++}else{st.s+=h;st.us+=u;st.ns++}});
+      if(!st.ud||!st.us)st=null;
+    },
+    move:(dx,dy)=>{if(!st)return;const tot=st.d+st.s,d=clamp(st.d+dy,st.nd*22,tot-st.ns*22);
+      LAY.gw=clamp((d/st.ud)/((tot-d)/st.us),.3,3.5);layoutRows()},
+    up:()=>{if(st)saveLay()}
+  });
+}
+function setGroupWeight(v){LAY.gw=v;layoutRows();saveLay()}
 function rowResizer(el,c,row){
   let sh=0,last=0;
   dragger(el,{
@@ -102,7 +124,10 @@ function buildSession(){
   const g=document.createElement('div');g.className='grid';g.id='grid';root.appendChild(g);
   const spec=[];let r=1;
   [['Drums',cols.filter(c=>c.kind==='drum')],[screen==='novo'?tr('novo.sounds'):'Synth',cols.filter(c=>c.kind!=='drum')]].filter(x=>x[1].length).forEach(([label,ls],gi)=>{
-    if(gi>0){spec.push('6px');r++}
+    if(gi>0){spec.push('6px');
+      if(screen==='main'){const dv=document.createElement('div');dv.className='gdiv';dv.style.gridRow=String(r);dv.style.gridColumn='1 / 3';
+        dv.setAttribute('role','separator');dv.setAttribute('aria-label',tr('sess.groupResize'));dv.title=tr('sess.groupResize');g.appendChild(dv);groupResizer(dv)}
+      r++}
     const gl=document.createElement('div');gl.className='gl';gl.textContent=label;gl.style.setProperty('--gc',label==='Drums'?'#ff9a3c':'#7d8bff');gl.style.gridRow=r+' / span '+ls.length;gl.style.gridColumn='1';g.appendChild(gl);
     ls.forEach(c=>{const ln=buildLane(c,cols.indexOf(c));ln.style.gridRow=String(r);ln.style.gridColumn='2';g.appendChild(ln);spec.push(c);r++});
   });

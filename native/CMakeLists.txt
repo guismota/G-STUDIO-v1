@@ -1,4 +1,4 @@
-# G-STUDIO nativo (Mac): app JUCE que abre as telas atuais (o build do site, dist/) dentro de uma janela,
+# G-STUDIO nativo (Mac): app JUCE que abre as telas atuais (a edição Mac/PC do build, dist-desktop/) dentro de uma janela,
 # sem servidor e sem internet. Etapa 1 do plano do app nativo (Opção A, aprovada em 2026-11-29).
 # Montar: npm run app:mac   (faz o build do site e depois o app em native/build/)
 cmake_minimum_required(VERSION 3.22)
@@ -20,16 +20,16 @@ FetchContent_Declare(JUCE
 FetchContent_MakeAvailable(JUCE)
 
 # versão de teste (GS_AUTOTESTE=ON, em native/build-teste): outro nome e outro identificador, som mudo e um relatório
-# do que funciona dentro do app (veja Source/Main.cpp). Usa o build de teste do site (dist-test, com o gancho __gs).
+# do que funciona dentro do app (veja Source/Main.cpp). Usa o build de teste da edição Mac/PC (dist-test-desktop, com o gancho __gs).
 option(GS_AUTOTESTE "Monta a versão de teste do app (muda, com relatório)" OFF)
 if(GS_AUTOTESTE)
   set(GS_NAME "G-STUDIO Teste")
   set(GS_BUNDLE "io.github.guismota.gstudio.teste")
-  set(GS_WEB "${CMAKE_CURRENT_SOURCE_DIR}/../dist-test")
+  set(GS_WEB "${CMAKE_CURRENT_SOURCE_DIR}/../dist-test-desktop")
 else()
   set(GS_NAME "G-STUDIO")
   set(GS_BUNDLE "io.github.guismota.gstudio")
-  set(GS_WEB "${CMAKE_CURRENT_SOURCE_DIR}/../dist")
+  set(GS_WEB "${CMAKE_CURRENT_SOURCE_DIR}/../dist-desktop")
 endif()
 
 juce_add_gui_app(GStudio
@@ -56,7 +56,7 @@ target_link_libraries(GStudio
 
 # as telas vão dentro do app: Contents/Resources/web (cópia nova a cada montagem, sem sobras de versões antigas)
 if(NOT EXISTS "${GS_WEB}/index.html")
-  message(FATAL_ERROR "Falta o build do site (${GS_WEB}). Rode antes: npm run build (ou npm run build:test, para a versão de teste)")
+  message(FATAL_ERROR "Falta o build do site (${GS_WEB}). Rode antes: npm run build:desktop (ou GS_EDITION=desktop npx vite build --mode test, para a versão de teste)")
 endif()
 # roda em toda montagem (mesmo quando só as telas mudaram e o código nativo não)
 add_custom_target(GStudioWeb ALL

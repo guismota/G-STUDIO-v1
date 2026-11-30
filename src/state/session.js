@@ -62,7 +62,8 @@ function getPat(c,i){
 
 // Tamanhos: largura das colunas e altura das linhas
 let LAY=loadLay();
-function loadLay(){const d={hw:null,sw:null,h:{},rh:null,cw:null};try{const j=JSON.parse(localStorage.getItem('gstudio_layout'));if(j){d.hw=+j.hw||null;d.sw=+j.sw||null;d.rh=+j.rh||null;d.cw=+j.cw||null;if(j.h&&typeof j.h==='object')d.h=j.h}}catch(e){}return d}
+// gw (1.7.9.9): peso das linhas de Drums em relação às de Synth na tela principal, ajustado na linha entre os grupos (null = igual)
+function loadLay(){const d={hw:null,sw:null,h:{},rh:null,cw:null,gw:null};try{const j=JSON.parse(localStorage.getItem('gstudio_layout'));if(j){d.hw=+j.hw||null;d.sw=+j.sw||null;d.rh=+j.rh||null;d.cw=+j.cw||null;d.gw=+j.gw||null;if(j.h&&typeof j.h==='object')d.h=j.h}}catch(e){}return d}
 function saveLay(){LAY.h={};MAIN.forEach(l=>{if(l.h)LAY.h[l.key]=l.h});try{localStorage.setItem('gstudio_layout',JSON.stringify(LAY))}catch(e){}saveFree()}
 MAIN.forEach(l=>{const v=+LAY.h[l.key];if(v)l.h=v});
 let HW=LAY.hw||(window.innerWidth<1100?112:190),SW=LAY.sw||176;

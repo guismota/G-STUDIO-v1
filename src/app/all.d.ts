@@ -22,6 +22,7 @@ export declare const DUBDIV: any;
 export declare const ECHB: any;
 export declare const ECHL: any;
 export declare const ED: any;
+export declare const EDITION: any;
 export declare const FREE: any;
 export declare const FX: any;
 export declare const FX4: any;

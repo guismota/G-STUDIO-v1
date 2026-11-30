@@ -29,6 +29,7 @@ const TX_SESSION={
  'sess.remove':{pt:'Remover',en:'Remove'},
  'sess.mute':{pt:'Mutar',en:'Mute'},
  'sess.autoHeight':{pt:'Altura automática',en:'Automatic height'},
+ 'sess.groupResize':{pt:'Arraste para mudar o tamanho de Drums e Synth (dois toques: automático)',en:'Drag to resize Drums and Synth (double-tap: automatic)'},
  'sess.audioLoopFull':{pt:'Loop de áudio toca inteiro',en:'Audio loops play in full'},
  'sess.audioLoopPad':{pt:'Loops de áudio usam só o primeiro pad',en:'Audio loops only use the first pad'},
  'sess.my':{pt:'Meu {n}',en:'My {n}'}, // loops do usuário (o nome salvo continua "Meu 1"...)

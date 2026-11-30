@@ -90,12 +90,18 @@ export async function applyRenames(page: Page) {
 // mudanças de tela aprovadas pelo dono depois da 1.7.8.1: ao gerar a referência a partir da 1.7.8.1, a tela dela recebe
 // a mudança antes da captura (com o CSS da própria versão nova), e o resto da tela continua comparado com a 1.7.8.1.
 //   1.7.9.8: botão Q ("Quando a cena entra") na barra da sessão, depois do Remix FX
-const APPROVED_CSS = ['33-quantize.css'].map(f => readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'styles', f), 'utf8')).join('\n');
+//   1.7.9.9: linha para arrastar entre Drums e Synth, no vão entre os grupos da tela principal
+const APPROVED_CSS = ['33-quantize.css', '35-linha-entre-grupos.css'].map(f => readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'styles', f), 'utf8')).join('\n');
 export async function applyApproved(page: Page) {
   await page.evaluate(css => {
     if (!document.getElementById('gsApproved')) { const st = document.createElement('style'); st.id = 'gsApproved'; st.textContent = css; document.head.appendChild(st) }
     const rmx = document.getElementById('rmxBtn');
     if (rmx && !document.getElementById('qBtn')) { const q = document.createElement('button'); q.className = 'hw'; q.id = 'qBtn'; q.textContent = 'Q'; rmx.after(q) }
+    const g = document.getElementById('grid'), gl = g ? g.querySelectorAll(':scope > .gl') : [];
+    if (g && gl.length === 2 && !g.querySelector('.gdiv') && document.querySelector('.tab.on[data-s="main"]')) {
+      const n = +((gl[0] as HTMLElement).style.gridRow.match(/span (\d+)/) || [])[1];
+      if (n) { const dv = document.createElement('div'); dv.className = 'gdiv'; dv.style.gridRow = String(n + 1); dv.style.gridColumn = '1 / 3'; g.appendChild(dv) }
+    }
   }, APPROVED_CSS);
 }
 

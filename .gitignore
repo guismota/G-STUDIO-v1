@@ -7,3 +7,7 @@ tests/baseline/screens/
 dist-test/
 native/build/
 native/build-teste/
+dist-desktop/
+dist-ipad/
+dist-test-desktop/
+dist-test-ipad/

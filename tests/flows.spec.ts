@@ -265,3 +265,44 @@ test('Adicionar sons (Criar novo): o "+ Adicionar" cabe na tela em todos os tama
     expect(r, 'linhas com o "+ Adicionar" fora da tela').toMatchObject({ out: 0, list: 0 });
   }
 });
+
+// ---------- 1.7.9.9 ----------
+test('Efeitos: desligado, o delay continua soando até sumir, com a linha encolhendo na aba; religar cancela (1.7.9.9)', async ({ page }, info) => {
+  test.skip(!isMainView(info) || TARGET === 'legacy', 'só na versão nova: na 1.7.8.1 o rabo era cortado em uns 2 s');
+  test.setTimeout(120_000);
+  await prepare(page, info);
+  await enterHouse(page);
+  await gs(page, 'setFx', 'dly', false, { fb: .85, mix: .6 });
+  await page.getByRole('button', { name: 'Dly', exact: true }).click(); await page.waitForTimeout(200);
+  await page.locator('#fxPw').click(); // liga
+  await gs(page, 'measure', 0, 2); // toca 2 compassos com o delay e para
+  await page.locator('#fxPw').click(); // desliga: o rabo continua
+  await expect(page.locator('.fxtab[data-fx="dly"]')).toHaveClass(/tail/);
+  await expect(page.locator('#fxPw')).toHaveClass(/tail/);
+  const db = (x: number) => 20 * Math.log10(Math.max(x, 1e-9)), w: number[] = [];
+  for (let i = 0; i < 3; i++) w.push(db((await gs<any>(page, 'measureIdle', 1)).masterRms));
+  // com a música parada, as repetições continuam audíveis e vão caindo (na 1.7.8.1: uns -28 dB no 2º segundo)
+  expect(w[1], `rabo a cada 1 s: ${w.map(v => v.toFixed(0)).join(', ')} dB`).toBeGreaterThan(-22);
+  expect(w[2]).toBeLessThan(w[0]);
+  await page.locator('#fxPw').click(); // religa durante o rabo: a linha some
+  await expect(page.locator('.fxtab[data-fx="dly"]')).not.toHaveClass(/tail/);
+});
+
+test('Linha entre Drums e Synth: arrastar muda os dois grupos juntos, fica salvo e dois toques voltam ao automático (1.7.9.9)', async ({ page }, info) => {
+  test.skip(TARGET === 'legacy', 'só na versão nova');
+  await prepare(page, info);
+  await enterHouse(page);
+  const H = () => page.evaluate(() => { let d = 0, s = 0; document.querySelectorAll('#grid .lane').forEach(r => { const h = r.getBoundingClientRect().height; if (r.classList.contains('syn')) s += h; else d += h }); return { d, s } });
+  const h0 = await H(), b = (await page.locator('.gdiv').boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, b.y + 120, { steps: 8 }); await page.mouse.up();
+  const h1 = await H();
+  expect(h1.d).toBeGreaterThan(h0.d + 30); expect(h1.s).toBeLessThan(h0.s - 30);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('gstudio_layout') || '{}').gw)).toBeGreaterThan(1);
+  await enterHouse(page); // reabre: continua igual
+  expect(Math.abs((await H()).d - h1.d)).toBeLessThan(4);
+  const c = (await page.locator('.gdiv').boundingBox())!;
+  await page.mouse.click(c.x + c.width / 2, c.y + c.height / 2); await page.mouse.click(c.x + c.width / 2, c.y + c.height / 2);
+  await page.waitForTimeout(200);
+  expect(Math.abs((await H()).d - h0.d)).toBeLessThan(4);
+});

@@ -14,6 +14,7 @@ export * from '../i18n/names.js';
 export * from '../i18n/keyboard.js';
 // app nativo (JUCE) ou site
 export * from '../platform/native.js';
+export * from '../platform/edition.js';
 export * from '../i18n/index.js';
 export * from './core/prelude.js';
 export * from '../genres/notation.js';

@@ -40,6 +40,15 @@ O app é feito de duas partes que só conversam por mensagens: as **telas** (HTM
 - Termos de Uso e Política de Privacidade (`docs.js`): um item por seção, com a marcação HTML junto. O português é o texto original e vale em caso de diferença; a frase que diz isso aparece só no inglês, abaixo do resumo. Se o texto mudar, suba `TERMS.v` em `src/ui/terms.js` (o app pede o aceite de novo) e mude os dois idiomas.
 - O inglês está ligado no build final desde a 1.7.9 (`"i18nReady": true` no `package.json`). Com `false`, o build final fica só em português (útil para um idioma novo em andamento); em desenvolvimento e nos testes o inglês sempre aparece.
 
+## Edições: site, iPad e Mac/PC (1.7.9.9)
+
+- Decisão do dono (2026-11-30): o G-STUDIO terá uma edição para iPad e outra para Mac/PC (Windows depois), saindo do mesmo código. No futuro a de computador será bem mais completa. Caminho A: um código só, com uma "ficha" por edição; telas separadas (caminho B) só quando o computador crescer muito.
+- A ficha fica em `src/platform/edition.js`: `EDITION` (`web`, `ipad` ou `desktop`) e `hasFeature('nome')`. Toda função nova que não for igual em todas as edições entra na ficha. Hoje as três são iguais. Correções valem sempre para todas.
+- A edição vem do build: `GS_EDITION` (padrão `web`, o site). `npm run build:desktop` monta a edição Mac/PC em `dist-desktop/`; `npm run build:ipad`, a do iPad em `dist-ipad/` (para o futuro app nativo do iPad). O site continua sendo `npm run build` em `dist/`.
+- O `<html>` recebe `data-edition`, para o CSS mudar alguma coisa só numa edição (`[data-edition="desktop"] ...`).
+- O app de Mac (`npm run app:mac`) usa a edição Mac/PC (`dist-desktop/`); a versão de teste do app, `dist-test-desktop/`.
+- Regras: motor, gêneros, sons, MIDI, traduções e formato dos projetos são sempre os mesmos; um projeto de uma edição abre na outra (se usar algo que a outra não tem, avisa em vez de quebrar); o número de versão é um só.
+
 ## App nativo (native/)
 
 - Plano aprovado em 2026-11-29 (Opção A): primeiro o app de Mac com as telas e o motor de som atuais dentro da janela; depois MIDI pelo lado nativo, distribuição aos testadores (exige a conta paga de desenvolvedor da Apple), motor em C++ parte por parte (comparado com os testes de níveis e controles), plugins AU/VST3, iPad e, mais tarde, Windows e Android.
@@ -58,10 +67,12 @@ O app é feito de duas partes que só conversam por mensagens: as **telas** (HTM
 - A trava final (1.7.9.2) é idêntica ao sinal abaixo do limite e só arredonda os picos que passariam dele (no máximo 0,995 na saída). Com a "Proteção contra clip" desligada em Configurações, o som vai direto do volume master para o ganho final, como sempre.
 - As amostras gravadas do app (CC0) são baixadas ao abrir e preparadas quando o áudio liga; quem precisa de uma delas nesse intervalo espera ficar pronta (`smpReady`, até 5 s).
 
-## Remix FX, atalhos da sessão e Explorar (1.7.9.8)
+## Remix FX, efeitos, atalhos da sessão e Explorar (1.7.9.8 e 1.7.9.9)
 
 - Eco de dub (pad da direita do Remix FX, `src/engine/remix.js`): a realimentação vai de 20% a 68% pela altura do pad (`dubFb` em `src/shared/remix-params.js`, usado pelo motor e pelo rótulo da tela). Os dois filtros do laço têm ressonância (cerca de +2 dB cada um), então no topo cada repetição volta com uns 85% da anterior e o rabo some em uns 10 s. A saturação dentro do laço tem ganho 1 no som baixo. Até a 1.7.9.7 cada repetição voltava mais forte que a anterior, e o eco crescia sem parar.
 - Gater do Remix FX (`rxGate` em `src/engine/remix.js`): ao soltar ou trocar a divisão, desliga o oscilador e também o formador ligado ao volume (`rxGateOff`). Até a 1.7.9.7 o formador ficava ligado sem som entrando; no Safari ele seguia mandando -0,5 para o volume, então cada uso do gater abaixava o som e no 3º uso o som sumia (achado pelo teste de sessão longa).
+- Rabo dos efeitos de tempo (1.7.9.9, `retGate` em `src/engine/fx.js`): ao desligar o reverb, o delay ou o echo (botão ou X-Pad solto), o envio para de mandar som novo na hora, mas o retorno fica aberto até o que já está no efeito sumir (no máximo 10 s); os knobs continuam valendo nesse tempo. O motor avisa a tela com o evento `fx.tail` (segundos), e uma linha embaixo da aba do efeito (e do botão de ligar, se ele estiver escolhido) encolhe até acabar (`src/ui/fx-bar.js`).
+- Linha entre Drums e Synth (1.7.9.9, `groupResizer` em `src/ui/session.js`): na tela principal, arrastar muda o tamanho de todas as linhas de cada grupo juntas (peso `gw` em `gstudio_layout`, campo novo e opcional); com o peso ligado, o mínimo de cada linha cai para 22 px para funcionar também nos iPads menores. Dois toques voltam ao automático.
 - Pads e sliders do Remix FX (`src/ui/remix.js`): sem o Lock, soltar desliga o efeito e o ponto volta ao lugar de descanso (o mesmo do Reset); com o Lock, fica onde foi solto. Se o sistema "perder" o dedo ou o mouse (`lostpointercapture`), conta como soltar.
 - Q na barra da sessão (`#qBtn`): abre `#qPop` com "Quando a cena entra" (`CFG.launch`), a mesma opção de Configurações (`src/ui/settings.js`).
 - Esc: além de fechar janelas, sai do modo Editar da sessão (`kbEsc` em `src/input/keyboard.js`).
