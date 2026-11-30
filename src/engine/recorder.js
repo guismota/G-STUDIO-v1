@@ -1,4 +1,4 @@
-import { bpm, ctx, emit, fin, initAudio, metClick, playing, startTransport, tT0 } from '../app/all.js';
+import { ES, ctx, emit, fin, initAudio, metClick, startTransport } from '../app/all.js';
 // ---------- Gravação: grava o que sai na master e exporta ----------
 const REC={on:false,t0:0,L:[],R:[],len:0,sr:48000,sp:null,z:null,mr:null,mrc:[],mime:'',dst:null,wav:null,m4a:null};
 const f2i=a=>{const o=new Int16Array(a.length);for(let i=0;i<a.length;i++){const v=a[i]<-1?-1:a[i]>1?1:a[i];o[i]=v<0?v*32768:v*32767}return o};
@@ -38,13 +38,13 @@ function recStop(){
 // contagem: 3 cliques no tempo e a gravação entra no próximo tempo
 REC.cnt=0;REC.tms=[];
 function recCountIn(){
-  initAudio();const beat=60/bpm,now=ctx.currentTime;
-  let t0=now+.12;if(playing){const n=Math.ceil((now+.06-tT0)/beat);t0=tT0+n*beat}
+  initAudio();const beat=60/ES.bpm,now=ctx.currentTime;
+  let t0=now+.12;if(ES.playing){const n=Math.ceil((now+.06-ES.tT0)/beat);t0=ES.tT0+n*beat}
   const start=t0+3*beat;REC.tms.forEach(clearTimeout);REC.tms=[];
   for(let i=0;i<3;i++){const t=t0+i*beat;metClick(t,i===0);REC.tms.push(setTimeout(()=>{REC.cnt=3-i;emitRec()},Math.max(0,(t-now)*1000)))}
   REC.cnt=3;emitRec();notice('rec.countIn');
   recStart(start);
-  if(!playing)startTransport(false,start); // o relógio já entra no tempo certo depois dos 3 cliques
+  if(!ES.playing)startTransport(false,start); // o relógio já entra no tempo certo depois dos 3 cliques
   REC.tms.push(setTimeout(()=>{REC.cnt=0;emitRec();notice('rec.started')},Math.max(0,(start-now)*1000)));
 }
 function recCancel(){REC.tms.forEach(clearTimeout);REC.tms=[];REC.cnt=0;REC.on=false;

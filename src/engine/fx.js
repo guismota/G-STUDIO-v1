@@ -1,4 +1,4 @@
-import { ALL, DLYST, ECHB, REVST, bpm, ctx, emit, ensureGain, mix, softCurve } from '../app/all.js';
+import { ALL, DLYST, ECHB, ES, REVST, ctx, emit, ensureGain, mix, softCurve } from '../app/all.js';
 // ---------- Efeitos (plugins) ----------
 // efeito ativo: ligado no botão ou segurado no X-Pad
 const fxActive=k=>FXE[k].on||FXE[k].xt;
@@ -33,9 +33,9 @@ const FXA={rev:{},dly:{},ech:{},flt:{}};
 const MA={};
 const DST_PRE=[12,30,8],DST_OUT=[.6,.4,.55];
 const revLen=()=>REVST[FXE.rev.style].t*(.35+FXE.rev.p.decay*1.3);
-const dlyTime=()=>Math.min(1.9,(FXE.dly.xb||DLYST[FXE.dly.style].b)*60/bpm);
+const dlyTime=()=>Math.min(1.9,(FXE.dly.xb||DLYST[FXE.dly.style].b)*60/ES.bpm);
 const echIdx=()=>Math.round(FXE.ech.p.beat*(ECHB.length-1));
-const echTime=()=>Math.min(3.9,ECHB[echIdx()]*60/bpm);
+const echTime=()=>Math.min(3.9,ECHB[echIdx()]*60/ES.bpm);
 const DCACHE={};
 function dstCurve(){
   const s=FXE.dst.style;if(DCACHE[s])return DCACHE[s];
@@ -209,6 +209,6 @@ function applyFx(k,param){
 const FLT_TYPE=['lowpass','highpass','bandpass'];
 function fltHz(){const F=FXE.flt,v=F.p.cut;return F.style===0?60*Math.pow(300,v):F.style===1?20*Math.pow(400,v):150*Math.pow(40,v)}
 function fltQ(){const F=FXE.flt;return F.style===2?1+F.p.res*9:.7+F.p.res*14}
-function updFltLfo(){if(!ctx||!FXA.flt.lfo)return;const t=ctx.currentTime;FXA.flt.lfo.frequency.setTargetAtTime(bpm/120,t,.05);FXA.flt.depth.gain.setTargetAtTime(fxActive('flt')?FXE.flt.p.lfo*2400:0,t,.05)}
+function updFltLfo(){if(!ctx||!FXA.flt.lfo)return;const t=ctx.currentTime;FXA.flt.lfo.frequency.setTargetAtTime(ES.bpm/120,t,.05);FXA.flt.depth.gain.setTargetAtTime(fxActive('flt')?FXE.flt.p.lfo*2400:0,t,.05)}
 
 export { FXA, MA, buildFxAudio, buildMaster, fxApply, makeIR, makeShaper, routeAll, routeLane, updDly, updEch, updFltLfo };

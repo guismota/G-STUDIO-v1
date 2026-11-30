@@ -1,4 +1,4 @@
-import { ALL, CFG, K, MA, buildFxAudio, buildMaster, ensureGain, setFilter, setMono, setupMeters, smpDecode, voiceInit } from '../app/all.js';
+import { ALL, ES, MA, buildFxAudio, buildMaster, ensureGain, setFilter, setMono, setupMeters, smpDecode, voiceInit } from '../app/all.js';
 // ---------- Áudio ----------
 // o contexto de áudio e a mesa (saída, mix, filtro, compressor, sidechain) são do motor
 let ctx,out,mix,filt,dly,fb,wet,noiseBuf,fin,CMP=null;
@@ -7,7 +7,7 @@ function initAudio(){
   if(ctx){ctx.resume&&ctx.resume();return}
   ctx=new (window.AudioContext||window.webkitAudioContext)();voiceInit();
   const comp=CMP=ctx.createDynamicsCompressor();comp.threshold.value=-10;comp.knee.value=6;comp.ratio.value=20;comp.attack.value=.002;comp.release.value=.15;fin=ctx.createGain();fin.gain.value=.9;safeGuard(comp,fin);fin.connect(ctx.destination);setupMeters();
-  out=ctx.createGain();out.gain.value=K.mv;out.connect(CFG.limit?comp:fin);setMono();
+  out=ctx.createGain();out.gain.value=ES.k.mv;out.connect(ES.cfg.limit?comp:fin);setMono();
   filt=ctx.createBiquadFilter();filt.type='lowpass';filt.Q.value=3;setFilter();
   mix=ctx.createGain();MA.sum=ctx.createGain();MA.sum.connect(filt);filt.connect(out);
   duck=ctx.createGain();duck.connect(mix);

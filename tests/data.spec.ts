@@ -126,6 +126,7 @@ test.describe('dados salvos', () => {
     const f = loadFix();
     await prepare(page, info);
     await seedData(page, f);
+    await page.addInitScript(() => localStorage.setItem('gstudio_tour_mixer', '1')); // aviso único do mixer (1.7.10.2), que cobriria a captura
     await page.clock.install({ time: T0 });
     await page.clock.pauseAt(new Date(T0.getTime() + 10));
     await page.goto('/');

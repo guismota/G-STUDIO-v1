@@ -1,11 +1,11 @@
-import { bassElec, bassOrgan, bassRubber, bassStussy, bpm, ctx, m2f, noise, snd, softCurve } from '../../app/all.js';
+import { ES, bassElec, bassOrgan, bassRubber, bassStussy, ctx, m2f, noise, snd, softCurve } from '../../app/all.js';
 // ----- baixos -----
 function acid303(t,m,dur,o,v,slide,pm,B){
   const acc=v>1.05,gate=slide?Math.max(dur,.08)+.03:Math.min(Math.max(dur,.06),.35);
   const a=ctx.createOscillator(),f=ctx.createBiquadFilter(),g=ctx.createGain(),fq=m2f(m+12);
   a.type='sawtooth';
   if(slide&&pm){a.frequency.setValueAtTime(m2f(pm+12),t);a.frequency.exponentialRampToValueAtTime(fq,t+.06)}else a.frequency.value=fq;
-  const sw=B.sweep?(.35+1.15*(.5-.5*Math.cos(2*Math.PI*(((t/(240/bpm))%16)/16)))):1;
+  const sw=B.sweep?(.35+1.15*(.5-.5*Math.cos(2*Math.PI*(((t/(240/ES.bpm))%16)/16)))):1;
   f.type='lowpass';f.Q.value=(acc?18:13)*(B.q||1);
   f.frequency.setValueAtTime(Math.min(14000,(acc?5200:2600)*(B.f||1)*sw),t);f.frequency.exponentialRampToValueAtTime(220+120*sw,t+(acc?.22:.16)*(.8+.4*sw));
   g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(acc?.62:.42,t+.006);g.gain.setTargetAtTime(.0001,t+gate,.03);
@@ -55,8 +55,8 @@ function bassReese(t,m,dur,o,v,B,wob){
   lp.type=wob===3?'bandpass':'lowpass';lp.Q.value=wob===3?4.5:wob?6:3;
   const base=(B.cut||850)*(wob===3?1.1:wob?.55:1);lp.frequency.setValueAtTime(base,t);
   const lfo=ctx.createOscillator(),lg=ctx.createGain();
-  if(wob===3){lfo.type='triangle';lfo.frequency.value=bpm/60*4;lg.gain.value=base*.7}
-  else if(wob){lfo.type=wob===2?'triangle':'sine';lfo.frequency.value=bpm/60*(wob===2?1:2);lg.gain.value=base*1.4}
+  if(wob===3){lfo.type='triangle';lfo.frequency.value=ES.bpm/60*4;lg.gain.value=base*.7}
+  else if(wob){lfo.type=wob===2?'triangle':'sine';lfo.frequency.value=ES.bpm/60*(wob===2?1:2);lg.gain.value=base*1.4}
   else{lfo.type='sine';lfo.frequency.value=.35;lg.gain.value=base*.45}
   lfo.connect(lg);lg.connect(lp.frequency);
   pre.connect(ws);ws.connect(hp);hp.connect(lp);lp.connect(g);

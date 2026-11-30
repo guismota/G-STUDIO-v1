@@ -1,6 +1,6 @@
 // ---------- laço de quadros do motor: a cada quadro da tela, avisa a posição tocando, as batidas e os níveis ----------
 // (a tela só desenha o que chega pelos eventos transport.step, pulse e meters)
-import { CFG, cols, ctx, emit, fin, uiQ } from '../app/all.js';
+import { ES, cols, ctx, emit, fin } from '../app/all.js';
 let anL,anR,anS; // analisadores dos medidores (saída esquerda e direita, espectro)
 const PQ=[]; // batidas agendadas (acendem as luzes na hora em que o som chega)
 const MB={L:null,R:null,lb:new Float32Array(256),fq:null};
@@ -14,14 +14,14 @@ function setupMeters(){
 }
 function engFrame(){
   if(ctx){
-    let st=null;while(uiQ.length&&uiQ[0].t<=ctx.currentTime)st=uiQ.shift();
+    let st=null;while(ES.uiQ.length&&ES.uiQ[0].t<=ctx.currentTime)st=ES.uiQ.shift();
     if(st)emit({type:'transport.step',step:st.s,bar:st.b});
     if(anS){
-      const lanes={};if(!CFG.eco)cols.forEach(c=>{if(c.an)lanes[c.key]=peakOf(c.an,MB.lb)});
+      const lanes={};if(!ES.cfg.eco)cols.forEach(c=>{if(c.an)lanes[c.key]=peakOf(c.an,MB.lb)});
       anS.getByteFrequencyData(MB.fq);
       emit({type:'meters',l:peakOf(anL,MB.L),r:peakOf(anR,MB.R),lanes,spectrum:MB.fq,sr:ctx.sampleRate});
     }
-    if(CFG.eco)PQ.length=0;
+    if(ES.cfg.eco)PQ.length=0;
     else while(PQ.length&&PQ[0].t<=ctx.currentTime){const q=PQ.shift();emit({type:'pulse',value:q.v})}
   }
   requestAnimationFrame(engFrame);

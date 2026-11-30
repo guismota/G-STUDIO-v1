@@ -1,8 +1,8 @@
-import { K, acid303, bolha, bpm, chordFM, ctx, duck, guitarra, kalimba, leadFM, leadFlauta, m2f, noise, snd, softCurve, tuim, vinylPad } from '../../app/all.js';
+import { ES, acid303, bolha, chordFM, ctx, duck, guitarra, kalimba, leadFM, leadFlauta, m2f, noise, snd, softCurve, tuim, vinylPad } from '../../app/all.js';
 // ----- sidechain: o resto da música abaixa a cada kick -----
 function duckAt(t,v){
-  if(!duck||K.sc<.02)return;
-  const depth=Math.min(.92,K.sc*.9*Math.min(1,v)),rel=60/bpm*.16,g=duck.gain;
+  if(!duck||ES.k.sc<.02)return;
+  const depth=Math.min(.92,ES.k.sc*.9*Math.min(1,v)),rel=60/ES.bpm*.16,g=duck.gain;
   g.setTargetAtTime(1-depth,t,.003);g.setTargetAtTime(1,t+.025,rel);
 }
 // ----- sub grave -----
@@ -58,7 +58,7 @@ function arpSynth(t,m,dur,o,v,syn,bend){
 function fxHit(t,code,len,o,v){
   v=v||1;len=Math.max(.3,len);
   if(code===5){ // sirene de polícia passando: dois tons que sobem e descem, chegando e indo embora
-    const d=Math.min(len,60/bpm*8),x=ctx.createOscillator(),x2=ctx.createOscillator(),f=ctx.createBiquadFilter(),g=ctx.createGain(),lfo=ctx.createOscillator(),lg=ctx.createGain();
+    const d=Math.min(len,60/ES.bpm*8),x=ctx.createOscillator(),x2=ctx.createOscillator(),f=ctx.createBiquadFilter(),g=ctx.createGain(),lfo=ctx.createOscillator(),lg=ctx.createGain();
     x.type='triangle';x2.type='square';x.frequency.value=950;x2.frequency.value=950;lfo.type='triangle';lfo.frequency.value=1.6;lg.gain.value=380;lfo.connect(lg);lg.connect(x.frequency);lg.connect(x2.frequency);
     const g2=ctx.createGain();g2.gain.value=.25;x2.connect(g2);g2.connect(f);x.connect(f);f.type='bandpass';f.frequency.value=1200;f.Q.value=.9;
     g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.2*v,t+d*.45);g.gain.exponentialRampToValueAtTime(.0001,t+d);f.connect(g);g.connect(o);
@@ -78,7 +78,7 @@ function fxHit(t,code,len,o,v){
     const n=noise(t,1.6),f=ctx.createBiquadFilter(),g2=ctx.createGain();f.type='lowpass';f.frequency.setValueAtTime(5000,t);f.frequency.exponentialRampToValueAtTime(300,t+1.4);
     g2.gain.setValueAtTime(.32*v,t);g2.gain.exponentialRampToValueAtTime(.0001,t+1.5);n.connect(f).connect(g2).connect(o);return}
   // reverse: prato ao contrário crescendo até a virada
-  const L=Math.min(len,60/bpm*4),n=noise(t+len-L,L+.05),f=ctx.createBiquadFilter(),g=ctx.createGain(),s0=t+len-L;f.type='highpass';f.frequency.value=4500;
+  const L=Math.min(len,60/ES.bpm*4),n=noise(t+len-L,L+.05),f=ctx.createBiquadFilter(),g=ctx.createGain(),s0=t+len-L;f.type='highpass';f.frequency.value=4500;
   g.gain.setValueAtTime(.0001,s0);g.gain.exponentialRampToValueAtTime(.38*v,t+len);g.gain.linearRampToValueAtTime(.0001,t+len+.03);n.connect(f).connect(g).connect(o)}
 
 export { arpSynth, duckAt, fxHit, padSynth, subBass };

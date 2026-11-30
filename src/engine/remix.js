@@ -1,4 +1,4 @@
-import { DUBDIV, bpm, ctx, dubFb, filt, out, playing, rxDiv, tT0 } from '../app/all.js';
+import { DUBDIV, ES, ctx, dubFb, filt, out, rxDiv } from '../app/all.js';
 // ---------- Remix FX: filtro de DJ, gater, downsampler, reverse/scratch/tape stop e um efeito XY à escolha ----------
 const RXA={n:null,tape:null}; // nós de áudio do Remix FX (o estado da tela, como posição dos pads e da janela, fica em ui/remix.js)
 function rxCurve(bits){const n=1024,c=new Float32Array(n),st=Math.pow(2,bits);for(let i=0;i<n;i++){const x=i/(n-1)*2-1;c[i]=Math.round(x*st)/st}return c}
@@ -32,11 +32,11 @@ function rxFilter(x,y,on){const N=RXA.n;if(!N)return;const t=ctx.currentTime,q=.
 function rxGateOff(N){if(N.gOsc){try{N.gOsc.stop()}catch(e){}try{N.gOsc.disconnect()}catch(e){}N.gOsc=null}if(N.gSh){try{N.gSh.disconnect()}catch(e){}N.gSh=null}}
 function rxGate(v,on){const N=RXA.n;if(!N)return;const t=ctx.currentTime;
   if(!on){rxGateOff(N);N.gate.gain.cancelScheduledValues(t);N.gate.gain.setTargetAtTime(1,t,.01);return null}
-  const dv=rxDiv()[Math.min(3,Math.floor(v*4))],f=bpm/60*dv;
+  const dv=rxDiv()[Math.min(3,Math.floor(v*4))],f=ES.bpm/60*dv;
   if(!N.gOsc||N.gDv!==dv){rxGateOff(N);
     const o=ctx.createOscillator(),sh=ctx.createWaveShaper();o.type='square';o.frequency.value=f;const c=new Float32Array(256);for(let i=0;i<256;i++)c[i]=i<128?-1:0;sh.curve=c;
     o.connect(sh);sh.connect(N.gate.gain);N.gate.gain.cancelScheduledValues(t);N.gate.gain.setValueAtTime(1,t);
-    const per=1/f,st=playing?Math.max(t+.005,tT0+Math.ceil((t+.005-tT0)/per)*per):t+.005;o.start(st);N.gOsc=o;N.gSh=sh;N.gDv=dv}
+    const per=1/f,st=ES.playing?Math.max(t+.005,ES.tT0+Math.ceil((t+.005-ES.tT0)/per)*per):t+.005;o.start(st);N.gOsc=o;N.gSh=sh;N.gDv=dv}
   return '1/'+(dv*4)}
 // ---- downsampler (slider da direita): som de bits reduzidos
 function rxPitchNode(){const sr=ctx.sampleRate,BT=.1,FT=.05,L1=Math.round(BT*sr),L2=Math.round((BT-2*FT)*sr),L=L1+L2;
@@ -61,7 +61,7 @@ function rxPitch(v,on){const N=RXA.n;if(!N)return;const t=ctx.currentTime;
 // ---- efeito do pad da direita
 function rxBuildEff(){const N=RXA.n;if(!N||N.eff)return;
   // eco de dub: atraso com fita (oscila de leve), filtros e saturação dentro da realimentação; tocar joga o som no eco, soltar deixa o rabo sumir
-  const E={};E.in=ctx.createGain();E.send=ctx.createGain();E.send.gain.value=0;E.dl=ctx.createDelay(4);E.dl.delayTime.value=60/bpm*.75;
+  const E={};E.in=ctx.createGain();E.send=ctx.createGain();E.send.gain.value=0;E.dl=ctx.createDelay(4);E.dl.delayTime.value=60/ES.bpm*.75;
   E.hp=ctx.createBiquadFilter();E.hp.type='highpass';E.hp.frequency.value=260;E.lp=ctx.createBiquadFilter();E.lp.type='lowpass';E.lp.frequency.value=2600;E.lp.Q.value=.9;
   // saturação com ganho 1 no som baixo (só arredonda os picos): ela fica dentro da realimentação e não pode aumentar o som a
   // cada volta; o eco sai a 80% do volume do som que entrou (1.7.9.8: antes saía 1,56 vez mais alto)
@@ -71,20 +71,20 @@ function rxBuildEff(){const N=RXA.n;if(!N||N.eff)return;
   N.eIn.connect(E.in);E.in.connect(E.send);E.send.connect(E.dl);E.dl.connect(E.hp);E.hp.connect(E.lp);E.lp.connect(E.sat);E.sat.connect(E.fb);E.fb.connect(E.dl);E.sat.connect(E.out);E.out.connect(N.eWet);
   N.eWet.gain.value=1;N.eDry.gain.value=1;N.eff=E}
 function rxDubKill(){const N=RXA.n;if(!N||!N.eff)return;const E=N.eff,t=ctx.currentTime;E.send.gain.setTargetAtTime(0,t,.01);E.fb.gain.setTargetAtTime(0,t,.03)}
-function rxEff(x,y,on,first){const N=RXA.n;if(!N)return '';rxBuildEff();const E=N.eff,t=ctx.currentTime,beat=60/bpm;
+function rxEff(x,y,on,first){const N=RXA.n;if(!N)return '';rxBuildEff();const E=N.eff,t=ctx.currentTime,beat=60/ES.bpm;
   if(!on){E.send.gain.setTargetAtTime(0,t,.03);return ''}
   const i=Math.min(DUBDIV.length-1,Math.floor(x*DUBDIV.length));E.dl.delayTime.setTargetAtTime(beat*DUBDIV[i][0],t,first?.005:.12);
   const fb=dubFb(y);E.fb.gain.setTargetAtTime(fb,t,.03);E.lp.frequency.setTargetAtTime(3400-y*1900,t,.05);E.send.gain.setTargetAtTime(1,t,.008);
   return DUBDIV[i][1]+' · '+Math.round(fb*100)+'%'}
 function rxIR(sec){const sr=ctx.sampleRate,n=Math.round(sr*sec),b=ctx.createBuffer(2,n,sr);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2.6)}return b}
 // ---- reverse, scratch e tape stop: tocam a memória curta por cima do som ao vivo
-function rxTape(a,on){const N=RXA.n;if(!N)return;const t=ctx.currentTime,beat=60/bpm;
+function rxTape(a,on){const N=RXA.n;if(!N)return;const t=ctx.currentTime,beat=60/ES.bpm;
   if(N.tsrc){const s0=N.tsrc,g0=N.tg;g0.gain.setTargetAtTime(0,t,.02);setTimeout(()=>{try{s0.stop()}catch(e){}s0.disconnect();if(N.tlfo){try{N.tlfo.stop()}catch(e){}N.tlfo=null}},120);N.tsrc=null}
   if(!on){N.live.gain.cancelScheduledValues(t);N.live.gain.setTargetAtTime(1,t,a==='stop'?.06:.015);RXA.tape=null;return}
   RXA.tape=a;const src=ctx.createBufferSource(),g=ctx.createGain();N.tsrc=src;N.tg=g;src.connect(g);g.connect(N.tape);g.gain.value=1;
   if(a==='rev'){const b=rxLast(Math.min(3.5,beat*2));for(let c=0;c<2;c++)b.getChannelData(c).reverse();src.buffer=b;src.loop=true}
   else if(a==='scr'){const ch=rxLast(beat/2),n=ch.length,b=ctx.createBuffer(2,n*2,ctx.sampleRate);for(let c=0;c<2;c++){const s=ch.getChannelData(c),d=b.getChannelData(c);d.set(s,0);for(let i=0;i<n;i++)d[n+i]=s[n-1-i]}
-    src.buffer=b;src.loop=true;const l=N.tlfo=ctx.createOscillator(),lg=ctx.createGain();l.frequency.value=bpm/60*2;lg.gain.value=.55;l.connect(lg);lg.connect(src.playbackRate);src.playbackRate.value=1.05;l.start()}
+    src.buffer=b;src.loop=true;const l=N.tlfo=ctx.createOscillator(),lg=ctx.createGain();l.frequency.value=ES.bpm/60*2;lg.gain.value=.55;l.connect(lg);lg.connect(src.playbackRate);src.playbackRate.value=1.05;l.start()}
   else{const D=2.2,b=rxLast(D*.5+.05);src.buffer=b;src.playbackRate.setValueAtTime(1,t);src.playbackRate.linearRampToValueAtTime(.015,t+D);g.gain.setValueAtTime(1,t+D*.82);g.gain.linearRampToValueAtTime(0,t+D+.05)}
   N.live.gain.cancelScheduledValues(t);N.live.gain.setTargetAtTime(0,t,.008);src.start(t)}
 export { RXA, rxCap, rxDubKill, rxEff, rxEnsure, rxFilter, rxGate, rxPitch, rxTape };

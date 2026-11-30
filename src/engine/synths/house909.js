@@ -1,4 +1,4 @@
-import { SMP, bpm, crushCurve, ctx, m2f, noise, softCurve, vocalChop } from '../../app/all.js';
+import { ES, SMP, crushCurve, ctx, m2f, noise, softCurve, vocalChop } from '../../app/all.js';
 // ----- bateria estilo 909 (house e acid) -----
 function kick909(t,o,v,K){
   const x=ctx.createOscillator(),g=ctx.createGain(),ws=ctx.createWaveShaper(),gg=ctx.createGain(),f1=K.f1||50;
@@ -44,14 +44,14 @@ function vchop(t,m,dur,o,v,mode){
   const s=ctx.createBufferSource(),g=ctx.createGain(),hp=ctx.createBiquadFilter(),pk=ctx.createBiquadFilter();s.buffer=b;
   let off,len,rate;
   if(mode==='go'){off=.71;len=.52;rate=Math.pow(2,(m-67)/12)}
-  else{const step=Math.round(t/(60/bpm/4)),sl=VSLICE[((step%5)+5)%5];off=sl[0];len=sl[1];rate=Math.pow(2,(m-62)/12)}
+  else{const step=Math.round(t/(60/ES.bpm/4)),sl=VSLICE[((step%5)+5)%5];off=sl[0];len=sl[1];rate=Math.pow(2,(m-62)/12)}
   s.playbackRate.setValueAtTime(rate,t);
   const real=len/rate,d=Math.min(real,Math.max(.06,dur*1.1));
   hp.type='highpass';hp.frequency.value=180;pk.type='peaking';pk.frequency.value=3000;pk.gain.value=4;pk.Q.value=.8;
   const lv=(mode==='go'?1.5:1.3)*v;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(lv,t+.004);g.gain.setValueAtTime(lv,t+Math.max(.01,d-.03));g.gain.linearRampToValueAtTime(.0001,t+d);
   s.connect(hp);hp.connect(pk);pk.connect(g);g.connect(o);s.start(t,off);s.stop(t+d+.02);
   // eco de 3/16
-  const dl=ctx.createDelay(1.5),fb=ctx.createGain(),lp=ctx.createBiquadFilter(),dg=ctx.createGain();dl.delayTime.value=60/bpm*.75;fb.gain.value=.3;lp.type='lowpass';lp.frequency.value=3500;dg.gain.value=.32;
+  const dl=ctx.createDelay(1.5),fb=ctx.createGain(),lp=ctx.createBiquadFilter(),dg=ctx.createGain();dl.delayTime.value=60/ES.bpm*.75;fb.gain.value=.3;lp.type='lowpass';lp.frequency.value=3500;dg.gain.value=.32;
   g.connect(dl);dl.connect(lp);lp.connect(fb);fb.connect(dl);lp.connect(dg);dg.connect(o);
   setTimeout(()=>{try{g.disconnect(dl);fb.disconnect()}catch(e){}},(t-ctx.currentTime+d+2.4)*1000);
 }

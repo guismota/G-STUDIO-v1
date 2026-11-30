@@ -1,8 +1,7 @@
 import { late } from '../late.js';
 import { tr, xToast } from '../all.js';
-late({get bar(){return bar},set bar(v){bar=v},get barOff(){return barOff},set barOff(v){barOff=v},get bpm(){return bpm},set bpm(v){bpm=v},get cur(){return cur},set cur(v){cur=v},get curBar(){return curBar},set curBar(v){curBar=v},get lastKey(){return lastKey},set lastKey(v){lastKey=v},get nextTime(){return nextTime},set nextTime(v){nextTime=v},get playing(){return playing},set playing(v){playing=v},get step(){return step},set step(v){step=v},get tT0(){return tT0},set tT0(v){tT0=v},get timer(){return timer},set timer(v){timer=v}});
+late({get bpm(){return bpm},set bpm(v){bpm=v},get cur(){return cur},set cur(v){cur=v},get curBar(){return curBar},set curBar(v){curBar=v},get lastKey(){return lastKey},set lastKey(v){lastKey=v},get playing(){return playing},set playing(v){playing=v}});
 const $=s=>document.querySelector(s);
-const m2f=m=>440*Math.pow(2,(m-69)/12);
 const ICON={
   play:'<svg viewBox="0 0 16 16"><path d="M4.5 2.6v10.8L13 8z"/></svg>',
   stop:'<svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg>',
@@ -22,12 +21,11 @@ const DEV=(()=>{const ua=navigator.userAgent||'',pf=navigator.platform||'',tp=na
   const label={ipados:'iPad',ios:'iPhone',android:kind==='phone'?tr('dev.androidPhone'):tr('dev.androidTablet'),mac:'Mac',windows:tr('dev.windows'),chromeos:'Chromebook',linux:tr('dev.linux'),other:tr('dev.other')}[os];
   return {os,kind,br,label,apple:os==='mac'||os==='ipados'||os==='ios'}})();
 document.body.classList.add('dev-'+DEV.kind,'os-'+DEV.os);
-let barOff=0,tT0=0;const MET={on:false};
-let bpm=124,playing=false,step=0,bar=0,nextTime=0,timer=null,cur=-1,curBar=0,lastKey='';
-const uiQ=[];
+// andamento e transporte como a TELA os mostra (o motor tem os seus em engine/state.js e avisa por evento)
+let bpm=124,playing=false,cur=-1,curBar=0,lastKey='';
 const K={mv:.8,fv:1,dv:0,sc:.5};
 let msgTxt='',msgT=null;
 // o visor mostra só o gênero; avisos de algo que não deu certo viram balão. Quem chama diz se é aviso (warn = true)
 function flash(m,warn){if(warn&&typeof xToast==='function')xToast(m)}
 
-export { $, APPV, CFG, DEV, ICON, K, MET, bar, barOff, bpm, cur, curBar, flash, lastKey, m2f, nextTime, playing, saveCfg, step, tT0, timer, uiQ };
+export { $, APPV, CFG, DEV, ICON, K, bpm, cur, curBar, flash, lastKey, playing, saveCfg };

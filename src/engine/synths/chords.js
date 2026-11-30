@@ -1,4 +1,4 @@
-import { bpm, chordAco, chordM1, chordSuper, ctx, m2f, snd } from '../../app/all.js';
+import { ES, chordAco, chordM1, chordSuper, ctx, m2f, snd } from '../../app/all.js';
 // ----- acordes -----
 function chordStab(t,notes,dur,o,C){
   const f=ctx.createBiquadFilter(),g=ctx.createGain();f.type='lowpass';f.Q.value=C.q||1;
@@ -38,7 +38,7 @@ function chordBrass(t,notes,dur,o){
   notes.forEach(n=>[-6,6].forEach(dt=>{const x=ctx.createOscillator();x.type='sawtooth';x.frequency.value=m2f(n);x.detune.value=dt;x.connect(f);x.start(t);x.stop(t+dur+.4)}));
   f.connect(g).connect(o)}
 function chordDub(t,notes,dur,o){
-  const beat=60/bpm,hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=180;hp.connect(o);
+  const beat=60/ES.bpm,hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=180;hp.connect(o);
   [0,1,2,3].forEach(r=>{const tt=t+r*beat*.75,f=ctx.createBiquadFilter(),g=ctx.createGain(),lv=.075*Math.pow(.55,r);
     f.type='lowpass';f.Q.value=3;f.frequency.setValueAtTime(1500*Math.pow(.68,r),tt);f.frequency.exponentialRampToValueAtTime(380,tt+.18);
     g.gain.setValueAtTime(.0001,tt);g.gain.linearRampToValueAtTime(lv,tt+.006);g.gain.exponentialRampToValueAtTime(.0001,tt+.26);

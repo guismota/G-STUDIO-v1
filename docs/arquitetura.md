@@ -1,6 +1,6 @@
 # Arquitetura do G-STUDIO (a partir da 1.7.8.2)
 
-O app é feito de duas partes que só conversam por mensagens: as **telas** (HTML, CSS e JavaScript) e o **motor de áudio**. Hoje o motor é em JavaScript (Web Audio); no app nativo ele será em C++ (JUCE 8), e as telas continuam as mesmas, dentro do WebView.
+O app é feito de duas partes que só conversam por mensagens: as **telas** (HTML, CSS e JavaScript) e o **motor de áudio**. Hoje o motor é em JavaScript (Web Audio); no app nativo ele será em C++ (JUCE 9), e as telas continuam as mesmas, dentro do WebView.
 
 ## Pastas
 
@@ -10,7 +10,7 @@ O app é feito de duas partes que só conversam por mensagens: as **telas** (HTM
 | `src/main.js` | Ponto de entrada: carrega `src/app/all.js`. |
 | `src/i18n/` | Idiomas: `index.js` (escolha do idioma e a função `tr`) e um dicionário por área (`settings.js`, `welcome.js`, `docs.js`, `home.js`, `explore.js`, `novo.js`, `session.js`, `names.js`, `keyboard.js`), com o português e o inglês lado a lado. |
 | `src/app/` | `all.js` (índice de todos os módulos, na ordem de carregamento), `late.js` (ponte para atribuições entre arquivos, da transição) e `core/` (utilidades e estado compartilhado). |
-| `src/engine/` | O motor: `protocol.ts` (o contrato), `index.ts` (a porta de entrada), contexto de áudio, limpeza de vozes, relógio, sintetizadores, amostras, efeitos, Remix FX, One Shots, prévia, gravação, microfone, notas e laço de quadros (posição e medidores). |
+| `src/engine/` | O motor: `protocol.ts` (o contrato), `index.ts` (a porta de entrada), contexto de áudio, limpeza de vozes, relógio, sintetizadores, amostras, efeitos, Remix FX, One Shots, prévia, gravação, microfone, notas, estado próprio (`state.js`) e laço de quadros (posição e medidores). |
 | `src/genres/` | Um arquivo por gênero (`house.js`, `cumbia.js`...): andamento, tom, cenas, sons, loops, card, paleta, capa e símbolo. `notation.js` é a "linguagem" para escrever os loops; `styles.js` só monta a lista. |
 | `src/ui/` | As telas: início, capas, sessão, cenas, editores, piano roll, efeitos, Remix FX, One Shots, Ajustes, Explorar, Criar novo, termos, boas-vindas, tour. |
 | `src/input/` | Entrada de controles: `actions.js` (as ações do usuário), atalhos de teclado, Musical Typing e `midi.js` (MIDI do app nativo: notas no piano roll, Start/Stop e o MIDI Learn). |
@@ -106,7 +106,7 @@ O app é feito de duas partes que só conversam por mensagens: as **telas** (HTM
 ### O que muda com o motor em C++
 
 - A ponte troca: em vez do motor em JavaScript, `engine.send` manda a mensagem para o C++ pelo WebView do JUCE, e os eventos voltam pelo mesmo caminho.
-- Neste motor em JavaScript, a tela e o motor ainda compartilham alguns objetos na memória (as linhas, os ajustes `CFG`, os knobs `K`, o andamento e o estado do transporte). Por isso os comandos já levam todos os dados e a tela atualiza o que mostra a partir dos eventos: o motor em C++ vai guardar a sua própria cópia, e as telas não precisam mudar. Os efeitos já têm cópia separada no motor (`FXE`).
+- Neste motor em JavaScript, a tela e o motor ainda compartilham as linhas na memória (o andamento, o transporte, os ajustes e os knobs já são cópia do motor, `ES`, desde a 1.7.10.6). Por isso os comandos já levam todos os dados e a tela atualiza o que mostra a partir dos eventos: o motor em C++ vai guardar a sua própria cópia, e as telas não precisam mudar. Os efeitos já têm cópia separada no motor (`FXE`).
 - Os testes de níveis e de controles vão servir para comparar o motor em C++ com o motor em JavaScript, que é a referência.
 
 ## Arrumação do motor (parte A do plano do motor em C++, aprovado em 2026-11-30)
@@ -115,6 +115,7 @@ O app é feito de duas partes que só conversam por mensagens: as **telas** (HTM
 - `tools/check-engine.mjs` (`npm run check:engine`, e dentro do `npm test`) lê o código e lista o que ainda liga os dois lados: nomes de fora que o motor usa, variáveis de fora que ele grava pela ponte LATE e lugares das telas que gravam direto no que o motor lê. A lista aceita fica em `tests/fixtures/motor-fronteira.json` e só pode diminuir: algo novo reprova; quando diminui, grava-se de novo com `--update`.
 - Retrato da A1 (1.7.10.5): 25 nomes usados, 12 variáveis gravadas e 100 lugares de gravação direta (a maioria já manda o comando ao lado; a lista serve para conferir um por um). Meta no fim da A4: zero nomes e zero variáveis; os lugares de gravação direta que sobrarem são a cópia da própria tela, cada um com o seu comando.
 - Mudanças que hoje chegam ao som sem comando (achadas na leitura; corrigir na A2 e na A3): volume e mudo ao abrir um projeto (`restore`; hoje só chegam pelo `fx.sync`); solos zerados ao trocar de tela (`setScreen`); loop ativo tirado ao apagar um loop do usuário (`#ceDel`, `src/ui/editor.js`); loops ao abrir (`novoFill`) e ao apagar (`ugenMenu`) um gênero do usuário; tom do Criar novo (`nvKeyApply` e o interruptor de tom automático); linhas do Criar novo esvaziadas ao salvar como gênero (`saveAsGenreGo`, manda só `lane.stopSource`); linhas da tela ao voltar do Criar novo para o início (`goHome`).
+- A2 (1.7.10.6): o motor tem o seu estado em `src/engine/state.js` (`ES`: andamento, transporte, posição, metrônomo, ajustes e knobs), alimentado só por comandos. A tela guarda o que mostra (`bpm`, `playing`, `cur`, `curBar` em `prelude.js`) e zera a posição quando o motor avisa que parou (`transport.state`). `preview.volume` também vale para as próximas prévias; a prévia não mexe mais no andamento que a tela mostra, e um andamento escolhido durante a prévia é o que fica depois dela. Sobraram 12 nomes usados, 2 variáveis gravadas e 94 lugares de gravação direta.
 - Etapas: A1 esta lista; A2 relógio, transporte, andamento e ajustes; A3 linhas, loops, solo e os casos acima; A4 prévia, Criar novo e sons do usuário.
 
 ## Como rodar

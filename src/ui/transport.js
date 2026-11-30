@@ -2,7 +2,7 @@ import { LATE } from '../app/late.js';
 import { $, ED, FX, ICON, K, NV, STYLES, VZ, act, bpm, editMode, engine, makeKnob, playing, refreshPads, screen, tr, updPlugLcd, wakeOff, wakeOn } from '../app/all.js';
 function setPlayUI(){$('#playIco').innerHTML=playing?ICON.stop:ICON.play;$('#play').classList.toggle('on',playing)}
 // tocando ou parado: botão, tela acesa e prévia do editor (o motor avisa por transport.state)
-engine.on('transport.state',e=>{LATE.playing=e.playing;setPlayUI();if(e.playing)wakeOn();else{wakeOff();if(ED.ci>=0){ED.prev=false;$('#cePrev').classList.remove('on')}}});
+engine.on('transport.state',e=>{LATE.playing=e.playing;if(!e.playing){LATE.cur=-1;LATE.curBar=0}setPlayUI();if(e.playing)wakeOn();else{wakeOff();if(ED.ci>=0){ED.prev=false;$('#cePrev').classList.remove('on')}}});
 function setBpm(v){LATE.bpm=Math.max(70,Math.min(180,Math.round(v)));$('#bpmv').textContent=bpm;engine.send({type:'transport.bpm',bpm,novo:screen==='novo'});if(FX.ech.el)updPlugLcd('ech');if(FX.dly.el)updPlugLcd('dly');if(screen==='novo')NV.bpm=bpm}
 function setStyle(k){
   LATE.style=k;engine.send({type:'genre.set',genre:k});setBpm(STYLES[k].bpm);

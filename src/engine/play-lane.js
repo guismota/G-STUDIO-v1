@@ -1,5 +1,5 @@
 import { late } from '../app/late.js';
-import { PQ, PV, STYLES, arpSynth, audible, bar, barOff, bass, bpm, chord, clapOnly, duckAt, fxHit, getPat, hat, inVoice, kick, lead, loopStep, padSynth, perc, pmN, pvDuck, smpHit, snare, style, subBass, sweep, tom } from '../app/all.js';
+import { ES, PQ, PV, STYLES, arpSynth, audible, bass, chord, clapOnly, duckAt, fxHit, getPat, hat, inVoice, kick, lead, loopStep, padSynth, perc, pmN, pvDuck, smpHit, snare, style, subBass, sweep, tom } from '../app/all.js';
 // ----- tocar uma linha -----
 late({get LSND(){return LSND},set LSND(v){LSND=v}});
 var LSND=null; // conjunto de sons de outro gênero, quando a linha veio de outro gênero (Criar novo)
@@ -9,7 +9,7 @@ function playCol(c,s,t,P){return inVoice(()=>{LSND=c.src?STYLES[c.src].snd:null;
 function playCol0(c,s,t,P){
   const pat=P?P.pat:(c.preview||(c.active>=0?getPat(c,c.active):null));
   if(!pat)return;
-  const d=pat.data,L=pat.len||16,pos=P?P.pos%L:pmN(bar-barOff,L/16)*16+s,sd=60/bpm/4,o=c.gain,syn=pat.syn;
+  const d=pat.data,L=pat.len||16,pos=P?P.pos%L:pmN(ES.bar-ES.barOff,L/16)*16+s,sd=60/ES.bpm/4,o=c.gain,syn=pat.syn;
   if(c.kind==='loop'){if(d==='loop'&&pos===0)loopStep(c,t);return}
   const HU=((c.src?STYLES[c.src]:STYLES[style])||{}).human;let vm=1;
   if(HU){const k=c.type==='kick'||c.type==='bass'||c.type==='sub'?.35:c.type==='lead'?.7:1;t+=Math.random()*HU.t*k;vm=1-Math.random()*HU.v*k}

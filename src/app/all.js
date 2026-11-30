@@ -31,6 +31,8 @@ export * from '../genres/cumbia.js';
 export * from '../genres/afro.js';
 export * from '../genres/styles.js';
 export * from '../state/session.js';
+export * from '../shared/notes.js';
+export * from '../engine/state.js';
 export * from '../engine/context.js';
 export * from '../engine/voices.js';
 export * from '../engine/mixer.js';

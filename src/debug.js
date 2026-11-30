@@ -1,12 +1,12 @@
 // Gancho de teste window.__gs: só existe em desenvolvimento e teste, nunca no build final (veja tests/README.md).
 import { LATE } from './app/late.js';
-import { APPV, COVER, DICT, EDITION, FX, GENRES, GSYM, HPAL, LANG, LIBM, MIDI, PROJ, STYLES, VBS, VZ, applyGain, bar, bkKeys, bpm, cols, ctx, dbv, enterGenre, enterNovo, enterUgen, fin, flickLoop, flickT, getPat, goHome, idbEntries, initAudio, midiIn, midiLearn, nextTime, nm, novoAdd, openClipEditor, playing, refreshFx, refreshSlots, saveFx, saveScenes, saveUser, scenes, screen, setBpm, snapshot, startTransport, step, stopTransport, style, tT0, ugenList, userPats } from './app/all.js';
+import { APPV, COVER, DICT, EDITION, ES, FX, GENRES, GSYM, HPAL, LANG, LIBM, MIDI, PROJ, STYLES, VBS, VZ, applyGain, bkKeys, bpm, cols, ctx, dbv, enterGenre, enterNovo, enterUgen, fin, flickLoop, flickT, getPat, goHome, idbEntries, initAudio, midiIn, midiLearn, nm, novoAdd, openClipEditor, playing, refreshFx, refreshSlots, saveFx, saveScenes, saveUser, scenes, screen, setBpm, snapshot, startTransport, stopTransport, style, ugenList, userPats } from './app/all.js';
 window.__gs={
   version:APPV,
   edition:EDITION,
   genres:()=>Object.keys(STYLES),
   genreName:k=>STYLES[k]&&STYLES[k].name,
-  state:()=>({screen,style,playing,bpm,bar,step,lanes:cols.map(c=>({key:c.key,type:c.type,name:c.name,active:c.active,queued:c.queued,muted:c.muted,vol:c.vol}))}),
+  state:()=>({screen,style,playing,bpm,bar:ES.bar,step:ES.step,lanes:cols.map(c=>({key:c.key,type:c.type,name:c.name,active:c.active,queued:c.queued,muted:c.muted,vol:c.vol}))}),
   hasPat:(lane,i)=>{const c=cols.find(x=>x.key===lane);return !!(c&&getPat(c,i))},
   levels:()=>{const o={};cols.forEach(c=>{o[c.key]=c.lv||0});return {master:[VZ.lvL,VZ.lvR],clip:performance.now()<VZ.clipUntil,lanes:o}},
   playSlot:i=>{initAudio();if(playing)stopTransport();LATE.sceneOn=-1;const on=[];cols.forEach(c=>{const p=getPat(c,i);c.active=p?i:-1;c.queued=null;if(p)on.push(c.key)});startTransport();return on},
@@ -22,12 +22,12 @@ window.__gs={
     cols.forEach(c=>{if(c.post)mk(c.key,c.post)});mk('_master',fin);
     const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=4000;fin.connect(hp);mk('_hf',hp); // só os agudos da saída
     LATE.sceneOn=-1;const on=[];cols.forEach(c=>{const p=getPat(c,i);c.active=p?i:-1;c.queued=null;if(p)on.push(c.key)});
-    startTransport();const end=tT0+bars*4*60/bpm-.06,lv={};let clip=false;
+    startTransport();const end=ES.tT0+bars*4*60/bpm-.06,lv={};let clip=false;
     let rs=0,rn=0,hs=0;const poll=()=>{for(const t of taps){t.a.getFloatTimeDomainData(t.buf);let m=t.pk,q=0;for(let k=0;k<N;k++){const v=t.buf[k]<0?-t.buf[k]:t.buf[k];if(v>m)m=v;q+=v*v}t.pk=m;if(t.key==='_master'){rs+=Math.sqrt(q/N);rn++}if(t.key==='_hf')hs+=Math.sqrt(q/N)}
       cols.forEach(c=>{lv[c.key]=Math.max(lv[c.key]||0,c.lv||0)});if(performance.now()<VZ.clipUntil)clip=true};
-    const iv=setInterval(()=>{if(ctx.currentTime<tT0)return;if(ctx.currentTime>=end){clearInterval(iv);stopTransport();
+    const iv=setInterval(()=>{if(ctx.currentTime<ES.tT0)return;if(ctx.currentTime>=end){clearInterval(iv);stopTransport();
       const lanes={},raw={};try{fin.disconnect(hp)}catch(e){}taps.forEach(t=>{try{t.node.disconnect(t.a)}catch(e){}if(t.key[0]!=='_'){lanes[t.key]=dbv(t.pk);raw[t.key]=t.pk}});
-      const ms=taps.find(t=>t.key==='_master');res({on,lanes,raw,lv,master:dbv(ms.pk),masterRaw:ms.pk,masterRms:rn?rs/rn:0,hfRms:rn?hs/rn:0,clip,seconds:end-tT0});return}poll()},10)}),
+      const ms=taps.find(t=>t.key==='_master');res({on,lanes,raw,lv,master:dbv(ms.pk),masterRaw:ms.pk,masterRms:rn?rs/rn:0,hfRms:rn?hs/rn:0,clip,seconds:end-ES.tT0});return}poll()},10)}),
   // mede só a saída final por alguns segundos, sem mexer no transporte (prévias e audições)
   measureIdle:sec=>new Promise(res=>{initAudio();const N=8192,a=ctx.createAnalyser();a.fftSize=N;fin.connect(a);const buf=new Float32Array(N);let pk=0,rs=0,rn=0;const t0=ctx.currentTime;
     const iv=setInterval(()=>{a.getFloatTimeDomainData(buf);let q=0;for(let k=0;k<N;k++){const v=buf[k]<0?-buf[k]:buf[k];if(v>pk)pk=v;q+=v*v}rs+=Math.sqrt(q/N);rn++;
@@ -55,7 +55,7 @@ window.__gs={
   voices:()=>Object.assign({},VBS),
   // sessão longa: folga do agendador (quanto ele está adiantado em relação ao relógio do áudio; abaixo de 0 = nota
   // atrasada), estado do áudio e quantos elementos a página tem (para ver se algo vai se acumulando)
-  sched:()=>({ahead:ctx&&playing?nextTime-ctx.currentTime:null,playing,state:ctx?ctx.state:'none',now:ctx?ctx.currentTime:0}),
+  sched:()=>({ahead:ctx&&playing?ES.nextTime-ctx.currentTime:null,playing,state:ctx?ctx.state:'none',now:ctx?ctx.currentTime:0}),
   dom:()=>document.getElementsByTagName('*').length,
   audioTime:()=>ctx?ctx.currentTime:0,
   // idiomas (só na versão nova): idioma em uso, dicionário inteiro e as chaves que entram no backup

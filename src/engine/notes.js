@@ -1,5 +1,5 @@
 // ---------- audição nos editores e notas tocadas no piano roll (teclado da tela, teclado do computador e, no futuro, MIDI) ----------
-import { ALL, arpSynth, barOff, bass, bpm, chord, clapOnly, ctx, emit, fxHit, hat, inVoice, kick, lead, padSynth, perc, smpHit, snare, subBass, tT0, tom } from '../app/all.js';
+import { ALL, ES, arpSynth, bass, chord, clapOnly, ctx, emit, fxHit, hat, inVoice, kick, lead, padSynth, perc, smpHit, snare, subBass, tom } from '../app/all.js';
 function auditionHit(lane,r,v){return inVoice(auditionHit0,null,[lane,r,v])}
 function auditionHit0(lane,r,v){
   const c=ALL().find(x=>x.key===lane);if(!c||!ctx)return;const t=ctx.currentTime+.01,o=c.gain;v=v||1;
@@ -16,7 +16,7 @@ function noteOn(c){if(!ctx)return;HELD[c.id]={m:c.note,t:ctx.currentTime,v:c.vel
 // soltou: se estiver gravando, encaixa na grade (1/16) e avisa a tela
 function noteOff(c){
   const k=HELD[c.id];if(!k)return;delete HELD[c.id];if(!c.record)return;
-  const t0=k.t,t1=ctx.currentTime,sd=60/bpm/4,lat=(ctx.outputLatency||0)+(ctx.baseLatency||0),start=tT0+barOff*16*sd;
+  const t0=k.t,t1=ctx.currentTime,sd=60/ES.bpm/4,lat=(ctx.outputLatency||0)+(ctx.baseLatency||0),start=ES.tT0+ES.barOff*16*sd;
   const a=t0-lat,b=t1-lat;
   if(a<start-sd/2)return;
   let s=Math.round((a-start)/sd),l=Math.max(1,Math.round((b-a)/sd));

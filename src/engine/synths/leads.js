@@ -1,4 +1,4 @@
-import { bpm, ctx, fin, leadAcordeon, leadCumbia, leadFlauta, m2f, noise, snd, softCurve, vchop } from '../../app/all.js';
+import { ES, ctx, fin, leadAcordeon, leadCumbia, leadFlauta, m2f, noise, snd, softCurve, vchop } from '../../app/all.js';
 // ----- leads -----
 function pluck(t,m,dur,o,v,L){
   L=L||{};dur=Math.max(dur,.1);const x=ctx.createOscillator(),f=ctx.createBiquadFilter(),g=ctx.createGain();
@@ -77,7 +77,7 @@ function leadVox(t,m,dur,o,v){
 // vocal picado de house: fonte com "pregas" (serra + pulso), vogais por formantes, consoante no ataque e um eco no tempo
 const VOWELS={a:[800,1150,2900],o:[470,850,2700],e:[420,1900,2600],i:[300,2250,3000],u:[350,700,2500]};
 function vocalChop(t,m,dur,o,v,shout){
-  const d=Math.max(.07,Math.min(dur,1.2)),f=m2f(m),step=Math.round(t/(60/bpm/4)),vk=shout?'e':['a','o','e','a','i','o'][((step%6)+6)%6],F=VOWELS[vk],F2=shout?VOWELS.i:F;
+  const d=Math.max(.07,Math.min(dur,1.2)),f=m2f(m),step=Math.round(t/(60/ES.bpm/4)),vk=shout?'e':['a','o','e','a','i','o'][((step%6)+6)%6],F=VOWELS[vk],F2=shout?VOWELS.i:F;
   const s1=ctx.createOscillator(),s2=ctx.createOscillator();s1.type='sawtooth';s2.type='square';
   [s1,s2].forEach((s,j)=>{const st=shout?f*1.19:f*.94;s.frequency.setValueAtTime(st,t);s.frequency.exponentialRampToValueAtTime(f,t+.045);if(shout)s.frequency.exponentialRampToValueAtTime(f*.84,t+d);if(j)s.detune.value=6});
   const vib=ctx.createOscillator(),vg=ctx.createGain();vib.frequency.value=5.6;vg.gain.setValueAtTime(0,t);vg.gain.linearRampToValueAtTime(f*.014,t+Math.min(.4,d));vib.connect(vg);vg.connect(s1.frequency);vg.connect(s2.frequency);
@@ -91,7 +91,7 @@ function vocalChop(t,m,dur,o,v,shout){
   // consoante: "h"/"t" curtinho no começo
   const c=noise(t,.03),cb=ctx.createBiquadFilter(),cg=ctx.createGain();cb.type='highpass';cb.frequency.value=shout?1800:3500;cg.gain.setValueAtTime((shout?.35:.18)*v,t);cg.gain.exponentialRampToValueAtTime(.001,t+(shout?.05:.018));c.connect(cb);cb.connect(cg);cg.connect(o);
   // eco de 3/16 jogado para trás
-  const dl=ctx.createDelay(1.5),fb=ctx.createGain(),dlp=ctx.createBiquadFilter(),dg=ctx.createGain();dl.delayTime.value=60/bpm*.75;fb.gain.value=.32;dlp.type='lowpass';dlp.frequency.value=3200;dg.gain.value=.3;
+  const dl=ctx.createDelay(1.5),fb=ctx.createGain(),dlp=ctx.createBiquadFilter(),dg=ctx.createGain();dl.delayTime.value=60/ES.bpm*.75;fb.gain.value=.32;dlp.type='lowpass';dlp.frequency.value=3200;dg.gain.value=.3;
   env.connect(dl);dl.connect(dlp);dlp.connect(fb);fb.connect(dl);dlp.connect(dg);dg.connect(o);
   setTimeout(()=>{try{env.disconnect(dl);fb.disconnect()}catch(e){}},(t-ctx.currentTime+d+2.5)*1000);
   [s1,s2,vib].forEach(x=>{x.start(t);x.stop(t+d+.12)});

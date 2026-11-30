@@ -1,6 +1,6 @@
 // ---------- One Shots: os 8 sons de efeito e o disparo (na hora ou no próximo 1/16) ----------
 // A janela, os nomes e as cores dos pads ficam na tela (ui/oneshots.js); aqui só o som.
-import { bpm, ctx, fxHit, inVoice, initAudio, mix, noise, playing, smp, softCurve, tT0 } from '../app/all.js';
+import { ES, ctx, fxHit, inVoice, initAudio, mix, noise, smp, softCurve } from '../app/all.js';
 function osHorn(t,o){ // buzina de festa: três toques
   [[0,.11],[.15,.09],[.28,.55]].forEach(([d,l])=>{
     const g=ctx.createGain(),f=ctx.createBiquadFilter(),ws=ctx.createWaveShaper();f.type='bandpass';f.frequency.value=1400;f.Q.value=.7;ws.curve=softCurve(2);
@@ -33,14 +33,14 @@ function osCrash(t,o){
   const mf=ctx.createBiquadFilter(),mg=ctx.createGain();mf.type='highpass';mf.frequency.value=6000;mg.gain.setValueAtTime(.05,t);mg.gain.exponentialRampToValueAtTime(.0001,t+1.4);
   [340,515,733,1012].forEach(fr=>{const x=ctx.createOscillator();x.type='square';x.frequency.value=fr;x.connect(mf);x.start(t);x.stop(t+1.5)});mf.connect(mg);mg.connect(o)}
 const OSFX=[osHorn,osSiren,osLaser,(t,o)=>fxHit(t,3,2,o,1),
- osRewind,(t,o)=>{if(!smp('letsgo',t,o,1))osHey(t,o)},(t,o)=>fxHit(t,1,60/bpm*4,o,1),(t,o)=>{if(!smp('crash',t,o,.8))osCrash(t,o)}];
+ osRewind,(t,o)=>{if(!smp('letsgo',t,o,1))osHey(t,o)},(t,o)=>fxHit(t,1,60/ES.bpm*4,o,1),(t,o)=>{if(!smp('crash',t,o,.8))osCrash(t,o)}];
 const OSA={g:null}; // saída dos One Shots, direto na mesa
 function osOut(vol){if(!OSA.g){OSA.g=ctx.createGain();OSA.g.connect(mix)}OSA.g.gain.value=vol*1.2;return OSA.g}
 function osVolume(vol){if(OSA.g)OSA.g.gain.value=vol*1.2}
 // dispara o som i; devolve em quantos ms ele entra (para a tela piscar o pad na hora certa)
 function fireOneShot(i,q,vol){
   initAudio();const now=ctx.currentTime;let t=now+.005;
-  if(q&&playing){const sd=60/bpm/4,n=Math.ceil((now+.01-tT0)/sd);t=Math.max(t,tT0+n*sd)} // espera o próximo 1/16
+  if(q&&ES.playing){const sd=60/ES.bpm/4,n=Math.ceil((now+.01-ES.tT0)/sd);t=Math.max(t,ES.tT0+n*sd)} // espera o próximo 1/16
   const oo=osOut(vol);inVoice(OSFX[i],null,[t,oo]);
   return Math.max(0,(t-now)*1000);
 }

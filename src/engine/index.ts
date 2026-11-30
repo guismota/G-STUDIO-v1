@@ -5,10 +5,10 @@ import { LATE } from '../app/late.js';
 //   engine.send({ type: 'remix.filter', x, y, on })   manda um comando
 //   engine.on('transport.state', fn)                   escuta um evento
 // Os comandos são atendidos na mesma hora: no iPad, o áudio só é liberado se o pedido chegar dentro do próprio toque.
-// Observação: neste motor em JavaScript, a tela e o motor ainda compartilham alguns objetos na memória (as linhas, os
-// ajustes CFG e os knobs K), então alguns comandos só repetem o que a tela já gravou. Os comandos levam os dados mesmo
-// assim, porque o motor em C++ vai guardar a sua própria cópia. Os efeitos já têm cópia separada (FXE).
-import { ALL, AUD, CFG, K, MET, MIC, REC, RXA, UBUF, applyGain, applySolo, audStop, auditionHit, auditionNote, auditionSample, clipTap, ctx, emitClips, ensureGain, fireOneShot, fxApply, genreSting, initAudio, micPlay, micSave, micStart, micStop, noteOff, noteOn, novoBpmChanged, osVolume, previewStart, previewStop, previewVolume, recCancel, recCountIn, recFileById, recStop, routeAll, rxCap, rxDubKill, rxEff, rxEnsure, rxFilter, rxGate, rxPitch, rxTape, sampleLoad, sceneLaunch, setBpmDelay, setFilter, setLimit, setMaster, setMono, startTransport, stopAll, stopLaneSrc, stopTransport } from '../app/all.js';
+// O motor guarda a sua própria cópia do andamento, do transporte, dos ajustes e dos knobs (ES, engine/state.js, desde a
+// 1.7.10.6) e dos efeitos (FXE). Observação: a tela e o motor ainda compartilham as linhas, então alguns comandos delas
+// só repetem o que a tela já gravou (sai na A3: docs/arquitetura.md).
+import { ALL, AUD, ES, MIC, PV, REC, RXA, UBUF, applyGain, applySolo, audStop, auditionHit, auditionNote, auditionSample, clipTap, ctx, emitClips, ensureGain, fireOneShot, fxApply, genreSting, initAudio, micPlay, micSave, micStart, micStop, noteOff, noteOn, novoBpmChanged, osVolume, previewStart, previewStop, previewVolume, recCancel, recCountIn, recFileById, recStop, routeAll, rxCap, rxDubKill, rxEff, rxEnsure, rxFilter, rxGate, rxPitch, rxTape, sampleLoad, sceneLaunch, setBpmDelay, setFilter, setLimit, setMaster, setMono, startTransport, stopAll, stopLaneSrc, stopTransport } from '../app/all.js';
 // cada comando do protocolo tem o seu tratamento aqui: se faltar algum (ou sobrar algum que não existe no protocolo),
 // o TypeScript acusa (npm run typecheck)
 type Handlers = { [T in CommandType]: (c: Extract<Command, { type: T }>) => void };
@@ -29,7 +29,7 @@ const H: Handlers = {
   // prévia da tela inicial, da biblioteca e dos gêneros do usuário
   'preview.start': c => previewStart(c),
   'preview.stop': () => previewStop(),
-  'preview.volume': c => previewVolume(c.value),
+  'preview.volume': c => { ES.cfg.pvol = c.value; previewVolume(c.value) }, // vale também para as próximas prévias
   'sting.play': c => genreSting(c.genre),
   // gravação da saída
   'rec.start': () => recCountIn(),
@@ -54,7 +54,7 @@ const H: Handlers = {
   // transporte, clipes e cenas
   'transport.play': c => startTransport(c.countIn, c.at),
   'transport.stop': c => stopTransport(c.keep),
-  'transport.metronome': c => { MET.on = !!c.on },
+  'transport.metronome': c => { ES.met = !!c.on },
   'clip.tap': c => clipTap(c.lane, c.slot),
   'clip.stopAll': () => stopAll(),
   'clips.set': c => { const L = ALL(); for (const k in c.lanes) { const l = L.find((x: any) => x.key === k); if (l) l.active = c.lanes[k] } emitClips() },
@@ -64,11 +64,11 @@ const H: Handlers = {
   'mixer.volume': c => { const l = laneOf(c.lane); if (l) { l.vol = c.value; applyGain(l) } },
   'mixer.mute': c => { const l = laneOf(c.lane); if (l) { l.muted = !!c.on; applyGain(l) } },
   'mixer.solo': c => { const l = laneOf(c.lane); if (l) { l.solo = !!c.on; applySolo() } },
-  'master.volume': c => { K.mv = c.value; setMaster() },
-  'master.filter': c => { K.fv = c.value; setFilter() },
-  'master.pump': c => { K.sc = c.value },
-  'transport.bpm': c => { LATE.bpm = c.bpm; setBpmDelay(); if (c.novo) novoBpmChanged() },
-  'settings.set': c => { Object.assign(CFG, c.cfg); setLimit(); setMono() },
+  'master.volume': c => { ES.k.mv = c.value; setMaster() },
+  'master.filter': c => { ES.k.fv = c.value; setFilter() },
+  'master.pump': c => { ES.k.sc = c.value },
+  'transport.bpm': c => { ES.bpm = c.bpm; if (PV.bpm0) PV.bpm0 = c.bpm; /* com prévia tocando: é este o andamento que volta no fim dela */ setBpmDelay(); if (c.novo) novoBpmChanged() },
+  'settings.set': c => { Object.assign(ES.cfg, c.cfg); setLimit(); setMono() },
   // linhas, gênero e loops do usuário
   'lanes.sync': () => { if (ctx) { ALL().forEach(ensureGain); routeAll() } },
   'lanes.view': () => {}, // linhas na tela atual (o motor em JavaScript usa a mesma lista da tela)

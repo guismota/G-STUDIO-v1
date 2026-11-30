@@ -522,3 +522,36 @@ test('Teclado: Shift+Tab começa a andar pelos botões e o Tab não abre o mixer
   await page.mouse.click(600, 5); await page.keyboard.press('Tab');
   await expect(page.locator('#mixer')).toHaveClass(/open/);
 });
+
+// ---------- 1.7.10.6 (A2: o motor tem a própria cópia do andamento, do transporte e dos ajustes) ----------
+test('Motor com estado próprio: volume das prévias, andamento depois da prévia e visor ao parar (1.7.10.6)', async ({ page }, info) => {
+  test.skip(!isMainView(info) || TARGET === 'legacy', 'só na versão nova');
+  test.setTimeout(90_000);
+  await prepare(page, info);
+  await page.goto('/');
+  await page.locator('#hero').waitFor({ state: 'visible' });
+  await page.waitForTimeout(1500);
+  // o volume escolhido em Configurações vale para a prévia seguinte, mesmo sem nenhuma tocando na hora
+  const preview = async () => { await page.locator('#hero .hprev').click(); await page.waitForTimeout(400); const m = await gs<any>(page, 'measureIdle', 2); await page.locator('#hero .hprev').click(); await page.waitForTimeout(900); return m.masterRms as number };
+  await preview(); // a primeira só liga o áudio
+  const full = await preview();
+  await page.locator('#cfgOpen').click();
+  await page.locator('#cfgModal input[type=range]').first().evaluate((i: HTMLInputElement) => { i.value = '20'; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })) });
+  await page.locator('#cfgClose').click();
+  await page.waitForTimeout(400);
+  const low = await preview();
+  expect(low / full).toBeGreaterThan(.1); expect(low / full).toBeLessThan(.35);
+  // a prévia toca no andamento do gênero dela e não mexe no da sessão
+  await enterHouse(page);
+  const bpm0 = (await gs<any>(page, 'state')).bpm;
+  await page.locator('#bp').click();
+  expect((await gs<any>(page, 'state')).bpm).toBe(bpm0 + 1);
+  await gs(page, 'playSlot', 0);
+  const a = await gs<any>(page, 'sched'); await page.waitForTimeout(2000);
+  const pos = (await gs<any>(page, 'state')).bar * 16 + (await gs<any>(page, 'state')).step;
+  const b = await gs<any>(page, 'sched');
+  expect(Math.abs(pos - (b.now - a.now) / (60 / (bpm0 + 1) / 4))).toBeLessThan(4); // o relógio do motor anda no andamento da tela
+  await expect(page.locator('#lcdPos')).not.toHaveText('1.1.1');
+  await page.locator('#play').click();
+  await expect(page.locator('#lcdPos')).toHaveText('1.1.1');
+});

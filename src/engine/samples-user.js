@@ -1,6 +1,6 @@
 // ---------- sons do usuário e amostras no motor: decodificar, guardar em memória e tocar ----------
 // (os arquivos ficam no IndexedDB; a lista da biblioteca fica na tela, em state/library.js)
-import { NOVO, SMP, bpm, ctx, emit, idbGet, out, smpReady } from '../app/all.js';
+import { ES, NOVO, SMP, ctx, emit, idbGet, out, smpReady } from '../app/all.js';
 var UBUF={},UPEND={};
 let OAC=null; // contexto só para decodificar antes de o áudio ser liberado
 // ---------- buffers ----------
@@ -20,7 +20,7 @@ function smpHit(c,t,o,v){const b=getBuf(c.smp);if(!b)return;
 function loopStep(c,t){
   if(c.lsrc&&t<c.lend-.03)return;
   const b=getBuf(c.smp);if(!b)return;
-  const rate=bpm/(c.lbpm||bpm),len=(c.bars||1)*240/bpm;
+  const rate=ES.bpm/(c.lbpm||ES.bpm),len=(c.bars||1)*240/ES.bpm;
   const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=b;s.playbackRate.value=rate;g.gain.value=.9;s.connect(g);g.connect(c.gain);
   s.start(t);s.stop(t+len+.02);c.lsrc=s;c.lsrcG=g;c.lend=t+len;c.lrate=rate;
 }
@@ -28,7 +28,7 @@ function stopLaneSrc(c,at){const t=at||(ctx?ctx.currentTime:0);
   if(c.lsrc){try{c.lsrcG.gain.setTargetAtTime(0,t,.01);c.lsrc.stop(t+.08)}catch(e){}c.lsrc=null;c.lend=0}
   if(c.hsrc&&!at){try{c.hsrc.stop(t+.02)}catch(e){}c.hsrc=null}}
 // mudou o andamento: os loops gravados que estão tocando acompanham
-function novoBpmChanged(){if(!ctx)return;const n=ctx.currentTime;NOVO.forEach(c=>{if(c.lsrc){const r=bpm/(c.lbpm||bpm);try{c.lsrc.playbackRate.setValueAtTime(r,n)}catch(e){}c.lend=n+(c.lend-n)*c.lrate/r;c.lrate=r}})}
+function novoBpmChanged(){if(!ctx)return;const n=ctx.currentTime;NOVO.forEach(c=>{if(c.lsrc){const r=ES.bpm/(c.lbpm||ES.bpm);try{c.lsrc.playbackRate.setValueAtTime(r,n)}catch(e){}c.lend=n+(c.lend-n)*c.lrate/r;c.lrate=r}})}
 // audição na biblioteca (som gravado, importado ou a gravação do microfone): uma de cada vez
 const AUD={src:null,g:null,tm:0,token:null};
 function audStop(){const a=AUD;a.want=null;if(!a.src)return;clearTimeout(a.tm);try{a.g.gain.setTargetAtTime(0,ctx.currentTime,.02);a.src.stop(ctx.currentTime+.1)}catch(e){}AUD.src=null;AUD.token=null}
