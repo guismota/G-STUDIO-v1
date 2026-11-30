@@ -2,7 +2,7 @@
 // Toques nos pads e nas cenas, botões principais, atalhos de teclado, o Musical Typing do piano roll e o MIDI do app
 // nativo (veja input/midi.js) chamam estas ações; elas geram os comandos do protocolo (engine.send) ou abrem telas. Assim, um
 // controlador MIDI vai disparar exatamente o mesmo que um toque na tela.
-import { $, RL, RX, bpm, closeRmx, cols, doRedo, doUndo, editMode, engine, flash, getPat, launchScene, openCfg, openKb, openProjList, openProjSave, openRmx, openSceneEditor, padTap, playing, rlNoteOff, rlNoteOn, scenes, setBpm, tr } from '../app/all.js';
+import { $, K, RL, RX, bpm, closeRmx, cols, doRedo, doUndo, editMode, engine, flash, getPat, kFiltK, kMstK, kPump, launchScene, openCfg, openKb, openProjList, openProjSave, openRmx, openSceneEditor, padTap, playing, rlNoteOff, rlNoteOn, scenes, setBpm, tr } from '../app/all.js';
 const ACT={
   // transporte e clipes
   'transport.toggle':()=>{ // botão tocar/parar e barra de espaço
@@ -26,6 +26,13 @@ const ACT={
   // notas ao vivo no piano roll (teclado da tela, Musical Typing e teclado MIDI no app nativo)
   'note.on':(m,id,v)=>{if(!RL.keys[id]){engine.send({type:'audio.unlock'});rlNoteOn(m,id,v)}},
   'note.off':id=>rlNoteOff(id),
+  // volume de uma linha e knobs do master, pelo MIDI (os mesmos comandos dos knobs da tela; o knob acompanha)
+  'lane.volume':(key,v)=>{const c=cols.find(x=>x.key===key);if(!c)return;c.vol=v;engine.send({type:'mixer.volume',lane:key,value:v});if(c.kvKnob)c.kvKnob.set(v)},
+  'master.knob':(k,v)=>{
+    if(k==='sc'){K.sc=v;engine.send({type:'master.pump',value:v});kPump.set(v)}
+    else if(k==='fv'){K.fv=v;engine.send({type:'master.filter',value:v});kFiltK.set(v)}
+    else if(k==='mv'){K.mv=v;engine.send({type:'master.volume',value:v});kMstK.set(v)}
+  },
   // botões e telas
   'rec.toggle':()=>$('#recBtn').click(),
   'edit.toggle':()=>$('#editTog').click(),

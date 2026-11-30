@@ -65,12 +65,13 @@ function colResizer(el,which){
   });
 }
 function buildLane(c,ci){
-  const row=document.createElement('div');row.className='lane'+(c.kind!=='drum'?' syn':'')+(c.muted?' muted':'')+(isMini(c.type)?' lmini':'');row.style.setProperty('--c',c.color);row.style.setProperty('--i',ci);
+  const row=document.createElement('div');row.className='lane'+(c.kind!=='drum'?' syn':'')+(c.muted?' muted':'')+(isMini(c.type)?' lmini':'');row.style.setProperty('--c',c.color);row.style.setProperty('--i',ci);row.dataset.lane=c.key; // data-lane: o MIDI Learn sabe de que linha é cada controle
   const lh=document.createElement('div');lh.className='lh';
   lh.innerHTML='<span class="tab"></span><span class="ix">'+String(ci+1).padStart(2,'0')+'</span><div class="nmw"><b></b><span class="fxt"></span></div>'+(screen!=='main'?'<button class="rm" aria-label="'+tr('sess.remove')+'">'+ICON.x+'</button>':'')+'<span class="ms"><button class="mute'+(c.muted?' on':'')+'" aria-label="'+tr('sess.mute')+'">M</button><button class="solo'+(c.solo?' on':'')+'" aria-label="Solo">S</button></span><div class="kv"></div>';
   lh.querySelector('b').textContent=LN(c);c.fxEl=lh.querySelector('.fxt');
   const lm=document.createElement('span');lm.className='lm';lm.innerHTML='<span></span>';lh.appendChild(lm);c.lmEl=lm.firstChild;c.lvS=null;
-  makeKnob(lh.querySelector('.kv'),{v:c.vol,small:true,onChange:v=>{c.vol=v;engine.send({type:'mixer.volume',lane:c.key,value:v})}});
+  const kvEl=lh.querySelector('.kv');kvEl.dataset.kv='1'; // o knob troca a classe; data-kv marca o volume da linha para o MIDI Learn
+  c.kvKnob=makeKnob(kvEl,{v:c.vol,small:true,onChange:v=>{c.vol=v;engine.send({type:'mixer.volume',lane:c.key,value:v})}}); // o MIDI também move este knob
   const mb=lh.querySelector('.mute');
   mb.addEventListener('pointerdown',e=>{e.preventDefault();c.muted=!c.muted;mb.classList.toggle('on',c.muted);row.classList.toggle('muted',c.muted);engine.send({type:'mixer.mute',lane:c.key,on:c.muted})});
   lh.querySelector('.solo').addEventListener('pointerdown',e=>{e.preventDefault();c.solo=!c.solo;engine.send({type:'mixer.solo',lane:c.key,on:c.solo});updSoloUI()});
@@ -79,7 +80,7 @@ function buildLane(c,ci){
   row.appendChild(lh);
   c.padEls=[];c.padNm=[];c.padPg=[];c.pgIdx=-1;c.cells=[];c.shown='';
   for(let pi=0;pi<8;pi++){
-    const b=document.createElement('button');b.className='clip';
+    const b=document.createElement('button');b.className='clip';b.dataset.slot=pi;
     b.innerHTML='<span class="nm"></span><span class="pg"></span>';
     b.addEventListener('pointerdown',e=>{e.preventDefault();act('clip.pad',ci,pi)});
     c.padEls.push(b);c.padNm.push(b.querySelector('.nm'));c.padPg.push(b.querySelector('.pg'));

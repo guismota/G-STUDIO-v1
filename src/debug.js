@@ -1,6 +1,6 @@
 // Gancho de teste window.__gs: só existe em desenvolvimento e teste, nunca no build final (veja tests/README.md).
 import { LATE } from './app/late.js';
-import { APPV, COVER, DICT, FX, GENRES, GSYM, HPAL, LANG, LIBM, PROJ, STYLES, VBS, VZ, applyGain, bar, bkKeys, bpm, cols, ctx, dbv, enterGenre, enterNovo, enterUgen, fin, flickLoop, flickT, getPat, goHome, idbEntries, initAudio, nm, novoAdd, openClipEditor, playing, refreshFx, refreshSlots, saveFx, saveScenes, saveUser, scenes, screen, setBpm, snapshot, startTransport, step, stopTransport, style, tT0, ugenList, userPats } from './app/all.js';
+import { APPV, COVER, DICT, FX, GENRES, GSYM, HPAL, LANG, LIBM, MIDI, PROJ, STYLES, VBS, VZ, applyGain, bar, bkKeys, bpm, cols, ctx, dbv, enterGenre, enterNovo, enterUgen, fin, flickLoop, flickT, getPat, goHome, idbEntries, initAudio, midiIn, midiLearn, nm, novoAdd, openClipEditor, playing, refreshFx, refreshSlots, saveFx, saveScenes, saveUser, scenes, screen, setBpm, snapshot, startTransport, step, stopTransport, style, tT0, ugenList, userPats } from './app/all.js';
 window.__gs={
   version:APPV,
   genres:()=>Object.keys(STYLES),
@@ -56,6 +56,10 @@ window.__gs={
   // idiomas (só na versão nova): idioma em uso, dicionário inteiro e as chaves que entram no backup
   lang:()=>LANG,
   nm:(s,ns)=>nm(s,ns),
+  // MIDI (lógica do MIDI Learn, sem aparelho): mensagem simulada, ligar/desligar o modo de ligar e as ligações salvas
+  midiIn:m=>midiIn(m),
+  midiLearn:on=>midiLearn(on),
+  midiMap:()=>JSON.parse(JSON.stringify(MIDI.map)),
   dict:()=>JSON.parse(JSON.stringify(DICT)),
   bkKeys:()=>bkKeys()
 };

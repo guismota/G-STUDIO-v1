@@ -1,4 +1,4 @@
-import { $, CFG, DEV, FX, FXKEYS, LANG, OS, RL, RX, TOUR, XS, act, bkClose, bkSheet, closeDoc, closeExplore, closeFx, closeOnb, closeOs, closeRmx, closeXMenu, cols, tr } from '../app/all.js';
+import { $, CFG, DEV, FX, FXKEYS, LANG, MIDI, OS, RL, RX, TOUR, XS, act, bkClose, bkSheet, closeDoc, closeExplore, closeFx, closeOnb, closeOs, closeRmx, closeXMenu, cols, midiLearn, tr } from '../app/all.js';
 // ---------- Aparelho, instalação e atalhos de teclado ----------
 const MODK=DEV.apple?'⌘':'Ctrl',SHK=DEV.apple?'⇧':'Shift';
 let BIP=null; // pedido de instalação do Chrome/Edge/Android
@@ -52,6 +52,7 @@ function openKb(){
 }
 const typing=e=>{const t=e.target;return !!t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))&&t.offsetParent!==null&&t.type!=='range'&&t.type!=='checkbox'};
 function kbEsc(){
+  if(MIDI.learn){midiLearn(false);return true} // sai do MIDI Learn
   if(typeof TOUR!=='undefined'&&TOUR.on){const s=$('#tour .tskip');if(s)s.click();return true}
   const dlg=[...document.querySelectorAll('.xdlg.open')].pop();if(dlg){const n=dlg.querySelector('.no,#ugNo,#nvKeyOk');if(n)n.click();else dlg.classList.remove('open');return true}
   if($('#xMenu').classList.contains('open')){closeXMenu();return true}

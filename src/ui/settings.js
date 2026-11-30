@@ -1,4 +1,4 @@
-import { $, APPV, BIP, CFG, DEV, I18N_READY, LANG, LANG_NAMES, MAIN, MIDI, bkClose, bkExport, bkPick, bkSheet, closeModal, engine, fmtDate, fmtDay, fmtMB, idbDo, idbEntries, installNow, isStandalone, kbTitles, langChoice, layoutRows, openDoc, openKb, playing, plural, saveCfg, setLangChoice, showOnb, startTour, termsAt, tr } from '../app/all.js';
+import { $, APPV, BIP, CFG, DEV, I18N_READY, LANG, LANG_NAMES, MAIN, MIDI, act, bkClose, bkExport, bkPick, bkSheet, closeModal, engine, fmtDate, fmtDay, fmtMB, idbDo, idbEntries, installNow, isStandalone, kbTitles, langChoice, layoutRows, midiClear, midiLearn, openDoc, openKb, playing, plural, saveCfg, setLangChoice, showOnb, startTour, termsAt, tr } from '../app/all.js';
 // ---------- Configurações ----------
 const WAKE={s:null};
 async function wakeOn(){if(!CFG.wake||!playing||WAKE.s||!navigator.wakeLock)return;try{const s=await navigator.wakeLock.request('screen');if(!playing||!CFG.wake){s.release().catch(()=>{});return}WAKE.s=s;s.addEventListener('release',()=>{if(WAKE.s===s)WAKE.s=null})}catch(e){}}
@@ -47,11 +47,24 @@ function langSection(){
 }
 // aparelhos MIDI conectados (só no app nativo; a lista chega do lado nativo e se atualiza quando um aparelho entra ou sai)
 const midiText=()=>(MIDI.devices.length?tr('midi.list',{list:MIDI.devices.join(', ')}):tr('midi.none'))+' '+tr('midi.help');
+const midiMapsText=()=>MIDI.map.length?tr(MIDI.map.length===1?'midi.maps.1':'midi.maps.n',{n:MIDI.map.length}):tr('midi.maps.0');
 function midiSection(){
   const sec=document.createElement('section');sec.className='cfgsec';sec.id='cfgMidi';sec.innerHTML='<h3></h3>';sec.querySelector('h3').textContent=tr('midi.sec');
-  sec.appendChild(cfgRow(tr('midi.row'),midiText()));return sec;
+  sec.appendChild(cfgRow(tr('midi.row'),midiText()));
+  // MIDI Learn: fecha Configurações, entra no último gênero (se estiver na tela inicial) e liga o modo de ligar controles
+  const rl=cfgRow(tr('midi.learn.row'),tr('midi.learn.d'));rl.querySelector('.cc').innerHTML='<button class="hw" id="cfgMidiLearn"></button>';
+  const lb=rl.querySelector('button');lb.textContent=tr('midi.learn.go');
+  lb.onclick=()=>{$('#cfgClose').click();if(document.body.classList.contains('in-session'))midiLearn(true);else{act('home.hero');setTimeout(()=>midiLearn(true),1200)}};
+  sec.appendChild(rl);
+  // controles ligados: quantos e apagar (pede confirmação no próprio botão)
+  const rm=cfgRow(tr('midi.maps.row'),midiMapsText());rm.id='cfgMidiMaps';rm.querySelector('.cc').innerHTML='<button class="hw" id="cfgMidiClear"></button>';
+  const cb=rm.querySelector('button');cb.textContent=tr('x.delete');cb.disabled=!MIDI.map.length;let armed=null;
+  cb.onclick=()=>{if(!armed){cb.textContent=tr('proj.sure');armed=setTimeout(()=>{armed=null;cb.textContent=tr('x.delete')},2600);return}
+    clearTimeout(armed);armed=null;cb.textContent=tr('x.delete');midiClear()};
+  sec.appendChild(rm);return sec;
 }
-document.addEventListener('gs:midi',()=>{const d=document.querySelector('#cfgMidi small');if(d)d.textContent=midiText()});
+document.addEventListener('gs:midi',()=>{const d=document.querySelector('#cfgMidi small');if(d)d.textContent=midiText();
+  const m=document.querySelector('#cfgMidiMaps small');if(m)m.textContent=midiMapsText();const cb=$('#cfgMidiClear');if(cb)cb.disabled=!MIDI.map.length});
 function renderCfg(){
   const box=$('#cfgBody');box.innerHTML='';
   if(I18N_READY)box.appendChild(langSection());
