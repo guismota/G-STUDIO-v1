@@ -455,3 +455,70 @@ test('Borda do mixer no iPad: a área maior não cobre pads, cenas, Salvar nem P
   });
   expect(r).toEqual({ larg: 28, pega: true, cov: [] });
 });
+
+// ---------- 1.7.10.4 ----------
+const mxPos = (page: any) => page.evaluate(() => { const e = document.getElementById('mixer')!, c = getComputedStyle(e); return { x: Math.round(c.transform === 'none' ? 0 : new DOMMatrixReadOnly(c.transform).m41), vis: c.visibility, open: e.classList.contains('open') } });
+
+test('Mixer: canais iguais que cabem na tela, um medidor por canal, dB alinhado e avisos longe do M e do S (1.7.10.4)', async ({ page }, info) => {
+  test.skip(TARGET === 'legacy', 'só na versão nova');
+  await prepare(page, info);
+  await enterHouse(page);
+  await page.locator('#mixBtn').click();
+  await page.waitForTimeout(600);
+  const r = await page.evaluate(() => {
+    const q = (s: string) => [...document.querySelectorAll<HTMLElement>(s)], ch = document.getElementById('mxCh')!, w = q('#mxCh .mxs').map(e => e.getBoundingClientRect().width);
+    const words = q('#mxCh .nm').filter(e => { const g = document.createRange(); g.selectNodeContents(e); const lines = new Set([...g.getClientRects()].map(b => Math.round(b.top))).size; return lines > (e.textContent || '').split(/[\s-]+/).length }).map(e => e.textContent);
+    return { dif: Math.max(...w) - Math.min(...w), sobra: ch.scrollWidth - ch.clientWidth, medidores: q('#mxCh .mxs').map(e => e.querySelectorAll('.met').length).filter((v, i, a) => a.indexOf(v) === i),
+      medMaster: q('#mxMaster .met').length, db: q('#mixer .mxl .db').map(e => Math.round(e.getBoundingClientRect().top)).filter((v, i, a) => a.indexOf(v) === i).length, partidos: words,
+      tampa: q('#mxCh .mxs').filter(e => e.querySelector('.th')!.getBoundingClientRect().right > e.querySelector('.met')!.getBoundingClientRect().left).length };
+  });
+  expect(r.dif).toBeLessThan(.5);
+  expect({ ...r, dif: 0 }).toEqual({ dif: 0, sobra: 0, medidores: [1], medMaster: 2, db: 1, partidos: [], tampa: 0 });
+  await page.locator('#mixer .mxs[data-lane="kick"] .plus').click();
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => { const t = document.getElementById('xToast')!.getBoundingClientRect(); return [...document.querySelectorAll('#mixer .ms button')].filter(b => { const q = b.getBoundingClientRect(); return q.left < t.right && q.right > t.left && q.top < t.bottom && q.bottom > t.top }).length })).toBe(0);
+  // Modo economia: os medidores dos canais (parados nesse modo) somem; o do Master continua
+  await page.evaluate(() => document.body.classList.add('eco'));
+  await expect(page.locator('#mxCh .met').first()).toBeHidden();
+  await expect(page.locator('#mxMaster .met').first()).toBeVisible();
+});
+
+test('Mixer: abrir e fechar acompanham o dedo, e fechar tem animação (1.7.10.4)', async ({ page }, info) => {
+  test.skip(!isMainView(info) || TARGET === 'legacy', 'só na versão nova');
+  await prepare(page, info);
+  await enterHouse(page);
+  const W = page.viewportSize()!.width, y = page.viewportSize()!.height / 2;
+  // abre: a tela acompanha o dedo e, solta depois de 22% da largura, termina de abrir
+  await page.mouse.move(W - 12, y); await page.mouse.down();
+  for (const x of [W - 40, W - 200, W - 500]) { await page.mouse.move(x, y); await page.waitForTimeout(100); expect((await mxPos(page)).x).toBe(x + 12) }
+  expect((await mxPos(page)).open).toBe(false);
+  await page.waitForTimeout(200); await page.mouse.up(); await page.waitForTimeout(600);
+  expect(await mxPos(page)).toEqual({ x: 0, vis: 'visible', open: true });
+  // fecha pelo botão: continua visível enquanto sai e só então some
+  await page.locator('#mxBack').click(); await page.waitForTimeout(60);
+  const mid = await mxPos(page);
+  expect(mid.vis).toBe('visible'); expect(mid.open).toBe(false);
+  await page.waitForTimeout(700);
+  expect((await mxPos(page)).vis).toBe('hidden');
+  // arrasto curto e devagar volta
+  await page.mouse.move(W - 12, y); await page.mouse.down();
+  for (let x = W - 20; x >= W - 110; x -= 10) { await page.mouse.move(x, y); await page.waitForTimeout(30) }
+  await page.waitForTimeout(200); await page.mouse.up(); await page.waitForTimeout(600);
+  expect(await mxPos(page)).toMatchObject({ vis: 'hidden', open: false });
+  // fecha arrastando o topo: acompanha o dedo
+  await page.locator('#mixBtn').click(); await page.waitForTimeout(600);
+  await page.mouse.move(500, 30); await page.mouse.down();
+  for (const x of [520, 700, 900]) { await page.mouse.move(x, 30); await page.waitForTimeout(100); expect((await mxPos(page)).x).toBe(x - 500) }
+  await page.waitForTimeout(200); await page.mouse.up(); await page.waitForTimeout(700);
+  expect(await mxPos(page)).toMatchObject({ vis: 'hidden', open: false });
+});
+
+test('Teclado: Shift+Tab começa a andar pelos botões e o Tab não abre o mixer até o próximo clique (1.7.10.4)', async ({ page }, info) => {
+  test.skip(!isMainView(info) || TARGET === 'legacy', 'só na versão nova');
+  await prepare(page, info);
+  await enterHouse(page);
+  await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab');
+  await expect(page.locator('#mixer')).not.toHaveClass(/open/);
+  await page.mouse.click(600, 5); await page.keyboard.press('Tab');
+  await expect(page.locator('#mixer')).toHaveClass(/open/);
+});

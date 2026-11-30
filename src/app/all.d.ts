@@ -303,6 +303,7 @@ export declare const midiIn: any;
 export declare const midiLearn: any;
 export declare const mix: any;
 export declare const mixerTip: any;
+export declare const mixerWarm: any;
 export declare const nName: any;
 export declare const nativeSave: any;
 export declare const nbOf: any;

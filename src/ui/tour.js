@@ -15,7 +15,7 @@ const TOURS={
   {sel:'#editTog',t:tr('tour.s5'),d:tr('tour.s5.d')},
   // mixer: o botão (em todos) e, nos aparelhos de toque, mais um passo com o gesto da borda (1.7.10.3)
   {sel:'#mixBtn',t:tr('tour.s6'),d:tr(DEV.kind==='desktop'?'tour.s6.d':'tour.s6.dTouch')},
-  ...(DEV.kind==='desktop'?[]:[{sel:'#mixEdge',t:tr('tour.s7'),d:tr('tour.s7.d')}])]
+  ...(DEV.kind==='desktop'?[]:[{sel:'#mixEdge',cut:[145,45],t:tr('tour.s7'),d:tr('tour.s7.d')}])]
 };
 var TOUR={on:false,k:null,i:0};
 function tourDone(k){try{return localStorage.getItem('gstudio_tour_'+k)==='1'}catch(e){return true}}
@@ -37,11 +37,13 @@ function showTourStep(){
   T.querySelector('.tt').textContent=st.t;T.querySelector('.td').textContent=st.d;
   T.querySelector('.tgo').textContent=TOUR.i===L.length-1?tr('tour.start'):tr('tour.next');
   T.querySelector('.tdots').innerHTML=L.map((_,j)=>'<i'+(j===TOUR.i?' class="on"':'')+'></i>').join('');
-  placeTour(el);
+  placeTour(el,st);
   card.classList.remove('pop');void card.offsetWidth;card.classList.add('pop');
 }
-function placeTour(el){
-  const T=$('#tour'),h=T.querySelector('.thole'),card=T.querySelector('.tcard'),r=el.getBoundingClientRect(),p=8;
+// cut: tira um pedaço de cima e de baixo da área acesa (a borda do mixer é mais estreita perto do Salvar e do Parar)
+function placeTour(el,st){
+  const T=$('#tour'),h=T.querySelector('.thole'),card=T.querySelector('.tcard'),b=el.getBoundingClientRect(),k=st.cut||[0,0],p=8;
+  const r={left:b.left,width:b.width,top:b.top+k[0],bottom:b.bottom-k[1],height:b.height-k[0]-k[1]};
   h.style.left=(r.left-p)+'px';h.style.top=(r.top-p)+'px';h.style.width=(r.width+p*2)+'px';h.style.height=(r.height+p*2)+'px';
   const cw=Math.min(340,innerWidth*.9),ch=card.offsetHeight||170;
   let x=Math.min(innerWidth-cw-12,Math.max(12,r.left+r.width/2-cw/2)),y=r.bottom+p+14,up=false;
@@ -54,7 +56,7 @@ function placeTour(el){
   const T=$('#tour');
   T.querySelector('.tgo').onclick=()=>{TOUR.i++;showTourStep()};
   T.querySelector('.tskip').onclick=endTour;
-  window.addEventListener('resize',()=>{if(TOUR.on){const st=TOURS[TOUR.k][TOUR.i];const el=st&&document.querySelector(st.sel);if(el)placeTour(el)}});
+  window.addEventListener('resize',()=>{if(TOUR.on){const st=TOURS[TOUR.k][TOUR.i];const el=st&&document.querySelector(st.sel);if(el)placeTour(el,st)}});
   const again=$('#tourAgain');if(again)again.onclick=()=>{try{localStorage.removeItem('gstudio_tour_home');localStorage.removeItem('gstudio_tour_sess')}catch(e){}startTour('home')};
 })();
 

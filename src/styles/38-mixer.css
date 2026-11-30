@@ -1,16 +1,23 @@
 /* ===== mixer em tela cheia (1.7.10.2, desenho A2) ===== */
-#mixer{position:fixed;inset:0;z-index:950;background:#000;display:flex;flex-direction:column;transform:translateX(102%);transition:transform .28s cubic-bezier(.2,.8,.2,1);visibility:hidden;touch-action:none;user-select:none;-webkit-user-select:none;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
-#mixer.open{transform:none;visibility:visible}
+#mixer{position:fixed;inset:0;z-index:950;background:#000;display:flex;flex-direction:column;transform:translate3d(102%,0,0);visibility:hidden;pointer-events:none;box-shadow:-18px 0 50px rgba(0,0,0,.6);transition:transform var(--mxd,.34s) cubic-bezier(.22,.8,.26,1),visibility 0s linear var(--mxd,.34s);touch-action:none;user-select:none;-webkit-user-select:none;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+/* 1.7.10.4: ao fechar, só some depois de terminar de sair; .drag = acompanhando o dedo */
+#mixer.open{transform:none;visibility:visible;pointer-events:auto;transition:transform var(--mxd,.34s) cubic-bezier(.22,.8,.26,1),visibility 0s}
+#mixer.drag{visibility:visible;transition:none;will-change:transform}
 body.noanim #mixer{transition:none}
 .mxtop{flex:none;height:56px;display:flex;align-items:center;gap:16px;padding:0 6px;border-bottom:1px solid #1b1b1b}
 .mxtop .hw{display:flex;align-items:center;gap:6px;height:38px;padding:0 14px}
 .mxtop .chev{width:14px;height:14px}
 .mxtop h2{margin:0;font:800 34px "Big Shoulders Display","Archivo",sans-serif;letter-spacing:.02em;color:#fff}
 .mxsub{color:#777;font:800 11px "Archivo",sans-serif;letter-spacing:.16em;text-transform:uppercase}
-.mxbody{flex:1;min-height:0;display:flex;gap:8px;padding-top:10px}
+.mxbody{flex:1;min-height:0;display:flex;gap:8px;padding-top:10px;position:relative}
+/* há canais escondidos deste lado (Criar novo e Livre com muitas linhas) */
+.mxbody::before,.mxbody::after{content:'';position:absolute;top:32px;bottom:0;width:38px;z-index:2;pointer-events:none;opacity:0;transition:opacity .15s;background-repeat:no-repeat}
+.mxbody::before{left:0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M10 3L5 8l5 5' fill='none' stroke='%23ffe600' stroke-width='2.2'/%3E%3C/svg%3E"),linear-gradient(90deg,#000 25%,transparent);background-size:18px 18px,100% 100%;background-position:2px 50%,0 0}
+.mxbody::after{right:120px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 3l5 5-5 5' fill='none' stroke='%23ffe600' stroke-width='2.2'/%3E%3C/svg%3E"),linear-gradient(270deg,#000 25%,transparent);background-size:18px 18px,100% 100%;background-position:calc(100% - 2px) 50%,0 0}
+.mxbody.ml::before,.mxbody.mr::after{opacity:1}
 .mxch{flex:1;min-width:0;display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
 .mxch::-webkit-scrollbar{display:none}
-.mxg{display:flex;flex-direction:column;gap:6px;flex:1 0 auto;min-width:0}
+.mxg{display:flex;flex-direction:column;gap:6px}
 .mxg>.row{display:flex;gap:6px;flex:1;min-height:0}
 #mixer .gh{flex:none;height:16px;border-top:2px solid var(--gc,var(--yel));padding-top:3px;font:800 9px "Archivo",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#777}
 .mxmaster{flex:none;width:112px;display:flex;flex-direction:column;gap:6px}
@@ -20,8 +27,13 @@ body.noanim #mixer{transition:none}
 .mxs .cap{flex:none;height:6px;background:var(--c)}
 .mxh{flex:none;padding:10px 6px 8px;display:flex;flex-direction:column;gap:7px}
 .mxh .num{font:800 9px "Archivo",sans-serif;color:#666;letter-spacing:.1em}
-.mxh .nm{font:800 12px "Archivo",sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#f2f2f2;line-height:1.1;min-height:27px;overflow-wrap:anywhere}
+.mxh .nm{font:800 12px "Archivo",sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#f2f2f2;line-height:1.1;min-height:27px;max-height:27px;overflow:hidden;overflow-wrap:anywhere}
+#mxCh .nm{font-size:var(--nf,12px)}
 .mxh .lp{font:700 9px "Archivo",sans-serif;color:var(--c);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mxh .lp::before{content:'▸ '}
+#mixer.nar .mxs:not(.mxm) .mxh{padding-left:4px;padding-right:4px}
+#mixer.nar #mxCh .nm{letter-spacing:.02em}
+#mixer.nar #mxCh .lp{font-size:8px;letter-spacing:0}#mixer.nar #mxCh .lp::before{content:none}
 .fxl{display:flex;flex-direction:column;gap:2px}
 .fxl button{display:flex;align-items:center;gap:6px;height:18px;padding:0;background:none;border:0;font:800 8.5px "Archivo",sans-serif;letter-spacing:.08em;color:#666;cursor:pointer;text-align:left}
 .fxl button::before{content:'';width:7px;height:7px;border-radius:50%;background:#2a2a2a;flex:none}
@@ -30,19 +42,26 @@ body.noanim #mixer{transition:none}
 .mxh .plus{height:30px;border:1px dashed #2c2c2c;border-radius:5px;background:none;color:#4a4a4a;font:400 20px "Archivo",sans-serif;line-height:1;cursor:pointer}
 .mxk{display:flex;justify-content:center;gap:10px;margin:4px 0}
 .mxl{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px 0 10px;border-top:1px solid #161616}
-.mxf{flex:1;min-height:60px;width:100%;display:flex;justify-content:center;gap:6px;cursor:ns-resize;touch-action:none}
+/* o vão deixa o medidor livre da tampa do fader (30 px, 12,5 px para cada lado do trilho) */
+.mxf{flex:1;min-height:60px;width:100%;display:flex;justify-content:center;gap:15px;cursor:ns-resize;touch-action:none}
+.mxf .mets{display:flex;gap:4px}
+body.eco #mxCh .mets{display:none}
 .mxf .trk{width:5px;border-radius:3px;background:#1c1c1e;position:relative}
 .mxf .th{position:absolute;left:50%;width:30px;height:14px;margin-left:-15px;border-radius:3px;background:linear-gradient(180deg,#d8d8d8,#8c8c8c);box-shadow:0 2px 4px #000}
 .mxf .th::after{content:'';position:absolute;left:4px;right:4px;top:6px;height:2px;background:var(--c)}
 .mxf .met{width:4px;border-radius:2px;background:#151515;position:relative;overflow:hidden}
 .mxf .met i{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(0deg,#3dff7a,#c8ff3d 70%,#ffe600 88%,#ff3b3b)}
 .mxl .db{font:700 10px "Archivo",sans-serif;color:#888;white-space:nowrap}
-.mxl .ms{display:flex;gap:4px}
-.mxl .ms button{width:25px;height:24px;border-radius:4px;background:#1c1c1e;border:1px solid #2a2a2a;font:800 10px "Archivo",sans-serif;color:#999;cursor:pointer;padding:0}
+.mxl .ms{display:flex;justify-content:center;gap:4px;width:100%;padding:0 3px;box-sizing:border-box}
+.mxl .ms button{flex:0 1 25px;min-width:0;height:24px;border-radius:4px;background:#1c1c1e;border:1px solid #2a2a2a;font:800 10px "Archivo",sans-serif;color:#999;cursor:pointer;padding:0}
 .mxl .ms .m.on{background:#ff3b3b;color:#000;border-color:#ff3b3b}
 .mxl .ms .s.on{background:var(--yel);color:#000;border-color:var(--yel)}
-.mxl .clip{font:800 9px "Archivo",sans-serif;letter-spacing:.14em;color:#3a1a1a}
-.mxl .clip.hot{color:#ff3b3b}
+.mxclip{display:flex;align-items:center;gap:6px;height:24px;font:800 9px "Archivo",sans-serif;letter-spacing:.14em;color:#8a8a8a}
+.mxclip::before{content:'';width:8px;height:8px;border-radius:50%;background:#3a1414;box-shadow:inset 0 0 0 1px #6a2a2a}
+.mxclip.hot{color:#ff3b3b}.mxclip.hot::before{background:#ff3b3b;box-shadow:0 0 8px #ff3b3b}
+/* avisos amarelos: com o mixer aberto, no alto à direita (embaixo cobriam o M e o S) */
+body.mx-open #xToast{left:auto;right:max(18px,env(safe-area-inset-right));bottom:auto;top:calc(max(8px,env(safe-area-inset-top)) + 9px);transform:translateY(-14px)}
+body.mx-open #xToast.show{transform:none}
 #mixBtn{flex:none;margin-left:10px;gap:7px;min-height:32px;padding:0 12px;display:flex;align-items:center}
 #mixBtn svg{width:14px;height:14px}
 #mixBtn.on{border-color:#f2f2f2}

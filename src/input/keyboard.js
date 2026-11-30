@@ -72,6 +72,9 @@ function kbEsc(){
   if(editMode&&document.body.classList.contains('in-session')){act('edit.toggle');return true} // sai do modo Editar da sessão (1.7.9.8)
   return false;
 }
+// Tab abre e fecha o mixer; para andar pelos botões com o teclado, Shift+Tab começa e Tab continua (até o próximo toque ou clique)
+let tabNav=false;
+document.addEventListener('pointerdown',()=>{tabNav=false},true);
 // atalhos de teclado: cada tecla chama uma ação (input/actions.js)
 document.addEventListener('keydown',e=>{
   if(!CFG.keys)return;
@@ -79,7 +82,8 @@ document.addEventListener('keydown',e=>{
   const mod=DEV.apple?e.metaKey:e.ctrlKey,k=e.key,inS=document.body.classList.contains('in-session');
   const blocked=!!document.querySelector('.modal.open,.xdlg.open')||RL.open||XS.open||(typeof TOUR!=='undefined'&&TOUR.on)||$('#onb').classList.contains('show')||$('#terms').classList.contains('show')||$('#docv').classList.contains('show');
   if(k==='Escape'){if(kbEsc()){e.preventDefault();const ae=document.activeElement;if(ae&&ae!==document.body&&ae.blur)ae.blur()}return}
-  if(k==='Tab'&&inS&&!blocked&&!e.altKey&&!e.metaKey&&!e.ctrlKey){e.preventDefault();act('mixer.toggle');return} // mixer (1.7.10.2)
+  if(k==='Tab'&&e.shiftKey)tabNav=true;
+  if(k==='Tab'&&!tabNav&&inS&&!blocked&&!e.altKey&&!e.metaKey&&!e.ctrlKey){e.preventDefault();act('mixer.toggle');return} // mixer (1.7.10.2)
   if(mod&&!e.altKey){
     if(k===','){e.preventDefault();if(!blocked)act('app.settings');return}
     if(k==='o'||k==='O'){e.preventDefault();if(!blocked)act('projects.open');return}
