@@ -1,4 +1,7 @@
 import { expect, type Page, type TestInfo } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export const TARGET = process.env.GS_TARGET || 'legacy';
 export const BASELINE = process.env.GS_BASELINE === '1';
@@ -84,8 +87,20 @@ export async function applyRenames(page: Page) {
   }, RENAMES);
 }
 
+// mudanças de tela aprovadas pelo dono depois da 1.7.8.1: ao gerar a referência a partir da 1.7.8.1, a tela dela recebe
+// a mudança antes da captura (com o CSS da própria versão nova), e o resto da tela continua comparado com a 1.7.8.1.
+//   1.7.9.8: botão Q ("Quando a cena entra") na barra da sessão, depois do Remix FX
+const APPROVED_CSS = ['33-quantize.css'].map(f => readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'styles', f), 'utf8')).join('\n');
+export async function applyApproved(page: Page) {
+  await page.evaluate(css => {
+    if (!document.getElementById('gsApproved')) { const st = document.createElement('style'); st.id = 'gsApproved'; st.textContent = css; document.head.appendChild(st) }
+    const rmx = document.getElementById('rmxBtn');
+    if (rmx && !document.getElementById('qBtn')) { const q = document.createElement('button'); q.className = 'hw'; q.id = 'qBtn'; q.textContent = 'Q'; rmx.after(q) }
+  }, APPROVED_CSS);
+}
+
 export async function shot(page: Page, name: string, target?: ReturnType<Page['locator']>) {
-  if (TARGET === 'legacy') await applyRenames(page);
+  if (TARGET === 'legacy') { await applyRenames(page); await applyApproved(page) }
   await (target ? expect(target).toHaveScreenshot(name) : expect(page).toHaveScreenshot(name));
 }
 

@@ -1,4 +1,4 @@
-import { DUBDIV, bpm, ctx, filt, out, playing, rxDiv, tT0 } from '../app/all.js';
+import { DUBDIV, bpm, ctx, dubFb, filt, out, playing, rxDiv, tT0 } from '../app/all.js';
 // ---------- Remix FX: filtro de DJ, gater, downsampler, reverse/scratch/tape stop e um efeito XY à escolha ----------
 const RXA={n:null,tape:null}; // nós de áudio do Remix FX (o estado da tela, como posição dos pads e da janela, fica em ui/remix.js)
 function rxCurve(bits){const n=1024,c=new Float32Array(n),st=Math.pow(2,bits);for(let i=0;i<n;i++){const x=i/(n-1)*2-1;c[i]=Math.round(x*st)/st}return c}
@@ -27,13 +27,16 @@ function rxFilter(x,y,on){const N=RXA.n;if(!N)return;const t=ctx.currentTime,q=.
   if(x<.5){N.lp.frequency.setTargetAtTime(60*Math.pow(20000/60,x/.5),t,.02);N.lp.Q.setTargetAtTime(q,t,.02);N.hp.frequency.setTargetAtTime(20,t,.02);N.hp.Q.setTargetAtTime(.7,t,.02)}
   else{N.hp.frequency.setTargetAtTime(20*Math.pow(9000/20,(x-.5)/.5),t,.02);N.hp.Q.setTargetAtTime(q,t,.02);N.lp.frequency.setTargetAtTime(20000,t,.02);N.lp.Q.setTargetAtTime(.7,t,.02)}}
 // ---- gater (slider da esquerda): corta o som no tempo
+// desliga o corte: para o oscilador E desliga o "formador" do volume. Até a 1.7.9.7 o formador ficava ligado sem som
+// entrando e, no Safari, continuava mandando -0,5 para o volume: a cada uso do gater o som caía, e no 3º sumia
+function rxGateOff(N){if(N.gOsc){try{N.gOsc.stop()}catch(e){}try{N.gOsc.disconnect()}catch(e){}N.gOsc=null}if(N.gSh){try{N.gSh.disconnect()}catch(e){}N.gSh=null}}
 function rxGate(v,on){const N=RXA.n;if(!N)return;const t=ctx.currentTime;
-  if(!on){if(N.gOsc){try{N.gOsc.stop()}catch(e){}N.gOsc.disconnect();N.gOsc=null}N.gate.gain.cancelScheduledValues(t);N.gate.gain.setTargetAtTime(1,t,.01);return null}
+  if(!on){rxGateOff(N);N.gate.gain.cancelScheduledValues(t);N.gate.gain.setTargetAtTime(1,t,.01);return null}
   const dv=rxDiv()[Math.min(3,Math.floor(v*4))],f=bpm/60*dv;
-  if(!N.gOsc||N.gDv!==dv){if(N.gOsc){try{N.gOsc.stop()}catch(e){}N.gOsc.disconnect()}
-    const o=ctx.createOscillator(),g=ctx.createGain(),sh=ctx.createWaveShaper();o.type='square';o.frequency.value=f;const c=new Float32Array(256);for(let i=0;i<256;i++)c[i]=i<128?-1:0;sh.curve=c;
+  if(!N.gOsc||N.gDv!==dv){rxGateOff(N);
+    const o=ctx.createOscillator(),sh=ctx.createWaveShaper();o.type='square';o.frequency.value=f;const c=new Float32Array(256);for(let i=0;i<256;i++)c[i]=i<128?-1:0;sh.curve=c;
     o.connect(sh);sh.connect(N.gate.gain);N.gate.gain.cancelScheduledValues(t);N.gate.gain.setValueAtTime(1,t);
-    const per=1/f,st=playing?Math.max(t+.005,tT0+Math.ceil((t+.005-tT0)/per)*per):t+.005;o.start(st);N.gOsc=o;N.gDv=dv}
+    const per=1/f,st=playing?Math.max(t+.005,tT0+Math.ceil((t+.005-tT0)/per)*per):t+.005;o.start(st);N.gOsc=o;N.gSh=sh;N.gDv=dv}
   return '1/'+(dv*4)}
 // ---- downsampler (slider da direita): som de bits reduzidos
 function rxPitchNode(){const sr=ctx.sampleRate,BT=.1,FT=.05,L1=Math.round(BT*sr),L2=Math.round((BT-2*FT)*sr),L=L1+L2;
@@ -60,8 +63,10 @@ function rxBuildEff(){const N=RXA.n;if(!N||N.eff)return;
   // eco de dub: atraso com fita (oscila de leve), filtros e saturação dentro da realimentação; tocar joga o som no eco, soltar deixa o rabo sumir
   const E={};E.in=ctx.createGain();E.send=ctx.createGain();E.send.gain.value=0;E.dl=ctx.createDelay(4);E.dl.delayTime.value=60/bpm*.75;
   E.hp=ctx.createBiquadFilter();E.hp.type='highpass';E.hp.frequency.value=260;E.lp=ctx.createBiquadFilter();E.lp.type='lowpass';E.lp.frequency.value=2600;E.lp.Q.value=.9;
-  E.sat=ctx.createWaveShaper();const c=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/511.5-1;c[i]=Math.tanh(x*1.6)/Math.tanh(1.6)}E.sat.curve=c;
-  E.fb=ctx.createGain();E.fb.gain.value=0;E.out=ctx.createGain();E.out.gain.value=.9;
+  // saturação com ganho 1 no som baixo (só arredonda os picos): ela fica dentro da realimentação e não pode aumentar o som a
+  // cada volta; o eco sai a 80% do volume do som que entrou (1.7.9.8: antes saía 1,56 vez mais alto)
+  E.sat=ctx.createWaveShaper();const c=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/511.5-1;c[i]=Math.tanh(x*1.6)/1.6}E.sat.curve=c;
+  E.fb=ctx.createGain();E.fb.gain.value=0;E.out=ctx.createGain();E.out.gain.value=.8;
   E.wob=ctx.createOscillator();E.wob.frequency.value=.35;E.wg=ctx.createGain();E.wg.gain.value=.0012;E.wob.connect(E.wg);E.wg.connect(E.dl.delayTime);E.wob.start();
   N.eIn.connect(E.in);E.in.connect(E.send);E.send.connect(E.dl);E.dl.connect(E.hp);E.hp.connect(E.lp);E.lp.connect(E.sat);E.sat.connect(E.fb);E.fb.connect(E.dl);E.sat.connect(E.out);E.out.connect(N.eWet);
   N.eWet.gain.value=1;N.eDry.gain.value=1;N.eff=E}
@@ -69,7 +74,7 @@ function rxDubKill(){const N=RXA.n;if(!N||!N.eff)return;const E=N.eff,t=ctx.curr
 function rxEff(x,y,on,first){const N=RXA.n;if(!N)return '';rxBuildEff();const E=N.eff,t=ctx.currentTime,beat=60/bpm;
   if(!on){E.send.gain.setTargetAtTime(0,t,.03);return ''}
   const i=Math.min(DUBDIV.length-1,Math.floor(x*DUBDIV.length));E.dl.delayTime.setTargetAtTime(beat*DUBDIV[i][0],t,first?.005:.12);
-  const fb=.3+y*.68;E.fb.gain.setTargetAtTime(fb,t,.03);E.lp.frequency.setTargetAtTime(3400-y*1900,t,.05);E.send.gain.setTargetAtTime(1,t,.008);
+  const fb=dubFb(y);E.fb.gain.setTargetAtTime(fb,t,.03);E.lp.frequency.setTargetAtTime(3400-y*1900,t,.05);E.send.gain.setTargetAtTime(1,t,.008);
   return DUBDIV[i][1]+' · '+Math.round(fb*100)+'%'}
 function rxIR(sec){const sr=ctx.sampleRate,n=Math.round(sr*sec),b=ctx.createBuffer(2,n,sr);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2.6)}return b}
 // ---- reverse, scratch e tape stop: tocam a memória curta por cima do som ao vivo

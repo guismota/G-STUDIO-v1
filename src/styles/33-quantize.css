@@ -1,0 +1,8 @@
+/* ===== Q na sessão: quando a cena entra (1.7.9.8) ===== */
+#qBtn{flex:none;margin-left:10px;min-width:34px;min-height:32px;padding:0 10px;display:flex;align-items:center;justify-content:center;font-weight:900}
+#qBtn.open{border-color:#f2f2f2}
+#qPop{position:fixed;z-index:2700;display:none;flex-direction:column;gap:12px;padding:14px;background:#0b0b0b;border:1px solid #333;box-shadow:0 14px 40px rgba(0,0,0,.7);max-width:calc(100vw - 16px)}
+#qPop.open{display:flex}
+#qPop b{font:800 10.5px "Archivo",sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#fff}
+#qPop .seg button{flex:1}
+#qPop small{max-width:300px;font:600 11px/1.4 "Archivo",sans-serif;color:#888}

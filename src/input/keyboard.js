@@ -1,4 +1,4 @@
-import { $, CFG, DEV, FX, FXKEYS, LANG, MIDI, OS, RL, RX, TOUR, XS, act, bkClose, bkSheet, closeDoc, closeExplore, closeFx, closeOnb, closeOs, closeRmx, closeXMenu, cols, midiLearn, tr } from '../app/all.js';
+import { $, CFG, DEV, FX, FXKEYS, LANG, MIDI, OS, RL, RX, TOUR, XS, act, bkClose, bkSheet, closeDoc, closeExplore, closeFx, closeOnb, closeOs, closeRmx, closeXMenu, cols, editMode, midiLearn, qClose, tr } from '../app/all.js';
 // ---------- Aparelho, instalação e atalhos de teclado ----------
 const MODK=DEV.apple?'⌘':'Ctrl',SHK=DEV.apple?'⇧':'Shift';
 let BIP=null; // pedido de instalação do Chrome/Edge/Android
@@ -56,6 +56,7 @@ function kbEsc(){
   if(typeof TOUR!=='undefined'&&TOUR.on){const s=$('#tour .tskip');if(s)s.click();return true}
   const dlg=[...document.querySelectorAll('.xdlg.open')].pop();if(dlg){const n=dlg.querySelector('.no,#ugNo,#nvKeyOk');if(n)n.click();else dlg.classList.remove('open');return true}
   if($('#xMenu').classList.contains('open')){closeXMenu();return true}
+  if(qClose())return true; // janelinha do Q
   const mods=[...document.querySelectorAll('.modal.open')];
   if(mods.length){const m=mods[mods.length-1];if(m.id==='bkModal'){bkClose();return true}
     const map={clipEd:'#ceCancel',sceneEd:'#mcancel',picker:'#pkDone',projSave:'#psCancel',projList:'#plClose',recDone:'#rdClose',cfgModal:'#cfgClose'};const b=map[m.id]&&$(map[m.id]);if(b)b.click();else m.classList.remove('open');return true}
@@ -67,6 +68,7 @@ function kbEsc(){
   if($('#docv').classList.contains('show')){closeDoc();return true}
   if($('#terms').classList.contains('show'))return true;
   if($('#onb').classList.contains('show')){closeOnb();return true}
+  if(editMode&&document.body.classList.contains('in-session')){act('edit.toggle');return true} // sai do modo Editar da sessão (1.7.9.8)
   return false;
 }
 // atalhos de teclado: cada tecla chama uma ação (input/actions.js)

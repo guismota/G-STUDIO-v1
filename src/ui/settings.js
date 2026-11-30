@@ -154,4 +154,15 @@ $('#cfgModal').addEventListener('click',e=>{if(e.target.id==='cfgModal')closeMod
 applyCfg();
 
 
-export { openCfg, wakeOff, wakeOn };
+// ---------- Q na sessão (1.7.9.8): atalho para "Quando a cena entra", sem abrir Configurações ----------
+const QOPT=[['beat','cfg.launch.beat'],['bar','cfg.launch.bar'],['2bar','cfg.launch.2bar']];
+function qSync(){const g=$('#qSeg');
+  if(!g.children.length)QOPT.forEach(([v,k])=>{const b=document.createElement('button');b.dataset.v=v;b.textContent=tr(k);b.onclick=()=>{cfgSet('launch',v);qSync()};g.appendChild(b)});
+  g.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===CFG.launch))}
+function qOpen(){const p=$('#qPop'),b=$('#qBtn');if(p.classList.contains('open')){qClose();return}qSync();p.classList.add('open');p.setAttribute('aria-hidden','false');b.classList.add('open');
+  const r=b.getBoundingClientRect();p.style.top=(r.bottom+6)+'px';p.style.left=Math.max(8,Math.min(window.innerWidth-p.offsetWidth-8,r.right-p.offsetWidth))+'px'}
+function qClose(){const p=$('#qPop');if(!p.classList.contains('open'))return false;p.classList.remove('open');p.setAttribute('aria-hidden','true');$('#qBtn').classList.remove('open');return true}
+$('#qBtn').onclick=e=>{e.stopPropagation();qOpen()};
+document.addEventListener('pointerdown',e=>{const p=$('#qPop');if(p.classList.contains('open')&&!p.contains(e.target)&&!e.target.closest('#qBtn'))qClose()},true);
+window.addEventListener('resize',qClose);
+export { openCfg, qClose, wakeOff, wakeOn };

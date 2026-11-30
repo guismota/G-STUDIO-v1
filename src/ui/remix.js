@@ -10,20 +10,23 @@ function rxPad(id,which){const el=$(id),s=el.querySelector('.rxs'),lk=el.querySe
   const apply=(on,first)=>{const o=RX[which];if(which==='f'){RX.fOn=on;engine.send({type:'remix.filter',x:o.x,y:o.y,on})}else{RX.eOn=on;engine.send({type:'remix.echo',x:o.x,y:o.y,on,first:!!first});const v=on?rxEchoLabel(o.x,o.y):'';el.querySelector('.rxax').textContent=on&&v?v:'Tempo'}rxPadUI(el,o,on)};
   s.addEventListener('pointerdown',e=>{e.preventDefault();engine.send({type:'audio.unlock'});pid=e.pointerId;try{s.setPointerCapture(pid)}catch(_){}RX[which]=at(e);apply(true,true)});
   s.addEventListener('pointermove',e=>{if(pid!==e.pointerId)return;RX[which]=at(e);apply(true,false)});
-  const end=e=>{if(pid!==e.pointerId)return;pid=null;const locked=which==='f'?RX.lockF:RX.lockE;if(!locked){if(which==='f')RX.f={x:.5,y:RX.f.y};apply(false)}};
-  s.addEventListener('pointerup',end);s.addEventListener('pointercancel',end);
-  lk.onclick=()=>{const k=which==='f'?'lockF':'lockE';RX[k]=!RX[k];lk.classList.toggle('on',RX[k]);if(!RX[k]){if(which==='f')RX.f={x:.5,y:RX.f.y};apply(false)}};
+  // sem o Lock, soltar desliga o efeito e o ponto volta ao lugar de descanso (o mesmo do Reset); com o Lock, fica onde está.
+  // lostpointercapture: se o sistema "perder" o dedo ou o mouse (troca de janela, gesto do sistema), conta como soltar
+  const rest=()=>{RX[which]=which==='f'?{x:.5,y:.2}:{x:.5,y:.5}};
+  const end=e=>{if(pid!==e.pointerId)return;pid=null;const locked=which==='f'?RX.lockF:RX.lockE;if(!locked){rest();apply(false)}};
+  s.addEventListener('pointerup',end);s.addEventListener('pointercancel',end);s.addEventListener('lostpointercapture',end);
+  lk.onclick=()=>{const k=which==='f'?'lockF':'lockE';RX[k]=!RX[k];lk.classList.toggle('on',RX[k]);if(!RX[k]&&pid===null){rest();apply(false)}};
   el._apply=apply}
 function rxSlider(id,fn){const el=$(id),st=el.querySelector('.rxst');let pid=null;
   const at=e=>{const r=st.getBoundingClientRect();return Math.max(0,Math.min(1,1-(e.clientY-r.top)/r.height))};
   const set=(v,on)=>{const lab=fn(v,on);el.classList.toggle('on',on);st.style.setProperty('--v',(v*100)+'%');el.querySelector('.rxsd').textContent=on&&lab?lab:''};
   st.addEventListener('pointerdown',e=>{e.preventDefault();engine.send({type:'audio.unlock'});pid=e.pointerId;try{st.setPointerCapture(pid)}catch(_){}set(at(e),true)});
   st.addEventListener('pointermove',e=>{if(pid===e.pointerId)set(at(e),true)});
-  const rest=id==='#rxD'?.5:0;const end=e=>{if(pid!==e.pointerId)return;pid=null;set(rest,false)};st.addEventListener('pointerup',end);st.addEventListener('pointercancel',end);el._off=()=>set(rest,false)}
+  const rest=id==='#rxD'?.5:0;const end=e=>{if(pid!==e.pointerId)return;pid=null;set(rest,false)};st.addEventListener('pointerup',end);st.addEventListener('pointercancel',end);st.addEventListener('lostpointercapture',end);el._off=()=>set(rest,false)}
 rxPad('#rxF','f');rxPad('#rxE','e');rxSlider('#rxG',(v,on)=>{engine.send({type:'remix.gate',value:v,on});return on?rxGateLabel(v):null});rxSlider('#rxD',(v,on)=>{engine.send({type:'remix.pitch',value:v,on});return on?rxPitchLabel(v):null});rxLabels();rxPadUI($('#rxF'),RX.f,false);rxPadUI($('#rxE'),RX.e,false);
 document.querySelectorAll('#rmx .rxa').forEach(b=>{let pid=null;
   b.addEventListener('pointerdown',e=>{e.preventDefault();engine.send({type:'audio.unlock'});pid=e.pointerId;try{b.setPointerCapture(pid)}catch(_){}document.querySelectorAll('#rmx .rxa').forEach(x=>x.classList.toggle('on',x===b));engine.send({type:'remix.tape',action:b.dataset.a,on:true})});
-  const end=e=>{if(pid!==e.pointerId)return;pid=null;b.classList.remove('on');engine.send({type:'remix.tape',action:b.dataset.a,on:false})};b.addEventListener('pointerup',end);b.addEventListener('pointercancel',end)});
+  const end=e=>{if(pid!==e.pointerId)return;pid=null;b.classList.remove('on');engine.send({type:'remix.tape',action:b.dataset.a,on:false})};b.addEventListener('pointerup',end);b.addEventListener('pointercancel',end);b.addEventListener('lostpointercapture',end)});
 function rxReset(){RX.lockF=RX.lockE=false;document.querySelectorAll('#rmx .rxlock').forEach(b=>b.classList.remove('on'));RX.f={x:.5,y:.2};RX.e={x:.5,y:.5};
   engine.send({type:'remix.reset'});
   ['#rxG','#rxD'].forEach(q=>$(q)._off&&$(q)._off());document.querySelectorAll('#rmx .rxa').forEach(b=>b.classList.remove('on'));rxPadUI($('#rxF'),RX.f,false);rxPadUI($('#rxE'),RX.e,false);rxLabels()}

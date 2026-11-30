@@ -58,6 +58,15 @@ O app é feito de duas partes que só conversam por mensagens: as **telas** (HTM
 - A trava final (1.7.9.2) é idêntica ao sinal abaixo do limite e só arredonda os picos que passariam dele (no máximo 0,995 na saída). Com a "Proteção contra clip" desligada em Configurações, o som vai direto do volume master para o ganho final, como sempre.
 - As amostras gravadas do app (CC0) são baixadas ao abrir e preparadas quando o áudio liga; quem precisa de uma delas nesse intervalo espera ficar pronta (`smpReady`, até 5 s).
 
+## Remix FX, atalhos da sessão e Explorar (1.7.9.8)
+
+- Eco de dub (pad da direita do Remix FX, `src/engine/remix.js`): a realimentação vai de 20% a 68% pela altura do pad (`dubFb` em `src/shared/remix-params.js`, usado pelo motor e pelo rótulo da tela). Os dois filtros do laço têm ressonância (cerca de +2 dB cada um), então no topo cada repetição volta com uns 85% da anterior e o rabo some em uns 10 s. A saturação dentro do laço tem ganho 1 no som baixo. Até a 1.7.9.7 cada repetição voltava mais forte que a anterior, e o eco crescia sem parar.
+- Gater do Remix FX (`rxGate` em `src/engine/remix.js`): ao soltar ou trocar a divisão, desliga o oscilador e também o formador ligado ao volume (`rxGateOff`). Até a 1.7.9.7 o formador ficava ligado sem som entrando; no Safari ele seguia mandando -0,5 para o volume, então cada uso do gater abaixava o som e no 3º uso o som sumia (achado pelo teste de sessão longa).
+- Pads e sliders do Remix FX (`src/ui/remix.js`): sem o Lock, soltar desliga o efeito e o ponto volta ao lugar de descanso (o mesmo do Reset); com o Lock, fica onde foi solto. Se o sistema "perder" o dedo ou o mouse (`lostpointercapture`), conta como soltar.
+- Q na barra da sessão (`#qBtn`): abre `#qPop` com "Quando a cena entra" (`CFG.launch`), a mesma opção de Configurações (`src/ui/settings.js`).
+- Esc: além de fechar janelas, sai do modo Editar da sessão (`kbEsc` em `src/input/keyboard.js`).
+- Explorar (`src/styles/27-computador-e-teclado.css`): a lista nunca fica mais larga que a tela (`minmax(0,1fr)` e `min-width:0`); sem espaço para todos os loops de um instrumento, mostra só os que cabem inteiros. Na 1.7.8.1, no modo "Adicionar sons" do Criar novo, o "+ Adicionar" saía da tela nos iPads de 1180 e 1024 px.
+
 ## O protocolo (src/engine/protocol.ts)
 
 - **Comandos** (tela → motor), em JSON: `{ type: 'clip.tap', lane: 'kick', slot: 2 }`, `{ type: 'fx.set', ... }`, `{ type: 'note.on', ... }`.

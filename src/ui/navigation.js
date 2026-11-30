@@ -1,5 +1,5 @@
 import { LATE } from '../app/late.js';
-import { $, FX, FXKEYS, LASTK, MAIN, RECU, RL, SC, buildHome, closeFx, closeOs, closeRmx, closeRoll, engine, enterNovo, histPush, maybeTour, playing, powerOnHome, reduceMotion, saveNovo, screen, setScreen, setStyle, szClose, tr, undoReset } from '../app/all.js';
+import { $, FX, FXKEYS, LASTK, MAIN, RECU, RL, SC, buildHome, closeFx, closeOs, closeRmx, closeRoll, engine, enterNovo, histPush, maybeTour, playing, powerOnHome, qClose, reduceMotion, saveNovo, screen, setScreen, setStyle, szClose, tr, undoReset } from '../app/all.js';
 // troca de página: uma faixa na cor do canal atravessa a tela
 function pageWipe(o,mid){
   const w=$('#wipe');if(reduceMotion()||!w){mid();return}
@@ -33,7 +33,7 @@ function goHome(){
 // desfazer: entrar num gênero zera o histórico (estava em state/history.js; fica junto da função que modifica)
 {const eg=enterGenre;enterGenre=function(){const r=eg.apply(this,arguments);undoReset();return r}}
 // voltar ao início fecha o Remix FX e o Tamanho (estava em ui/remix.js; fica junto da função que modifica)
-{const gh=goHome;goHome=function(){closeRmx();szClose();return gh.apply(this,arguments)}}
+{const gh=goHome;goHome=function(){closeRmx();szClose();qClose();return gh.apply(this,arguments)}}
 $('#homeBtn').addEventListener('click',goHome);
 buildHome();
 

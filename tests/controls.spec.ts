@@ -18,6 +18,7 @@ const SCEN: Record<string, (page: Page) => Promise<void>> = {
   'sem controle': async () => {},
   'remix filtro grave': async page => { const b = await box(page, '#rxF .rxs'); await page.mouse.move(b.x + b.width * .15, b.y + b.height * .6); await page.mouse.down() },
   'remix filtro agudo': async page => { const b = await box(page, '#rxF .rxs'); await page.mouse.move(b.x + b.width * .85, b.y + b.height * .3); await page.mouse.down() },
+  // eco de dub: referência gerada na 1.7.9.8 (mudança aprovada pelo dono; na 1.7.8.1 o eco crescia sem parar)
   'remix eco': async page => { const b = await box(page, '#rxE .rxs'); await page.mouse.move(b.x + b.width * .55, b.y + b.height * .35); await page.mouse.down() },
   'remix gater': async page => { const b = await box(page, '#rxG .rxst'); await page.mouse.move(b.x + b.width / 2, b.y + b.height * .3); await page.mouse.down() },
   'remix pitch': async page => { const b = await box(page, '#rxD .rxst'); await page.mouse.move(b.x + b.width / 2, b.y + b.height * .2); await page.mouse.down() },

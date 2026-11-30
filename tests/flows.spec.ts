@@ -1,5 +1,6 @@
-// Fluxos completos que envolvem o motor e arquivos: gravar a saída, importar um som e gravar pelo microfone.
-// Rodam igual na 1.7.8.1 e na versão nova (mudos, como os outros testes).
+// Fluxos completos que envolvem o motor e arquivos: gravar a saída, importar um som e gravar pelo microfone; e, só na
+// versão nova, o que mudou depois da 1.7.8.1 (atalho 0, eco de dub, gater, pads do Remix FX, Q, Esc no Editar e Adicionar sons).
+// Os primeiros rodam igual na 1.7.8.1 e na versão nova (mudos, como os outros testes).
 import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import { prepare, gs, isMainView, TARGET } from './helpers';
@@ -165,4 +166,102 @@ test('piano roll: gravar uma nota pelo teclado do computador', async ({ page }, 
   await expect(page.locator('#rlGrid .st')).toHaveCount(1);
   await page.locator('#rlPlay').click();
   await expect(page.locator('#play')).not.toHaveClass(/on/);
+});
+
+// ---------- 1.7.9.8 ----------
+test('Remix FX: o eco de dub some sozinho depois de soltar (corrigido na 1.7.9.8)', async ({ page }, info) => {
+  test.skip(!isMainView(info) || TARGET === 'legacy', 'só na versão nova: na 1.7.8.1 o eco cresce sem parar');
+  test.setTimeout(120_000);
+  await prepare(page, info);
+  await enterHouse(page);
+  await page.locator('#rmxBtn').click(); await page.waitForTimeout(800);
+  const b = (await page.locator('#rxE .rxs').boundingBox())!;
+  await page.mouse.move(b.x + b.width * .55, b.y + b.height * .05); await page.mouse.down(); // pad no alto: realimentação máxima
+  await gs(page, 'measure', 0, 4);
+  await page.mouse.up();
+  const db = (x: number) => 20 * Math.log10(Math.max(x, 1e-9)), tail: number[] = [];
+  for (let k = 0; k < 4; k++) tail.push(db((await gs<any>(page, 'measureIdle', 2)).masterRms));
+  // com a música parada, o rabo do eco tem que ir caindo e terminar baixo (na 1.7.8.1 subia até uns -6 dB)
+  expect(tail[3], `rabo do eco a cada 2 s: ${tail.map(v => v.toFixed(1)).join(', ')} dB`).toBeLessThan(tail[0] - 15);
+  expect(tail[3]).toBeLessThan(-30);
+});
+
+test('Remix FX: usar o gater várias vezes não abaixa nem corta o som (corrigido na 1.7.9.8)', async ({ page }, info) => {
+  test.skip(!isMainView(info) || TARGET === 'legacy', 'só na versão nova: na 1.7.8.1 o som caía a cada uso e, no Safari, sumia no 3º');
+  test.setTimeout(120_000);
+  await prepare(page, info);
+  await enterHouse(page);
+  await gs(page, 'playSlot', 0); await page.waitForTimeout(1000);
+  await page.locator('#rmxBtn').click(); await page.waitForTimeout(800);
+  const db = (x: number) => 20 * Math.log10(Math.max(x, 1e-9)), lv = async () => db((await gs<any>(page, 'measureIdle', 2)).masterRms);
+  const before = await lv(), after: number[] = [];
+  for (let k = 1; k <= 4; k++) {
+    const b = (await page.locator('#rxG .rxst').boundingBox())!;
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height * (k % 2 ? .3 : .8)); await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height * (k % 2 ? .6 : .2), { steps: 6 }); // muda a divisão no meio do gesto
+    await page.waitForTimeout(800); await page.mouse.up(); await page.waitForTimeout(500);
+    after.push(await lv());
+  }
+  for (const v of after) expect(Math.abs(v - before), `antes ${before.toFixed(1)} dB, depois de cada uso: ${after.map(x => x.toFixed(1)).join(', ')} dB`).toBeLessThan(1);
+});
+
+test('Remix FX: sem o Lock os pads voltam ao soltar, até fora do pad; com o Lock ficam (1.7.9.8)', async ({ page }, info) => {
+  test.skip(TARGET === 'legacy' || !(isMainView(info) || info.project.name.includes('mac')), 'só na versão nova, no iPad e no Mac');
+  await prepare(page, info);
+  await enterHouse(page);
+  await page.locator('#rmxBtn').click(); await page.waitForTimeout(800);
+  const dot = (id: string) => page.evaluate(id => { const s = document.querySelector(id + ' .rxs') as HTMLElement; return { on: s.classList.contains('on'), x: parseFloat(s.style.getPropertyValue('--x')) } }, id);
+  for (const id of ['#rxF', '#rxE']) {
+    const b = (await page.locator(id + ' .rxs').boundingBox())!;
+    await page.mouse.move(b.x + b.width * .2, b.y + b.height * .2); await page.mouse.down();
+    await page.mouse.move(b.x + b.width * .8, b.y + b.height * .3, { steps: 6 });
+    expect((await dot(id)).on).toBe(true);
+    await page.mouse.move(b.x + b.width * 1.5, b.y - 40, { steps: 4 }); await page.mouse.up(); await page.waitForTimeout(100);
+    expect(await dot(id)).toEqual({ on: false, x: 50 });
+    await page.locator(id + ' .rxlock').click();
+    await page.mouse.move(b.x + b.width * .3, b.y + b.height * .4); await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(100);
+    const l = await dot(id);
+    expect(l.on).toBe(true); expect(Math.abs(l.x - 30)).toBeLessThan(1);
+    await page.locator(id + ' .rxlock').click(); await page.waitForTimeout(100);
+    expect((await dot(id)).on).toBe(false);
+  }
+});
+
+test('Q na sessão escolhe quando a cena entra; Esc fecha o Q e sai do Editar (1.7.9.8)', async ({ page }, info) => {
+  test.skip(TARGET === 'legacy', 'só na versão nova');
+  await prepare(page, info);
+  await enterHouse(page);
+  await page.locator('#qBtn').click();
+  await expect(page.locator('#qPop')).toBeVisible();
+  await expect(page.locator('#qSeg button.on')).toHaveAttribute('data-v', 'bar'); // o padrão de Configurações
+  await page.locator('#qSeg button[data-v="2bar"]').click();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('gstudio_cfg') || '{}').launch)).toBe('2bar');
+  const bb = (await page.locator('#qPop').boundingBox())!, vw = page.viewportSize()!.width;
+  expect(bb.x).toBeGreaterThanOrEqual(0); expect(bb.x + bb.width).toBeLessThanOrEqual(vw);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#qPop')).toBeHidden();
+  await page.locator('#editTog').click();
+  await expect(page.locator('body')).toHaveClass(/editing/);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('body')).not.toHaveClass(/editing/);
+  const sv = (await page.locator('#saveBtn').boundingBox())!;
+  expect(sv.x + sv.width).toBeLessThanOrEqual(vw); // a barra com o Q continua cabendo
+});
+
+test('Adicionar sons (Criar novo): o "+ Adicionar" cabe na tela em todos os tamanhos (corrigido na 1.7.9.8)', async ({ page }, info) => {
+  test.skip(TARGET === 'legacy', 'só na versão nova: na 1.7.8.1 a lista passava da tela no iPad');
+  await prepare(page, info);
+  await page.goto('/');
+  await page.locator('#hero').waitFor({ state: 'visible' }); await page.waitForTimeout(1200);
+  await gs(page, 'novoEnter'); await page.waitForTimeout(800);
+  await page.locator('#session .empty-state button').click(); await page.waitForTimeout(1000);
+  for (const chip of [/^Todos$/, /^Instrumentos$/]) {
+    await page.locator('.xc', { hasText: chip }).first().click(); await page.waitForTimeout(300);
+    const r = await page.evaluate(() => {
+      const rows = [...document.querySelectorAll('.xrow')].slice(0, 30), vw = innerWidth;
+      return { n: rows.length, out: rows.filter(x => { const a = x.querySelector('.xadd1'); return !a || a.getBoundingClientRect().right > vw }).length, list: (document.querySelector('.xlist') as HTMLElement).scrollWidth - (document.querySelector('.xlist') as HTMLElement).clientWidth };
+    });
+    expect(r.n).toBeGreaterThan(0);
+    expect(r, 'linhas com o "+ Adicionar" fora da tela').toMatchObject({ out: 0, list: 0 });
+  }
 });
