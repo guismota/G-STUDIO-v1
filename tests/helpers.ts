@@ -79,7 +79,9 @@ export async function gs<T = unknown>(page: Page, fn: string, ...args: unknown[]
 // nomes trocados de propósito, com aprovação do dono, depois da 1.7.8.1. Ao gerar as capturas de referência a partir
 // da 1.7.8.1 (legacy/), a tela dela recebe os nomes novos antes da captura, para a comparação continuar valendo.
 // 2026-11-29: "Órgão M1" vira "Órgão" e os loops "M1 Riff", "M1 Riff 2" e "M1 Stab" viram "Riff", "Riff 2" e "Stab".
-export const RENAMES: Record<string, string> = { 'Órgão M1': 'Órgão', 'M1 Riff': 'Riff', 'M1 Riff 2': 'Riff 2', 'M1 Stab': 'Stab' };
+// 1.7.10.1: a descrição do Modo economia passa a citar a faixa (que ele agora também desliga).
+export const RENAMES: Record<string, string> = { 'Órgão M1': 'Órgão', 'M1 Riff': 'Riff', 'M1 Riff 2': 'Riff 2', 'M1 Stab': 'Stab',
+  'Desliga luzes, laser, espectro e animações de fundo. Poupa bateria.': 'Desliga luzes, laser, espectro, a faixa e as animações de fundo. Poupa bateria.' };
 export async function applyRenames(page: Page) {
   await page.evaluate(R => {
     const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);

@@ -365,3 +365,20 @@ test('Salvar: no Mac aparece "Salvar no computador" e "Salvar na tela inicial" l
   await page.locator('#xMenu.open button', { hasText: 'Salvar na tela inicial' }).click();
   await expect(page.locator('#projSave')).toHaveClass(/open/);
 });
+
+// ---------- 1.7.10.1 ----------
+test('Modo economia: a faixa some na sessão e para na tela inicial, e os enfeites param (1.7.10.1)', async ({ page }, info) => {
+  test.skip(TARGET === 'legacy' || !(isMainView(info) || info.project.name.includes('mac')), 'só na versão nova, no iPad e no Mac');
+  await prepare(page, info, { extra: { gstudio_cfg: JSON.stringify({ eco: true }) } });
+  await page.goto('/');
+  await page.locator('.htile[data-ch="CH01"]').waitFor({ state: 'visible' }); await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => document.body.classList.contains('eco'))).toBe(true);
+  // enfeites da tela inicial: nenhuma animação contínua rodando
+  const deco = ['.tape .tk', '.card .wave', '.card .art img', '.card .grain', '.band .static', '.band .osc', '.band .eq i', '.band .screen img', '.band .ch', '.flive i', '.fhead h1 mark', '.hxtop h1 mark'];
+  const running = await page.evaluate(sel => sel.flatMap(s => [...document.querySelectorAll(s)].flatMap(e => e.getAnimations().filter(a => a.playState === 'running').map(() => s))), deco);
+  expect(running, 'enfeites ainda animando: ' + running.join(', ')).toEqual([]);
+  await expect(page.locator('#home .tape')).toBeVisible(); // na tela inicial a faixa fica, parada
+  await enterHouse(page);
+  await expect(page.locator('.stape')).toBeHidden(); // na sessão a faixa some
+  await expect(page.locator('#lights')).toBeHidden();
+});

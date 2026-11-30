@@ -1,0 +1,5 @@
+/* ===== Modo economia ampliado (1.7.10.1): a faixa some na sessão (as linhas ganham o espaço) e fica parada na tela
+   inicial, e param os enfeites que ainda se mexiam na tela inicial. Continuam, porque avisam alguma coisa: pads
+   piscando na fila, luz da cena ativa, luz de gravação, prévia tocando, visor e medidor de saída. ===== */
+body.eco .stape{display:none}
+body.eco .tape .tk,body.eco .card .wave,body.eco .band .static::after,body.eco .band.tune .static,body.eco .flive i,body.eco .band .ch{animation:none!important}

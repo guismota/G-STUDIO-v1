@@ -43,7 +43,7 @@ const TX_SETTINGS={
  'cfg.size.n':{pt:'Normal',en:'Normal'},
  'cfg.size.l':{pt:'Grande',en:'Large'},
  'cfg.eco':{pt:'Modo economia',en:'Power saving'},
- 'cfg.eco.d':{pt:'Desliga luzes, laser, espectro e animações de fundo. Poupa bateria.',en:'Turns off lights, laser, spectrum and background animations. Saves battery.'},
+ 'cfg.eco.d':{pt:'Desliga luzes, laser, espectro, a faixa e as animações de fundo. Poupa bateria.',en:'Turns off lights, laser, spectrum, the ticker tape and background animations. Saves battery.'}, // 1.7.10.1: + a faixa
  // Acessibilidade
  'cfg.a11y':{pt:'Acessibilidade',en:'Accessibility'},
  'cfg.noflash':{pt:'Sem flashes',en:'No flashes'},
