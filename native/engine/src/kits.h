@@ -1,0 +1,52 @@
+// As três versões da bateria do House (parada 1): A clássica, B quente, C moderna. Só números; o som é feito em drums.h.
+#pragma once
+#include <array>
+namespace gs {
+enum Lane { KICK, CLAP, SNARE, HAT, OHAT, TOM, PERC, BASS, SUB, CHORD, PAD, ARP, LEAD, FX, NLANES };
+constexpr int NDRUM = 7;
+inline const char* laneName(int i) { static const char* n[] = { "kick", "clap", "snare", "hat", "ohat", "tom", "perc", "bass", "sub", "chord", "pad", "arp", "lead", "fx" }; return n[i]; }
+struct Kit {
+  const char* id; const char* name;
+  struct { float f1, f0, f2, sweep, snap, hold, dec, drive, asym, click, clickHz, knock; } kick;
+  struct { float fc, bw, tHi, noise, hp, lp, lpVel, dec, odec, width, smp, tick; } hat;
+  struct { float f, q, f2, hi; int n; float gap, jit, dec, smp, palma, width, drive; } clap;
+  struct { float f, f2, drop, dec, ndec, nhp, nlp, tone, noise, drive; } snare;
+  struct { float bend, dec, over, skin, drive; } tom;
+  struct { float rideFc, rideDec, ping, rideSmp, shakeF, shakeQ, rimDrive; } perc;
+  struct { float ms, vel, accent, drift, late; bool choke; } human; // quanto a execução varia
+  struct { std::array<float, NDRUM> send, pan; float rt, size, damp, pre, room, thr, ratio, atk, rel, make, drive; } mix;
+  std::array<float, NDRUM + 3> trim; // dB, para cada som ficar no volume do motor atual (6 a 9: condução, chocalho, pandeiro, aro)
+};
+inline const Kit& kit(int i) {
+  static const Kit K[3] = {
+    { "A", "Classica",
+      { 50, 235, 88, .030f, .0045f, .045f, .42f, 1.5f, .05f, .55f, 3400, .25f },
+      { 8600, 1.15f, .70f, 1.1f, 6200, 11000, 6500, .055f, .42f, .25f, 0, .5f },
+      { 1250, 1.3f, 2500, .35f, 4, .0105f, .0012f, .25f, 0, 0, .35f, 1.3f },
+      { 186, 331, .55f, .13f, .17f, 1300, 11000, .75f, .8f, 1.3f },
+      { .62f, .34f, .18f, .16f, 1.2f }, { 7600, 1.5f, .10f, 0, 6800, 1.0f, 1.6f },
+      { 2.2f, .07f, .5f, .5f, 1.5f, true },
+      { { { .02f, .30f, .22f, .06f, .10f, .20f, .12f } }, { { 0, 0, -.05f, .12f, .12f, -.1f, -.2f } }, .45f, .8f, 6500, .006f, .55f, -16, 1.8f, .02f, .14f, 1.0f, .8f },
+      { { 1.9f, 3.1f, 3.5f, -1.2f, -2.6f, -2.2f, -8.1f, -7.9f, -17.0f, -5.8f } } },
+    { "B", "Quente",
+      { 46, 190, 78, .042f, .006f, .060f, .50f, 2.4f, .16f, .32f, 2300, .45f },
+      { 6900, 1.3f, .80f, 1.0f, 4300, 9800, 6000, .070f, .40f, .40f, .65f, .25f },
+      { 1050, 1.0f, 2100, .22f, 3, .0125f, .0025f, .20f, .55f, .45f, .6f, 1.8f },
+      { 172, 296, .48f, .16f, .20f, 850, 7200, .95f, .7f, 2.0f },
+      { .75f, .46f, .30f, .24f, 1.9f }, { 5600, 1.9f, .07f, .8f, 5200, .8f, 2.2f },
+      { 4.0f, .11f, .9f, 1.0f, 3.0f, false },
+      { { { .04f, .42f, .34f, .13f, .18f, .34f, .24f } }, { { 0, .05f, -.1f, .2f, .16f, -.2f, -.3f } }, .75f, 1.15f, 4200, .010f, .7f, -19, 2.2f, .03f, .20f, 1.6f, 1.25f },
+      { { 2.6f, 3.2f, -0.7f, -2.0f, -1.1f, -7.0f, -5.2f, -7.4f, -18.0f, -8.1f } } },
+    { "C", "Moderna",
+      { 52, 330, 105, .024f, .0035f, .075f, .36f, 2.0f, .02f, .75f, 4200, .12f },
+      { 9600, 1.05f, .60f, 1.4f, 7400, 14500, 5000, .042f, .35f, .75f, 0, .9f },
+      { 1500, 1.5f, 3200, .55f, 5, .0085f, .0010f, .14f, .25f, 0, .85f, 2.0f },
+      { 205, 360, .6f, .10f, .14f, 1900, 14000, .6f, 1.0f, 1.8f },
+      { .55f, .27f, .12f, .2f, 2.0f }, { 9000, 1.2f, .13f, 0, 7800, 1.3f, 2.4f },
+      { 1.5f, .06f, .7f, .4f, 0, true },
+      { { { 0, .34f, .24f, .07f, .12f, .22f, .16f } }, { { 0, 0, 0, .18f, -.18f, 0, -.25f } }, .35f, .65f, 9000, .012f, .6f, -18, 2.6f, .012f, .10f, 1.8f, 1.1f },
+      { { 3.1f, -1.4f, 2.5f, -0.1f, -2.2f, -4.6f, -8.1f, -9.5f, -18.0f, -8.5f } } },
+  };
+  return K[i];
+}
+}

@@ -120,6 +120,15 @@ O app é feito de duas partes que só conversam por mensagens: as **telas** (HTM
 - A4 (1.7.10.8, protocolo 3): zero nomes e zero variáveis. O tipo e o volume de fábrica de cada instrumento e as cenas prontas são uma tabela comum (`src/shared/lane-types.js`); a prévia de um gênero do usuário recebe as linhas descritas como em `lanes.sync` (mais os loops do usuário de cada uma, `user`); os arquivos de som são lidos e guardados por um depósito que a tela entrega ao abrir (`engine.useFiles({get, put})`, hoje o IndexedDB; no app nativo, uma pasta no disco). O motor também não lê mais `STYLES.novo`, que a tela grava: para o Criar novo usa `styleOf('novo')`. Os 92 lugares de gravação direta que sobram são a cópia da própria tela. O que continua igual dos dois lados são as tabelas sem estado de `src/shared/` e `src/genres/`.
 - Etapas (todas feitas): A1 esta lista; A2 relógio, transporte, andamento e ajustes; A3 linhas, loops, solo e os casos acima; A4 prévia, Criar novo e sons do usuário.
 
+## Motor em C++ (parte B, prova com o House)
+
+Fica em `native/engine/`, em C++ puro (sem JUCE, sem placa de som). Ainda não entra no app nem muda a versão.
+- `src/engine.h`: relógio por posição na música, linhas, fila, volume, mudo, solo, Pump, sala, compressor de grupo, saturação e limitador. `process()` não reserva memória; comandos chegam por `push()`.
+- `src/drums.h` e `src/kits.h`: as 7 linhas de bateria e as três versões para escolher (A clássica, B quente, C moderna). `src/dsp.h`: filtros, saturação, sala, limitador.
+- `tools/genre-json.mjs`: gera o JSON do gênero a partir de `src/genres/` (que continua sendo a fonte). `tools/atual.mjs`: grava em WAV o motor de JavaScript, num contexto de áudio que não usa a placa de som. `tools/motor.cpp`: gera, mede, calibra e confere.
+- `sh native/engine/tools/ouvir.sh <pasta>`: faz tudo e deixa os WAVs de comparação na pasta.
+- Variação: só na execução (força, hora, timbre); as notas dos loops e o que os pads mostram não mudam. O sorteio é repetível.
+
 ## Como rodar
 
 - `npm run dev`: servidor de desenvolvimento (abre também no iPad pela rede Wi-Fi).

@@ -1,0 +1,23 @@
+{
+ "bpm": 124,
+ "jobs": {
+  "groove": [
+   {"bars":2,"lanes":{"kick":0}},
+   {"bars":2,"lanes":{"kick":0,"hat":0}},
+   {"bars":4,"lanes":{"kick":0,"hat":0,"clap":0,"ohat":0}},
+   {"bars":4,"lanes":{"kick":0,"hat":0,"clap":0,"ohat":0,"perc":0}},
+   {"bars":3,"lanes":{"kick":1,"hat":2,"clap":1,"snare":1,"ohat":0,"tom":0,"perc":1}},
+   {"bars":1,"lanes":{"kick":0,"hat":0,"clap":0,"tom":1,"perc":3}}
+  ],
+  "kick": [{"bars":2,"lanes":{"kick":0}},{"bars":2,"lanes":{"kick":2}}],
+  "clap": [{"bars":2,"lanes":{"clap":0}},{"bars":2,"lanes":{"clap":3}}],
+  "snare": [{"bars":2,"lanes":{"snare":1}},{"bars":2,"lanes":{"snare":2}}],
+  "hat": [{"bars":2,"lanes":{"hat":0}},{"bars":2,"lanes":{"hat":3}}],
+  "ohat": [{"bars":2,"lanes":{"ohat":0}},{"bars":2,"lanes":{"ohat":1}}],
+  "tom": [{"bars":2,"lanes":{"tom":1}},{"bars":2,"lanes":{"tom":3}}],
+  "ride": [{"bars":4,"lanes":{"perc":0}}],
+  "shaker": [{"bars":4,"lanes":{"perc":1}}],
+  "tamb": [{"bars":4,"lanes":{"perc":2}}],
+  "rim": [{"bars":4,"lanes":{"perc":3}}]
+ }
+}
