@@ -6,7 +6,7 @@
 #include "json.h"
 #include <atomic>
 namespace gs {
-struct Note { float pos, dur, vel, freq; int idx = 0, count = 1; }; // início e duração em 1/16: já serve para uma linha do tempo
+struct Note { float pos, dur, vel, freq; int idx = 0, count = 1, slide = 0; }; // início e duração em 1/16: já serve para uma linha do tempo
 struct Pattern { int len = 0, syn = -1; std::vector<Note> n; std::string name; };
 struct Cmd { enum T { Play, Stop, Clip, SetClip, StopAll, Volume, Mute, Solo, Master, Pump, Bpm, Launch, Swing, HitNow } t; int a = 0, b = 0; float f = 0; };
 struct Options { bool human = true, bus = true; float master = .8f; };
@@ -16,10 +16,11 @@ public:
   static constexpr int MAXB = 2048, QN = 256;
   struct LaneState { int active = -1, queued = -2; bool mute = false, solo = false; float vol = .5f; Smooth g; float peak = 0; };
   Kit k; Drums drums; Synths syn; Samples smp; Options opt; float sr = 48000; std::array<LaneState, NLANES> lane; std::array<std::vector<Pattern>, NLANES> pat; float swing = 0; std::atomic<uint32_t> dropped { 0 };
+  std::array<float, NLANES> mixDb {}, strim {}; // acerto de volume do gênero, em dB
   bool playing = false; int step = 0, bar = 0; double bpm = 124, next = 0; int64_t now = 0; int launch = 0; // 0 compasso, 1 dois compassos, 2 tempo
 
   void load(const Json& j) {
-    const auto& st = j["style"]; bpm = st["bpm"].num(124); swing = float(st["swing"].num()); pump = float(st["snd"]["sc"].num(.5));
+    const auto& st = j["style"]; bpm = st["bpm"].num(124); swing = float(st["swing"].num()); pump = float(st["snd"]["sc"].num(.5)); for (int l = 0; l < NLANES; ++l) mixDb[size_t(l)] = float(j["mix"][laneName(l)].num(0));
     static const std::map<std::string, int> SY { { "ride909", RIDE }, { "shaker", SHAKER }, { "rattle", TAMB }, { "rim909", RIM } };
     for (int l = 0; l < NLANES; ++l) {
       auto u = size_t(l); if (l >= NDRUM) { loadNotes(j, l); continue; } lane[u].vol = float(j["lanes"][laneName(l)]["vol"].num(.5)); pat[u].clear();
@@ -27,7 +28,7 @@ public:
         Pattern q; q.len = int(p["len"].num(16)); q.name = p["name"].s; if (p["syn"].t == Json::Str) { auto s = SY.find(p["syn"].s); q.syn = s == SY.end() ? RIM : s->second; } else if (l == PERC) q.syn = RIDE;
         for (const auto& d : p["data"].a) {
           Note n { float(d.t == Json::Num ? d.n : d[0].num()), 1, 1, 0 };
-          if (l == TOM) { auto key = std::to_string(int(d[1].num())); const auto& mp = st["snd"]["tom"]["map"][key]; n.freq = float(mp.num(d[1].num())); n.vel = float(d[2].num(1)); } else if (d.t == Json::Arr) n.vel = float(d[1].num(1));
+          if (l == TOM) { auto key = std::to_string(int(d[1].num())); const auto& mp = st["snd"]["tom"]["map"][key]; n.freq = float(mp.num(d[1].num())); n.vel = float(d[2].num(1)); } else if (d.t == Json::Arr) { n.vel = float(d[1].num(1)); n.freq = float(d[2].num(-1)) + 1; } // Perc: 3º número = instrumento
           q.n.push_back(n);
         }
         pat[u].push_back(std::move(q));
@@ -36,14 +37,14 @@ public:
   }
   void loadNotes(const Json& j, int l) {
     auto u = size_t(l); const auto& st = j["style"]; lane[u].vol = float(j["lanes"][laneName(l)]["vol"].num(.5)); pat[u].clear();
-    static const std::map<std::string, int> SY[7] = { { { "organ", S_ORGB }, { "saw", S_SAWB }, { "pluck", S_PLKB } }, {}, { { "m1", S_M1 }, { "piano", S_PIANO }, { "dub", S_DUB }, { "keys", S_KEYS } }, { { "strings", S_STR }, { "warm", S_WARM }, { "choir", S_CHOIR }, { "swell", S_SWELL } }, { { "pluck", S_PLUCK }, { "bell", S_BELL } }, { { "vchop", S_VCHOP }, { "pluck", S_LPLUCK }, { "fm", S_FM }, { "go", S_GO } }, {} };
+    static const std::map<std::string, int> SY[7] = { { { "organ", S_ORGB }, { "saw", S_SAWB }, { "pluck", S_PLKB }, { "moog", S_MOOG }, { "donk", S_DONK } }, {}, { { "m1", S_M1 }, { "piano", S_PIANO }, { "dub", S_DUB }, { "keys", S_KEYS }, { "super", S_SUPER }, { "orgl", S_ORGL } }, { { "strings", S_STR }, { "warm", S_WARM }, { "choir", S_CHOIR }, { "swell", S_SWELL }, { "juno", S_JUNO } }, { { "pluck", S_PLUCK }, { "bell", S_BELL } }, { { "vchop", S_VCHOP }, { "pluck", S_LPLUCK }, { "fm", S_FM }, { "go", S_GO }, { "soul", S_SOUL }, { "orgl", S_ORGL } }, {} };
     static const int DEF[7] = { S_ORGB, S_SUB, S_M1, S_STR, S_PLUCK, S_VCHOP, S_RISER };
     for (const auto& p : st["p"][laneName(l)].a) {
       Pattern q; q.len = int(p["len"].num(16)); q.name = p["name"].s; std::string sn = p["syn"].t == Json::Str ? p["syn"].s : st["snd"][laneName(l)]["type"].s; auto& mp = SY[l - NDRUM]; auto it = mp.find(sn); q.syn = it == mp.end() ? DEF[l - NDRUM] : it->second;
       for (const auto& d : p["data"].a) {
         if (l == FX) { q.n.push_back({ float(d[0].num()), float(q.len) - float(d[0].num()), float(d[2].num(1)), float(d[1].num()) }); continue; }
         if (d[1].t == Json::Arr) { int c = int(d[1].a.size()); for (int i = 0; i < c; ++i) q.n.push_back({ float(d[0].num()), float(d[2].num(1)), 1, float(d[1][size_t(i)].num()), i, c }); }
-        else q.n.push_back({ float(d[0].num()), float(d[2].num(1)), float(d[3].num(1)), float(d[1].num()) });
+        else q.n.push_back({ float(d[0].num()), float(d[2].num(1)), float(d[3].num(1)), float(d[1].num()), 0, 1, int(d[4].num()) });
       }
       pat[u].push_back(std::move(q));
     }
@@ -51,7 +52,7 @@ public:
   void prepare(const Kit& kk, float s, uint32_t seed = 20261130) {
     k = kk; sr = s; rng = { seed | 1 }; drums.init(k, sr, &smp, seed * 3 + 7); syn.init(sr, &smp, seed * 5 + 11); for (auto& c : cho) c.init(); for (auto& e : ech) { e.init(sr); e.len = float(60 / bpm * .75 * sr); } hall.init(sr, 1.9f, 2.1f, 4200, .022f); sglue.init(sr, -20, 1.6f, .03f, .18f, 0); now = 0; qn = 0; playing = false; meter = {};
     for (auto& l : lane) { l.g.time(.006f, sr); l.g.snap(l.vol); l.active = -1; l.queued = -2; }
-    for (size_t i = 0; i < NDRUM; ++i) trim[i] = i == PERC ? 1 : db(k.trim[i]);
+    for (size_t i = 0; i < NDRUM; ++i) trim[i] = (i == PERC ? 1 : db(k.trim[i])) * db(mixDb[i]); for (size_t i = NDRUM; i < NLANES; ++i) strim[i] = db(mixDb[i]);
     room.init(sr, k.mix.rt, k.mix.size, k.mix.damp, k.mix.pre); glue.init(sr, k.mix.thr, k.mix.ratio, k.mix.atk, k.mix.rel, k.mix.make); lim.init(sr, .965f); lim.minGain = 1; satL = satR = Sat(); mv.time(.02f, sr); mv.snap(opt.master); dk = dt = 1; duckUntil = 0; dcL = dcR = {}; dcL.set(22, .7f, sr); dcR.set(22, .7f, sr);
   }
   bool push(Cmd c) { uint32_t w = cw.load(std::memory_order_relaxed), n = (w + 1) % CN; if (n == cr.load(std::memory_order_acquire)) { dropped++; return false; } cq[w] = c; cw.store(n, std::memory_order_release); return true; }
@@ -62,7 +63,7 @@ public:
 
 private:
   static constexpr uint32_t CN = 512; std::array<Cmd, CN> cq {}; std::atomic<uint32_t> cr { 0 }, cw { 0 };
-  struct Ev { int64_t at; Hit h; Tone t; bool tone = false; }; std::array<Ev, QN> q {}; int qn = 0; Rng rng; Room room, hall; Glue glue, sglue; std::array<Chorus, 3> cho; std::array<Echo, 2> ech; Limiter lim; Sat satL, satR; Svf dcL, dcR; Smooth mv; std::array<float, NDRUM> trim {};
+  struct Ev { int64_t at; Hit h; Tone t; bool tone = false; }; std::array<Ev, QN> q {}; int qn = 0; Rng rng; Room room, hall; Glue glue, sglue; std::array<Chorus, 3> cho; std::array<Echo, 3> ech; Limiter lim; Sat satL, satR; Svf dcL, dcR; Smooth mv; std::array<float, NDRUM> trim {};
   float pump = .5f, dk = 1, dt = 1, dkk = 0; int64_t duckUntil = 0; float relK = 0; alignas(16) float bl[256], br[256];
   static constexpr float AHEAD = .012f; // o que está a menos disto já tem hora marcada: a variação de tempo pode adiantar a nota
 
@@ -104,7 +105,7 @@ private:
     for (int i = 0; i < NDRUM; ++i) {
       const Pattern* p = cur(i, lane[size_t(i)].active); if (!p) continue; int pos = (bar * 16 + step) % p->len;
       for (const auto& nt : p->n) if (int(nt.pos) == pos) {
-        Hit h; h.lane = i; h.vel = nt.vel; h.freq = nt.freq; h.syn = p->syn; h.pos = step; double at = base + (nt.pos - float(pos)) * sd;
+        Hit h; h.lane = i; h.vel = nt.vel; h.freq = nt.freq; h.syn = i == PERC && nt.freq > 0 ? int(nt.freq) - 1 : p->syn; h.pos = step; double at = base + (nt.pos - float(pos)) * sd;
         if (opt.human) {
           // execução: cada linha tem o seu jeito. O bumbo quase não sai do lugar; palmas e caixa chegam um pouco depois;
           // pratos e percussão andam mais. E o acento de cada lugar do compasso dá o balanço.
@@ -121,12 +122,13 @@ private:
   }
   // notas dos sintetizadores: cada linha com o seu jeito de tocar. Acordes não caem juntos: a mão abre o acorde em poucos ms.
   void notes(double sd, double base) {
+    syn.phrase = float((bar % 4) * 16 + step) / 64.f;
     static const float T[7] = { .6f, .3f, 1.6f, 5, 1.2f, 2.2f, 0 }, LT[7] = { .4f, 0, .8f, 0, .3f, 1.5f, 0 }, V[7] = { .07f, .02f, .06f, .05f, .12f, .09f, .03f };
     static const float AC[4] = { 1, .88f, .97f, .90f };
     for (int l = NDRUM; l < NLANES; ++l) {
       const Pattern* p = cur(l, lane[size_t(l)].active); if (!p) continue; int pos = (bar * 16 + step) % p->len, k = l - NDRUM; float cv = 1, ct = 0;
       for (const auto& nt : p->n) if (int(nt.pos) == pos) {
-        Tone h; h.lane = l; h.syn = p->syn; h.idx = nt.idx; h.count = nt.count; h.note = nt.freq; h.vel = nt.vel; h.step = bar * 16 + step; h.dur = float(nt.dur * sd / sr); double at = base + (nt.pos - float(pos)) * sd;
+        Tone h; h.lane = l; h.syn = p->syn; h.idx = nt.idx; h.count = nt.count; h.note = nt.freq; h.vel = nt.vel; h.slide = nt.slide; h.step = bar * 16 + step; h.dur = float(nt.dur * sd / sr); double at = base + (nt.pos - float(pos)) * sd;
         if (l == FX) { int c = int(nt.freq); h.syn = c == 1 ? S_RISER : c == 2 ? S_DOWN : c == 3 ? S_IMPACT : S_REV; h.note = 60; h.dur = std::max(.3f, h.dur); at += double(syn.startDelay(h)) * sr; }
         if (opt.human && l != FX) {
           if (nt.idx == 0) { cv = 1 + rng.gauss() * V[k]; ct = clampf(rng.gauss(), -2, 2) * T[k] * .5f + LT[k]; }
@@ -158,8 +160,8 @@ private:
     static const float CH[7] = { 0, 0, .28f, .5f, .22f, 0, 0 }, HALL[7] = { .02f, 0, .16f, .30f, .24f, .26f, .28f }; const float et = float(60 / bpm * .75 * sr);
     for (int l = NDRUM; l < NLANES; ++l) {
       int z = l - NDRUM; auto& s = lane[size_t(l)]; float xl[256], xr[256]; for (int i = 0; i < n; ++i) bl[i] = br[i] = xl[i] = xr[i] = 0; syn.render(l, bl, br, xl, xr, n);
-      int c = l == CHORD ? 0 : l == PAD ? 1 : l == ARP ? 2 : -1, e = l == CHORD ? 0 : l == LEAD ? 1 : -1; float pk = s.peak * .9995f;
-      for (int i = 0; i < n; ++i) { if (c >= 0) cho[size_t(c)].run(bl[i], br[i], sr, CH[z]); float ex = 0, ey = 0; if (e >= 0) ech[size_t(e)].run(xl[i], xr[i], ex, ey, et); float g = s.g.next(), a = (bl[i] + ex) * g, b = (br[i] + ey) * g; ml[i] += a; mr[i] += b; if (opt.bus) hs[i] += (a + b) * .5f * HALL[z]; pk = std::max(pk, std::max(std::fabs(a), std::fabs(b))); } s.peak = pk;
+      int c = l == CHORD ? 0 : l == PAD ? 1 : l == ARP ? 2 : -1, e = l == CHORD ? 0 : l == LEAD ? 1 : l == ARP ? 2 : -1; float pk = s.peak * .9995f;
+      for (int i = 0; i < n; ++i) { if (c >= 0) cho[size_t(c)].run(bl[i], br[i], sr, CH[z]); float ex = 0, ey = 0; if (e >= 0) ech[size_t(e)].run(xl[i], xr[i], ex, ey, et); float g = s.g.next() * strim[size_t(l)], a = (bl[i] + ex) * g, b = (br[i] + ey) * g; ml[i] += a; mr[i] += b; if (opt.bus) hs[i] += (a + b) * .5f * HALL[z]; pk = std::max(pk, std::max(std::fabs(a), std::fabs(b))); } s.peak = pk;
     }
     const float drv = k.mix.drive, inv = 1 / drv;
     for (int i = 0; i < n; ++i) {

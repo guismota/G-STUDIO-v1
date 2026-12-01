@@ -36,7 +36,7 @@ struct Reader { // toca um trecho gravado em qualquer velocidade
   void next(float& l, float& q) { if (done()) { l = q = 0; return; } size_t i = size_t(p); float f = float(p - double(i)); l = a->L[i] + f * (a->L[i + 1] - a->L[i]); q = a->R[i] + f * (a->R[i + 1] - a->R[i]); p += r; }
 };
 struct Hit { int lane = 0; float vel = 1, freq = 0; int syn = 0, pos = 0; };
-enum Syn { RIDE, SHAKER, TAMB, RIM };
+enum Syn { RIDE, SHAKER, TAMB, RIM, CONGA_HI, CONGA_MID, CONGA_LO, BONGO_HI, BONGO_LO, CONGA_MUTE, NPERC };
 
 struct DrumVoice {
   bool on = false; int t = 0, end = 0, lane = 0, syn = 0; float amp = 1, fade = 1, fk = 0, pl = 1, pr = 1;
@@ -90,7 +90,7 @@ public:
       case TOM: {
         x.f = h.freq * (1 + .006f * G() + .004f * d); x.e1.set(k.tom.bend * (.8f + .2f * hard), .11f, sr); float dec = k.tom.dec * (1 + .05f * G()) * std::pow(130.f / std::max(60.f, h.freq), .3f); x.e2.set(1, dec * 1.25f, sr); x.e3.set(k.tom.over * hard * (1 + .2f * G()), dec * .4f, sr); x.e4.set(k.tom.skin * hard * (1 + .15f * G()), .035f, sr); x.s1.set(1500 * (1 + .1f * G()), .7f, sr);
         pan(x, h.freq > 160 ? -.35f : h.freq > 120 ? 0 : .35f); x.end = int(dec * 1.4f * sr); break; }
-      default: x.syn = h.syn; x.amp *= db(k.trim[size_t(PERC + clampf(float(h.syn), 0, 3))]); perc(x, h, hard, d); last[PERC] = h.pos;
+      default: x.syn = h.syn; x.amp *= db(h.syn < 4 ? k.trim[size_t(PERC + h.syn)] : -3.f); perc(x, h, hard, d); last[PERC] = h.pos;
     }
   }
   void render(int lane, float* L, float* R, int n) { for (auto& x : v[lane]) if (x.on) voice(x, L, R, n); }
@@ -99,6 +99,9 @@ private:
   void perc(DrumVoice& x, const Hit& h, float hard, float d) {
     auto G = [this] { return rng.gauss(); };
     if (x.syn == RIDE) { for (auto& o : v[PERC]) if (&o != &x && o.syn == RIDE) o.cut(.5f, sr); pickTwo(x, ride, 1, d * .5f); x.e1.set(1, k.perc.rideDec * (1 + .08f * G()), sr); x.f = 4100 * (1 + .01f * G()); x.e2.set(k.perc.ping * hard * (1 + .15f * G()), .30f, sr); x.s1.set(9000 + 5000 * (hard - .7f) + 600 * G(), .7f, sr); x.s2.set(9000 + 5000 * (hard - .7f), .7f, sr); if (k.perc.rideSmp > 0) x.rc.start(smp->get("ride"), 1 + .02f * G(), sr); x.end = int(k.perc.rideDec * 1.1f * sr); }
+    else if (x.syn >= CONGA_HI) { // percussão gravada (CC0): afinação, força e brilho mudam a cada toque
+      static const char* N[] = { "conga_hi", "conga_mid", "conga_lo", "bongo_hi", "bongo_lo", "conga_hi" }; static const float RT[] = { .966f, 1.07f, .95f, .953f, 1, 1.09f }, PN[] = { -.28f, .1f, .34f, .42f, .22f, -.28f }; int z = x.syn - CONGA_HI;
+      x.ra.start(smp->get(N[z]), RT[z] * (1 + .008f * G() + .012f * (hard - .8f)), sr, 20 * rng.uni()); x.e1.set(1, x.syn == CONGA_MUTE ? .11f : 1.4f, sr); float lp = 2200 + 8500 * hard * hard + 400 * G(); x.s1.set(lp, .7f, sr); x.s2.set(90, .7f, sr); pan(x, PN[z] + .04f * G()); x.end = int(.75f * sr); }
     else if (x.syn == SHAKER) { bool fwd = hard > .75f; x.f = (fwd ? .020f : .030f) * (1 + .2f * G()); x.e1.set(1, (fwd ? .085f : .06f) * (1 + .12f * G()), sr); x.mix = .35f + .25f * rng.uni(); x.s1.set(k.perc.shakeF * (fwd ? 1.04f : .92f) * (1 + .05f * G()), k.perc.shakeQ, sr); x.s2.set(k.perc.shakeF * 1.55f, 1.2f, sr); x.end = int(.2f * sr); }
     else if (x.syn == TAMB) { x.nb = 4; float at = 0; for (int i = 0; i < 4; ++i) { auto u = size_t(i); x.bt[u] = int(at * sr); x.ba[u] = (1 - .2f * float(i)) * (1 + .25f * G()); at += .010f + .007f * rng.uni(); } pickTwo(x, jing, 1, d); x.rc.start(&jing.v[size_t(rng.upto(Metal::NV))], 1.12f + .03f * G(), sr); x.e1.set(0, .09f, sr); x.s1.set(4200, .7f, sr); x.s2.set(4200, .7f, sr); x.end = int(.25f * sr); }
     else { x.f = 480 * (1 + .012f * G()); x.mix = 1720 * (1 + .012f * G()); x.e1.set(.8f, .05f * (1 + .1f * G()), sr); x.e2.set(.6f * hard, .035f * (1 + .1f * G()), sr); x.e3.set(.5f * hard * (1 + .2f * G()), .012f, sr); x.s1.set(3800 * (1 + .1f * G()), .7f, sr); x.end = int(.12f * sr); }
@@ -140,6 +143,7 @@ private:
             float a, b, c, d; x.ra.next(a, b); x.rb.next(c, d); float m = x.mix, e = x.e1.next(); x.ph += w * x.f; if (x.ph > TAU) x.ph -= TAU; float pg = std::sin(x.ph + .6f * std::sin(x.ph * 1.0f)) * x.e2.next();
             l = a * m + c * (1 - m); r = b * m + d * (1 - m); if (x.rc.a) { float p, q; x.rc.next(p, q); l = l * (1 - .6f * k.perc.rideSmp) + p * k.perc.rideSmp; r = r * (1 - .6f * k.perc.rideSmp) + q * k.perc.rideSmp; }
             x.s1.run(l * e + pg); x.s2.run(r * e + pg); l = x.s1.lp * x.amp; r = x.s2.lp * x.amp;
+          } else if (x.syn >= CONGA_HI) { float a, b; x.ra.next(a, b); x.s1.run(a); x.s2.run(x.s1.lp); l = r = x.s2.hp * x.e1.next() * x.amp; if (x.ra.done()) x.end = std::min(x.end, x.t + 2);
           } else if (x.syn == SHAKER) {
             float at = x.f * sr, e = x.t < at ? std::pow(float(x.t) / at, 1.6f) : x.e1.next(), c = x.rng.bi(); if (x.rng.uni() > x.mix) c *= .35f; x.s1.run(c); x.s2.run(c); l = (x.s1.bp + .4f * x.s2.bp) * e * x.amp; r = (x.s1.bp + .25f * x.s2.bp) * e * x.amp;
           } else if (x.syn == TAMB) {
@@ -150,7 +154,7 @@ private:
           }
       }
       if (x.fk > 0) { x.fade -= x.fk; if (x.fade <= 0) { x.on = false; return; } }
-      float tail = x.end - x.t < 480 ? float(x.end - x.t) / 480.f : 1.f;
+      float tail = x.syn < CONGA_HI && x.end - x.t < 480 ? float(x.end - x.t) / 480.f : 1.f;
       L[i] += l * x.pl * x.fade * tail; R[i] += r * x.pr * x.fade * tail;
       if (++x.t >= x.end) { x.on = false; return; }
     }

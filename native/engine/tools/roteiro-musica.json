@@ -1,0 +1,27 @@
+{
+ "bpm": 124,
+ "jobs": {
+  "soul": [
+   {"bars":4,"lanes":{"kick":0,"hat":3,"perc":1}},
+   {"bars":4,"lanes":{"kick":0,"hat":3,"perc":0,"bass":0,"clap":0}},
+   {"bars":8,"lanes":{"kick":0,"clap":0,"snare":0,"hat":0,"ohat":0,"perc":0,"bass":0,"chord":0}},
+   {"bars":8,"lanes":{"kick":1,"clap":1,"snare":0,"hat":0,"ohat":0,"perc":0,"bass":1,"chord":0,"pad":0,"lead":1}},
+   {"bars":4,"lanes":{"perc":2,"bass":3,"chord":3,"pad":1,"lead":2,"fx":2}},
+   {"bars":4,"lanes":{"kick":3,"snare":2,"perc":2,"chord":0,"pad":3,"lead":0,"fx":0}},
+   {"bars":8,"lanes":{"kick":1,"clap":1,"snare":0,"hat":2,"ohat":1,"tom":0,"perc":0,"bass":1,"chord":0,"pad":0,"arp":0,"lead":1,"fx":1}},
+   {"bars":4,"lanes":{"kick":2,"clap":2,"snare":3,"hat":2,"ohat":1,"perc":3,"bass":1,"chord":1,"arp":0,"lead":0}},
+   {"bars":4,"lanes":{"kick":0,"hat":0,"perc":0,"bass":0,"chord":3}}
+  ],
+  "club": [
+   {"bars":4,"lanes":{"kick":0,"hat":0,"perc":1}},
+   {"bars":4,"lanes":{"kick":0,"hat":0,"ohat":0,"perc":0,"bass":0}},
+   {"bars":8,"lanes":{"kick":0,"clap":0,"snare":0,"hat":0,"ohat":0,"perc":0,"bass":0,"chord":0}},
+   {"bars":8,"lanes":{"kick":1,"clap":1,"snare":0,"hat":0,"ohat":0,"tom":0,"perc":2,"bass":0,"chord":0,"pad":0,"lead":0}},
+   {"bars":4,"lanes":{"perc":1,"bass":3,"pad":0,"chord":2,"arp":1,"lead":1,"fx":2}},
+   {"bars":4,"lanes":{"kick":3,"snare":2,"clap":3,"pad":3,"arp":3,"lead":3,"fx":0}},
+   {"bars":8,"lanes":{"kick":1,"clap":1,"snare":0,"hat":2,"ohat":0,"tom":0,"perc":3,"bass":0,"chord":0,"pad":0,"arp":0,"lead":0,"fx":1}},
+   {"bars":4,"lanes":{"kick":2,"clap":1,"snare":3,"hat":2,"ohat":1,"tom":0,"perc":3,"bass":1,"chord":3,"arp":0,"lead":1}},
+   {"bars":4,"lanes":{"kick":0,"hat":0,"ohat":0,"perc":0,"bass":0}}
+  ]
+ }
+}

@@ -21,3 +21,5 @@ par arp0 "41 Arp Up" .6:-18; par arp3 "42 Arp Sparkle" .6:-18
 par lead0 "51 Vocal Diva" .6:-18; par lead1 "52 Vocal Hook" .6:-18; par lead2 "53 Vocal Bell" .6:-18; par lead3 "54 Vocal Lets go" .6:-18
 par fx0 "61 FX Riser" .6:-18; par fx1 "62 FX Impact" .6:-18; par fx2 "63 FX Down" .6:-18; par fx3 "64 FX Reverse" .6:-18
 echo "pronto: $OUT"
+# House novo (duas direções): native/engine/data/house-novo.mjs
+for i in soul club; do node native/engine/data/house-novo.mjs $i > $W/$i.json; $W/motor musica $W/$i.json $T/roteiro-musica.json public/smp $i "$OUT/House $i.wav"; done
