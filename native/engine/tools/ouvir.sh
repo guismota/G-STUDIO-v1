@@ -12,6 +12,6 @@ node $T/atual.mjs $W/atual
 rm -rf $W/novo; $W/motor gera $W/house.json $T/roteiros.json public/smp $W/novo > $W/niveis.txt
 for j in groove kick clap snare hat ohat tom ride shaker tamb rim; do
   v=.6:-18; [ $j = groove ] && v=1:-12
-  $W/motor monta "$OUT/$j - atual, A, B, C, D.wav" $v $W/atual/$j.wav $W/novo/$j-A.wav $W/novo/$j-B.wav $W/novo/$j-C.wav $W/novo/$j-D.wav > /dev/null
+  $W/motor monta "$OUT/$j - atual, A, B, C, D, E, F.wav" $v $W/atual/$j.wav $W/novo/$j-A.wav $W/novo/$j-B.wav $W/novo/$j-C.wav $W/novo/$j-D.wav $W/novo/$j-E.wav $W/novo/$j-F.wav > /dev/null
 done
 echo "pronto: $OUT"

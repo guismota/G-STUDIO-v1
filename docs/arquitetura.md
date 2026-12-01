@@ -124,7 +124,7 @@ O app é feito de duas partes que só conversam por mensagens: as **telas** (HTM
 
 Fica em `native/engine/`, em C++ puro (sem JUCE, sem placa de som). Ainda não entra no app nem muda a versão.
 - `src/engine.h`: relógio por posição na música, linhas, fila, volume, mudo, solo, Pump, sala, compressor de grupo, saturação e limitador. `process()` não reserva memória; comandos chegam por `push()`.
-- `src/drums.h` e `src/kits.h`: as 7 linhas de bateria e as versões para escolher (A clássica, B quente, C moderna, D = A com B). `src/dsp.h`: filtros, saturação, sala, limitador.
+- `src/drums.h` e `src/kits.h`: as 7 linhas de bateria e as versões para escolher (A clássica, B quente, C moderna, D = A com B, E e F = D com o Kick mais limpo). `src/dsp.h`: filtros, saturação, sala, limitador.
 - `tools/genre-json.mjs`: gera o JSON do gênero a partir de `src/genres/` (que continua sendo a fonte). `tools/atual.mjs`: grava em WAV o motor de JavaScript, num contexto de áudio que não usa a placa de som. `tools/motor.cpp`: gera, mede, calibra e confere.
 - `sh native/engine/tools/ouvir.sh <pasta>`: faz tudo e deixa os WAVs de comparação na pasta.
 - Variação: só na execução (força, hora, timbre); as notas dos loops e o que os pads mostram não mudam. O sorteio é repetível.
