@@ -1,4 +1,4 @@
-// As três versões da bateria do House (parada 1): A clássica, B quente, C moderna. Só números; o som é feito em drums.h.
+// As versões da bateria do House (parada 1): A clássica, B quente, C moderna, D (A com B). Só números; o som é feito em drums.h.
 #pragma once
 #include <array>
 namespace gs {
@@ -17,8 +17,9 @@ struct Kit {
   struct { std::array<float, NDRUM> send, pan; float rt, size, damp, pre, room, thr, ratio, atk, rel, make, drive; } mix;
   std::array<float, NDRUM + 3> trim; // dB, para cada som ficar no volume do motor atual (6 a 9: condução, chocalho, pandeiro, aro)
 };
+constexpr int NKITS = 4;
 inline const Kit& kit(int i) {
-  static const Kit K[3] = {
+  static const Kit K[NKITS] = {
     { "A", "Classica",
       { 50, 235, 88, .030f, .0045f, .045f, .42f, 1.5f, .05f, .55f, 3400, .25f },
       { 8600, 1.15f, .70f, 1.1f, 6200, 11000, 6500, .055f, .42f, .25f, 0, .5f },
@@ -46,6 +47,15 @@ inline const Kit& kit(int i) {
       { 1.5f, .06f, .7f, .4f, 0, true },
       { { { 0, .34f, .24f, .07f, .12f, .22f, .16f } }, { { 0, 0, 0, .18f, -.18f, 0, -.25f } }, .35f, .65f, 9000, .012f, .6f, -18, 2.6f, .012f, .10f, 1.8f, 1.1f },
       { { 3.1f, -1.4f, 2.5f, -0.1f, -2.2f, -4.6f, -8.1f, -9.5f, -18.0f, -8.5f } } },
+    { "D", "A com B", // o dono gostou da A e da B: bumbo e pratos da A, palmas, sala e soltura mais perto da B
+      { 48, 222, 84, .034f, .005f, .050f, .46f, 1.9f, .10f, .48f, 3000, .34f },
+      { 8000, 1.2f, .74f, 1.05f, 5600, 10600, 6300, .060f, .42f, .32f, .30f, .40f },
+      { 1120, 1.1f, 2250, .27f, 4, .0115f, .0020f, .22f, .45f, .35f, .5f, 1.6f },
+      { 180, 315, .52f, .145f, .185f, 1080, 9000, .85f, .75f, 1.65f },
+      { .68f, .40f, .24f, .20f, 1.55f }, { 6600, 1.7f, .08f, .45f, 6000, .9f, 1.9f },
+      { 3.2f, .09f, .75f, .8f, 2.2f, true },
+      { { { .03f, .37f, .28f, .09f, .14f, .27f, .18f } }, { { 0, .03f, -.08f, .16f, .14f, -.15f, -.25f } }, .60f, 1.0f, 5200, .008f, .62f, -17.5f, 2.0f, .025f, .17f, 1.3f, 1.0f },
+      { { 2.0f, 2.3f, 1.4f, -0.5f, -1.4f, -4.8f, -6.7f, -7.7f, -17.7f, -6.9f } } },
   };
   return K[i];
 }

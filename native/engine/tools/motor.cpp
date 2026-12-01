@@ -1,5 +1,5 @@
 // Programa de console do motor (parte B): gera WAV, mede e compara. Nunca toca som.
-//   motor gera   <house.json> <roteiros.json> <pasta smp> <saída> [A|B|C]   gera os WAVs dos roteiros
+//   motor gera   <house.json> <roteiros.json> <pasta smp> <saída> [A|B|C|D]   gera os WAVs dos roteiros
 //   motor mede   <a.wav> [...]                                             pico, volume percebido e faixas
 //   motor confere <house.json> <pasta smp>                                 relógio, variação, mudo, limites e custo
 //   motor monta  <saída.wav> <silêncio em s>[:volume LUFS] <a.wav> [...]   junta vários, com o volume equilibrado
@@ -46,12 +46,12 @@ int main(int c, char** v) try {
   std::string m = c > 1 ? v[1] : "";
   if (m == "gera" && c >= 6) {
     Engine e; e.load(Json::parse(slurp(v[2]))); auto R = Json::parse(slurp(v[3])); loadSmp(e, v[4]); std::filesystem::create_directories(v[5]);
-    for (int i = 0; i < 3; ++i) { const Kit& k = kit(i); if (c > 6 && k.id != std::string(v[6])) continue; for (auto& [job, secs] : R["jobs"].o) { auto a = renderJob(e, secs, R["bpm"].num(124), k); std::string f = std::string(v[5]) + "/" + job + "-" + k.id + ".wav"; writeWav24(f, a); printf("%-12s limitador %.1f dB  ", (job + "-" + k.id).c_str(), 20 * std::log10(e.limiterGain())); measure("", a); } }
+    for (int i = 0; i < NKITS; ++i) { const Kit& k = kit(i); if (c > 6 && k.id != std::string(v[6])) continue; for (auto& [job, secs] : R["jobs"].o) { auto a = renderJob(e, secs, R["bpm"].num(124), k); std::string f = std::string(v[5]) + "/" + job + "-" + k.id + ".wav"; writeWav24(f, a); printf("%-12s limitador %.1f dB  ", (job + "-" + k.id).c_str(), 20 * std::log10(e.limiterGain())); measure("", a); } }
     return 0;
   }
   if (m == "calibra" && c >= 6) { // acha o volume de cada som que iguala o do motor atual (pasta v[5] com os WAVs dele)
     Engine e; e.load(Json::parse(slurp(v[2]))); auto R = Json::parse(slurp(v[3])); loadSmp(e, v[4]); const char* J[] = { "kick", "clap", "snare", "hat", "ohat", "tom", "ride", "shaker", "tamb", "rim" };
-    for (int i = 0; i < 3; ++i) { Kit k = kit(i); std::string o = std::string(k.id) + " { {"; for (size_t j = 0; j < 10; ++j) { Audio ref; if (!readWav(std::string(v[5]) + "/" + J[j] + ".wav", ref)) throw std::runtime_error("falta referência"); double lr = loud(ref), df = 0; for (int z = 0; z < 6; ++z) { df = lr - loud(renderJob(e, R["jobs"][J[j]], R["bpm"].num(124), k)); k.trim[j] += float(df); } char s[32]; snprintf(s, 32, "%s %.1ff", j ? "," : "", double(k.trim[j])); o += s; if (std::fabs(df) > .5) printf("(%s %s: sobrou %.1f dB)\n", k.id, J[j], df); } printf("%s } }\n", o.c_str()); }
+    for (int i = 0; i < NKITS; ++i) { Kit k = kit(i); std::string o = std::string(k.id) + " { {"; for (size_t j = 0; j < 10; ++j) { Audio ref; if (!readWav(std::string(v[5]) + "/" + J[j] + ".wav", ref)) throw std::runtime_error("falta referência"); double lr = loud(ref), df = 0; for (int z = 0; z < 6; ++z) { df = lr - loud(renderJob(e, R["jobs"][J[j]], R["bpm"].num(124), k)); k.trim[j] += float(df); } char s[32]; snprintf(s, 32, "%s %.1ff", j ? "," : "", double(k.trim[j])); o += s; if (std::fabs(df) > .5) printf("(%s %s: sobrou %.1f dB)\n", k.id, J[j], df); } printf("%s } }\n", o.c_str()); }
     return 0;
   }
   if (m == "mede") { for (int i = 2; i < c; ++i) { Audio a; if (!readWav(v[i], a)) { printf("não li %s\n", v[i]); continue; } measure(std::filesystem::path(v[i]).filename().c_str(), a); } return 0; }
@@ -62,7 +62,7 @@ int main(int c, char** v) try {
   }
   if (m == "confere" && c >= 4) {
     int bad = 0; auto ok = [&](bool b, const char* t, const std::string& d) { printf("%s  %s: %s\n", b ? "ok   " : "FALHA", t, d.c_str()); bad += !b; }; char s[256]; auto J = Json::parse(slurp(v[2]));
-    for (int ki = 0; ki < 3; ++ki) {
+    for (int ki = 0; ki < NKITS; ++ki) {
       const Kit& k = kit(ki); printf("--- %s %s\n", k.id, k.name); Engine e; e.load(J); loadSmp(e, v[3]);
       // relógio: sem variação, cada batida tem que cair no lugar exato (Kick, 64 tempos)
       e.opt.human = false; e.opt.bus = false; e.prepare(k, 48000); e.push({ Cmd::SetClip, KICK, 0 }); e.push({ Cmd::Play }); std::vector<float> L(48000 * 33), R(L.size()); std::vector<double> on; int was = 0;
