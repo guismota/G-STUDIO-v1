@@ -16,10 +16,16 @@ struct Metal {
     for (int i = 0; i < modes; ++i) { float u = (float(i) + base.uni()) / float(modes), fr = 1800.f * std::pow(16500.f / 1800.f, u), x = std::log2(fr / fc) / bw; f.push_back(fr); sh.push_back(std::exp(-x * x) + .10f); }
     for (int k = 0; k < NV; ++k) {
       Rng r { seed * 31 + uint32_t(k) * 7919u + 1 }; auto& a = v[size_t(k)]; size_t n = size_t(sec * sr); a.sr = sr; a.L.assign(n, 0); a.R.assign(n, 0);
-      for (size_t m = 0; m < f.size(); ++m) {
-        float fr = f[m] * (1 + r.bi() * .0012f), amp = sh[m] * (.35f + std::fabs(r.gauss())), tau = tHi * std::pow(fc / fr, .55f) * (.55f + .9f * r.uni()), dk = std::exp(-6.9f / (tau * sec * sr)), pan = r.bi() * width, pl = std::sqrt(.5f * (1 - pan)), pr = std::sqrt(.5f * (1 + pan));
-        double c = std::cos(TAU * r.uni()), s = std::sqrt(1 - c * c) * (r.bi() > 0 ? 1 : -1), wc = std::cos(double(TAU) * fr / sr), ws = std::sin(double(TAU) * fr / sr); float e = amp;
-        for (size_t i = 0; i < n; ++i) { float x = float(c) * e; a.L[i] += x * pl; a.R[i] += x * pr; double q = c * wc - s * ws; s = s * wc + c * ws; c = q; e *= dk; }
+      // cada modo do prato é um oscilador que some aos poucos; são calculados de 8 em 8, para o processador aproveitar
+      size_t nm = f.size(); std::vector<double> C(nm), Z(nm), WC(nm), WS(nm); std::vector<float> E(nm), DK(nm), PL(nm), PR(nm);
+      for (size_t m = 0; m < nm; ++m) {
+        float fr = f[m] * (1 + r.bi() * .0012f), amp = sh[m] * (.35f + std::fabs(r.gauss())), tau = tHi * std::pow(fc / fr, .55f) * (.55f + .9f * r.uni()), pan = r.bi() * width; double c = std::cos(TAU * r.uni());
+        DK[m] = std::exp(-6.9f / (tau * sec * sr)); PL[m] = std::sqrt(.5f * (1 - pan)); PR[m] = std::sqrt(.5f * (1 + pan)); C[m] = c; Z[m] = std::sqrt(1 - c * c) * (r.bi() > 0 ? 1 : -1); WC[m] = std::cos(double(TAU) * fr / sr); WS[m] = std::sin(double(TAU) * fr / sr); E[m] = amp;
+      }
+      constexpr size_t B = 8;
+      for (size_t m0 = 0; m0 < nm; m0 += B) {
+        double c[B] {}, z[B] {}, wc[B] {}, ws[B] {}; float e[B] {}, dk[B] {}, pl[B] {}, pr[B] {}; for (size_t j = 0; j < B && m0 + j < nm; ++j) { size_t m = m0 + j; c[j] = C[m]; z[j] = Z[m]; wc[j] = WC[m]; ws[j] = WS[m]; e[j] = E[m]; dk[j] = DK[m]; pl[j] = PL[m]; pr[j] = PR[m]; }
+        for (size_t i = 0; i < n; ++i) { float l = 0, q = 0; for (size_t j = 0; j < B; ++j) { float x = float(c[j]) * e[j]; l += x * pl[j]; q += x * pr[j]; double t = c[j] * wc[j] - z[j] * ws[j]; z[j] = z[j] * wc[j] + c[j] * ws[j]; c[j] = t; e[j] *= dk[j]; } a.L[i] += l; a.R[i] += q; }
       }
       // chiado do prato, filtrado na mesma região, e uma leve distorção que mistura tudo
       Svf hl, hr; hl.set(fc, .6f, sr); hr.set(fc, .6f, sr); float rm = 0; for (size_t i = 0; i < std::min<size_t>(n, 2400); ++i) rm += a.L[i] * a.L[i] + a.R[i] * a.R[i]; rm = std::sqrt(rm / 4800);

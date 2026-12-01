@@ -1,67 +1,112 @@
-// GSFirmeza <pasta dados (house.json)> <pasta smp> <relatorio.txt> <segundos> <tamanho do bloco>
-// O motor roda dentro da chamada da placa de som e calcula tudo, mas a saída entregue é sempre zero. A cada segundo um
-// loop troca por comando, como alguém tocando nos pads. Mede atrasos, silêncios, memória e custo.
+// GSFirmeza: mede o motor na placa de som, entregando SEMPRE silêncio. Mac (sem janela): <club.json> <pasta smp>
+// <relatorio.txt> <segundos> <bloco>. iPad: roda sozinho uma sequência de fases e mostra o relatório na tela.
+// A cada segundo loops trocam por comando, como alguém tocando nos pads. Mede atrasos, silêncios, memória e custo.
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_audio_devices/juce_audio_devices.h>
 #include "../src/engine.h"
 #include <mach/mach.h>
+#include <sys/sysctl.h>
+#include <time.h>
+#if JUCE_IOS
+ #import <Foundation/Foundation.h>
+#endif
 using namespace juce;
 static double footprintMB() { task_vm_info_data_t i; mach_msg_type_number_t n = TASK_VM_INFO_COUNT; return task_info(mach_task_self(), TASK_VM_INFO, (task_info_t) &i, &n) == KERN_SUCCESS ? double(i.phys_footprint) / 1048576. : -1; }
 static double nowS() { return Time::getMillisecondCounterHiRes() * .001; }
+static double cpuS() { timespec t; clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t); return double(t.tv_sec) + double(t.tv_nsec) * 1e-9; }
+static String thermal()
+{
+   #if JUCE_IOS
+    switch ([[NSProcessInfo processInfo] thermalState]) { case NSProcessInfoThermalStateNominal: return "normal"; case NSProcessInfoThermalStateFair: return "morno"; case NSProcessInfoThermalStateSerious: return "quente"; default: return "critico"; }
+   #else
+    return "-";
+   #endif
+}
+static String model() { char b[128] {}; size_t n = sizeof(b); sysctlbyname("hw.machine", b, &n, nullptr, 0); return b; }
 static void loadAll(gs::Engine& e, const String& json, const String& smp)
 {
     e.load(gs::Json::parse(File(json).loadFileAsString().toStdString()));
-    for (auto n : { "clap909", "palma", "hat_c", "hat_o", "ride", "crash", "letsgo", "conga_hi", "conga_mid", "conga_lo", "bongo_hi", "bongo_lo" }) { gs::Audio a; if (gs::readWav(File(smp).getChildFile(String(n) + ".wav").getFullPathName().toStdString(), a)) { float pk = 1e-6f; for (float x : a.L) pk = std::max(pk, std::fabs(x)); for (auto* v : { &a.L, &a.R }) for (float& x : *v) x /= pk; e.smp.m[n] = std::move(a); } }
+    for (auto n : { "clap909", "palma", "hat_c", "hat_o", "ride", "crash", "letsgo", "conga_hi", "conga_mid", "conga_lo", "bongo_hi", "bongo_lo" }) { gs::Audio a; if (! gs::readWav(File(smp).getChildFile(String(n) + ".wav").getFullPathName().toStdString(), a)) continue; float pk = 1e-6f; for (float x : a.L) pk = std::max(pk, std::fabs(x)); for (auto* v : { &a.L, &a.R }) for (float& x : *v) x /= pk; e.smp.m[n] = std::move(a); }
 }
 struct Probe : AudioIODeviceCallback
 {
-    gs::Engine& e; std::vector<float> l = std::vector<float>(8192), r = l; std::atomic<long> calls { 0 }, late { 0 }, gaps { 0 }, mute { 0 }, over50 { 0 }; std::atomic<double> worst { 0 }, total { 0 }, worstGap { 0 }; double sr = 48000, last = 0; long quiet = 0; int size = 0;
+    gs::Engine& e; std::vector<float> l = std::vector<float>(8192), r = l; std::atomic<long> calls { 0 }, late { 0 }, mute { 0 }, over50 { 0 }; std::atomic<double> worst { 0 }, total { 0 }, audio { 0 }, gap { 0 }; double last = 0; std::atomic<int> size { 0 }; double sr = 48000; long quiet = 0;
     Probe(gs::Engine& x) : e(x) {}
-    void audioDeviceAboutToStart(AudioIODevice* d) override { sr = d->getCurrentSampleRate(); last = 0; }
+    void reset() { calls = late = mute = over50 = 0; worst = total = audio = gap = 0.; quiet = 0; last = 0; }
+    void audioDeviceAboutToStart(AudioIODevice* d) override { sr = d->getCurrentSampleRate(); }
     void audioDeviceStopped() override {}
     void audioDeviceIOCallbackWithContext(const float* const*, int, float* const* out, int ch, int n, const AudioIODeviceCallbackContext&) override
     {
-        const double t0 = nowS(), dl = n / sr; size = n;
-        if (last > 0) { const double g = t0 - last; if (g > dl * 2) gaps++; if (g > worstGap) worstGap = g; } last = t0;
-        e.process(l.data(), r.data(), n);
+        const double t0 = nowS(), dl = n / sr; size = n; if (last > 0 && t0 - last > gap) gap = t0 - last; last = t0; e.process(l.data(), r.data(), n);
         float pk = 0; for (int i = 0; i < n; ++i) pk = std::max(pk, std::fabs(l[(size_t) i]));
         quiet = pk < 1e-5f ? quiet + n : 0; if (quiet > sr * .5) mute++; // meio segundo calado com tudo tocando = falha
         for (int c = 0; c < ch; ++c) FloatVectorOperations::clear(out[c], n); // SEMPRE silêncio
-        const double d = nowS() - t0; calls++; total = total + d; if (d > worst) worst = d; if (d > dl) late++; if (d > dl * .5) over50++;
+        const double d = nowS() - t0, f = d / dl; calls++; total = total.load() + d; audio = audio.load() + dl; if (f > worst) worst = f; if (f > 1) late++; if (f > .5) over50++;
     }
 };
+struct Phase { int sec, block; };
+struct View : Component { String t; void parentHierarchyChanged() override { fit(); } void parentSizeChanged() override { fit(); } void fit() { auto b = Desktop::getInstance().getDisplays().getPrimaryDisplay()->totalArea; if (getBounds() != b) setBounds(b); } void paint(Graphics& g) override { g.fillAll(Colours::black); g.setColour(Colours::white); g.setFont(Font(FontOptions(15.f))); AttributedString q; q.append(t, Font(FontOptions(15.f)), Colours::white); q.draw(g, getLocalBounds().toFloat().reduced(30.f, 60.f)); } };
 struct App : JUCEApplication, Timer
 {
     const String getApplicationName() override { return "GSFirmeza"; }
     const String getApplicationVersion() override { return "1"; }
-    gs::Engine e; Probe p { e }; AudioDeviceManager dm; StringArray a; double end = 0, t0 = 0; int k = 0; Array<double> mem; int x0 = 0; Random rnd { 7 }; File rep; bool ios = false;
+    gs::Engine e; Probe p { e }; AudioDeviceManager dm; std::vector<Phase> phases; size_t ph = 0; double t0 = 0; int k = 0, x0 = 0; double m0 = -1; Random rnd { 7 }; File rep; String json, smp, text; std::unique_ptr<View> view;
+    void say(const String& s) { text << s << "\n"; rep.appendText(s + "\n"); Logger::writeToLog(s); if (view) { view->fit(); view->t = text; view->repaint(); } }
     void initialise(const String&) override
     {
-        a = getCommandLineParameterArray();
+        auto a = getCommandLineParameterArray();
        #if JUCE_IOS
-        const auto res = File::getSpecialLocation(File::currentApplicationFile); a = { res.getChildFile("dados/club.json").getFullPathName(), res.getChildFile("dados").getFullPathName(), File::getSpecialLocation(File::userDocumentsDirectory).getChildFile("relatorio.txt").getFullPathName(), "20", "256" };
-       #endif
+        const auto d = File::getSpecialLocation(File::currentApplicationFile).getChildFile("dados"); json = d.getChildFile("club.json").getFullPathName(); smp = d.getFullPathName(); rep = File::getSpecialLocation(File::userDocumentsDirectory).getChildFile("relatorio.txt");
+        phases = { { 60, 256 }, { 60, 128 }, { 30, 64 }, { 120, 128 } }; Desktop::setScreenSaverEnabled(false);
+        view = std::make_unique<View>(); view->addToDesktop(0); view->setBounds(Desktop::getInstance().getDisplays().getPrimaryDisplay()->totalArea); view->setVisible(true);
+       #else
         if (a.size() < 5) { setApplicationReturnValue(2); quit(); return; }
-        rep = File(a[2]); rep.deleteFile(); const double i0 = nowS(); loadAll(e, a[0], a[1]);
-        auto err = dm.initialise(0, 2, nullptr, true); if (err.isNotEmpty() || ! dm.getCurrentAudioDevice()) { rep.replaceWithText("sem placa de som: " + err); quit(); return; }
-        auto s = dm.getAudioDeviceSetup(); s.bufferSize = a[4].getIntValue(); err = dm.setAudioDeviceSetup(s, true);
-        e.prepare(gs::kit(4), (float) dm.getCurrentAudioDevice()->getCurrentSampleRate());
-        for (int l = 0; l < gs::NLANES; ++l) e.push({ gs::Cmd::SetClip, l, 0 }); e.push({ gs::Cmd::Play });
-        rep.appendText("preparo do motor: " + String(nowS() - i0, 2) + " s\n"); dm.addAudioCallback(&p); t0 = nowS(); end = t0 + a[3].getDoubleValue(); x0 = dm.getXRunCount(); startTimer(1000);
+        json = a[0]; smp = a[1]; rep = File(a[2]); phases = { { a[3].getIntValue(), a[4].getIntValue() } };
+       #endif
+        rep.deleteFile(); say("G-STUDIO, medicao do motor em silencio. Deixe esta tela aberta ate aparecer FIM."); say("aparelho " + model() + ", calor " + thermal());
+        Timer::callAfterDelay(500, [this] { begin(); });
+    }
+    void begin()
+    {
+        double i0 = nowS(); loadAll(e, json, smp); const double tl = nowS() - i0; i0 = nowS(); e.prepare(gs::kit(4), 48000); say("abrir dados e amostras " + String(tl, 2) + " s, preparar o motor " + String(nowS() - i0, 2) + " s");
+        bench();
+        i0 = nowS(); auto err = dm.initialise(0, 2, nullptr, true); if (err.isNotEmpty() || ! dm.getCurrentAudioDevice()) { say("sem placa de som: " + err); say("FIM"); finish(); return; }
+        say("abrir a placa de som " + String(nowS() - i0, 2) + " s"); start();
+    }
+    // custo sem a placa, em tempo de processador: as 14 linhas e 64 vozes ao mesmo tempo
+    void bench()
+    {
+        std::vector<float> a(128), b(128); String o = "custo sem a placa (14 linhas, loops 1 a 4):";
+        for (int q = 0; q < 4; ++q) { e.prepare(gs::kit(4), 48000); for (int l = 0; l < gs::NLANES; ++l) e.push({ gs::Cmd::SetClip, l, q }); e.push({ gs::Cmd::Play }); double t = cpuS(); for (int i = 0; i < 3000; ++i) e.process(a.data(), b.data(), 128); o << " " << String(100 * (cpuS() - t) / 8., 1) << "%"; }
+        say(o); o = "64 vozes juntas:"; const std::pair<int, const char*> Z[] = { { gs::S_STR, "cordas" }, { gs::S_CHOIR, "coro" }, { gs::S_PIANO, "piano" }, { gs::S_SUPER, "stab" }, { gs::S_JUNO, "pad" } };
+        for (auto& z : Z) { e.prepare(gs::kit(4), 48000); const int ln = z.first == gs::S_STR || z.first == gs::S_CHOIR || z.first == gs::S_JUNO ? gs::PAD : gs::CHORD; for (int i = 0; i < 64; ++i) e.push({ gs::Cmd::HitNow, ln, z.first, 48.f + float(i % 24) }); e.process(a.data(), b.data(), 128); int nv = e.syn.voices(); double t = cpuS(); for (int i = 0; i < 150; ++i) e.process(a.data(), b.data(), 128); o << " " << z.second << " " << String(100 * (cpuS() - t) / .4, 1) << "% (" << nv << ")"; }
+        say(o);
+    }
+    void start()
+    {
+        dm.removeAudioCallback(&p); auto s = dm.getAudioDeviceSetup(); s.bufferSize = phases[ph].block; dm.setAudioDeviceSetup(s, true);
+        e.prepare(gs::kit(4), (float) dm.getCurrentAudioDevice()->getCurrentSampleRate()); for (int l = 0; l < gs::NLANES; ++l) e.push({ gs::Cmd::SetClip, l, 0 }); e.push({ gs::Cmd::Play });
+        p.reset(); dm.addAudioCallback(&p); t0 = nowS(); k = 0; m0 = -1; x0 = dm.getXRunCount(); startTimer(1000);
     }
     void timerCallback() override
     {
-        ++k; if (k > 5) mem.add(footprintMB());
-        e.push({ gs::Cmd::SetClip, rnd.nextInt(gs::NLANES), rnd.nextInt(4) }); e.push({ gs::Cmd::SetClip, rnd.nextInt(gs::NLANES), rnd.nextInt(4) }); e.push({ gs::Cmd::SetClip, gs::KICK, rnd.nextInt(2) }); if (k % 10 == 0) { e.push({ gs::Cmd::Mute, gs::HAT, (k / 10) % 2 }); e.push({ gs::Cmd::Volume, gs::PAD, 0, .3f + .2f * rnd.nextFloat() }); }
-        if (nowS() < end) return;
-        stopTimer(); auto* d = dm.getCurrentAudioDevice(); const double sec = nowS() - t0, dl = p.size / p.sr; String o;
-        o << "placa " << d->getName() << ", " << String(p.sr, 0) << " Hz, bloco " << p.size << " (" << String(dl * 1000, 2) << " ms), latencia de saida informada " << String(1000. * d->getOutputLatencyInSamples() / p.sr, 1) << " ms, " << String(sec, 0) << " s\n"
-          << "blocos " << String((int64) p.calls.load()) << ", atrasados " << String((int64) p.late.load()) << ", acima de metade do prazo " << String((int64) p.over50.load()) << ", chamadas com mais de 2 prazos de intervalo " << String((int64) p.gaps.load()) << " (maior " << String(p.worstGap * 1000, 1) << " ms), falhas contadas pelo sistema " << (dm.getXRunCount() - x0) << "\n"
-          << "silencios " << String((int64) p.mute.load()) << ", eventos perdidos " << String((int) e.dropped.load()) << "\n"
-          << "media " << String(100 * p.total / sec, 2) << "% do tempo, pior bloco " << String(100 * p.worst / dl, 1) << "% do prazo\n"
-          << "memoria MB: inicio " << String(mem.isEmpty() ? -1. : mem.getFirst(), 2) << ", fim " << String(mem.isEmpty() ? -1. : mem.getLast(), 2) << "\n";
-        dm.removeAudioCallback(&p); dm.closeAudioDevice(); rep.appendText(o); quit();
+        if (++k == 5) m0 = footprintMB();
+        for (int i = 0; i < 2; ++i) e.push({ gs::Cmd::SetClip, rnd.nextInt(gs::NLANES), rnd.nextInt(4) });
+        e.push({ gs::Cmd::SetClip, gs::KICK, rnd.nextInt(2) }); if (k % 10 == 0) { e.push({ gs::Cmd::Mute, gs::HAT, (k / 10) % 2 }); e.push({ gs::Cmd::Volume, gs::PAD, 0, .3f + .2f * rnd.nextFloat() }); }
+        if (nowS() - t0 < phases[ph].sec) return;
+        stopTimer(); dm.removeAudioCallback(&p); auto* d = dm.getCurrentAudioDevice(); String o;
+        o << "bloco pedido " << phases[ph].block << ", usado " << p.size.load() << " (" << d->getName() << ", " << String(roundToInt(p.sr)) << " Hz, saida informada " << String(1000. * d->getOutputLatencyInSamples() / p.sr, 1) << " ms), " << String(roundToInt(nowS() - t0)) << " s: som pedido pela placa " << String(p.audio.load(), 1) << " s (tem que ser igual ao tempo), maior intervalo " << String(roundToInt(1000 * p.gap)) << " ms, blocos " << String((int64) p.calls.load()) << ", ATRASADOS " << String((int64) p.late.load()) << ", acima de metade do prazo " << String((int64) p.over50.load()) << ", falhas do sistema " << (dm.getXRunCount() - x0) << ", SILENCIOS " << String((int64) p.mute.load()) << ", perdidos " << String((int) e.dropped.load()) << ", media " << String(100 * p.total / jmax(.001, p.audio.load()), 1) << "%, pior bloco " << String(roundToInt(100 * p.worst)) << "% do prazo, memoria " << String(m0, 1) << " a " << String(footprintMB(), 1) << " MB, calor " << thermal();
+        say(o); if (++ph < phases.size()) { start(); return; }
+        dm.closeAudioDevice(); say("FIM"); finish();
     }
-    void shutdown() override {}
+    void finish()
+    {
+       #if ! JUCE_IOS
+        quit();
+       #endif
+    }
+    void suspended() override { say("AVISO: o programa saiu da tela; a medicao pode nao valer"); }
+    void resumed() override { say("voltou para a tela"); }
+    void shutdown() override { stopTimer(); dm.removeAudioCallback(&p); view = nullptr; }
 };
 START_JUCE_APPLICATION(App)
