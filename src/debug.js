@@ -77,3 +77,4 @@ window.__gs={
   dict:()=>JSON.parse(JSON.stringify(DICT)),
   bkKeys:()=>bkKeys()
 };
+import('./debug-motor.js'); // motor em C++ no app de teste (B4): fora do app nativo, não faz nada

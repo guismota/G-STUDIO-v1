@@ -4,6 +4,10 @@
 #include <juce_gui_extra/juce_gui_extra.h>
 #include <juce_audio_devices/juce_audio_devices.h>
 
+#if GS_AUTOTESTE
+ #include "MotorTeste.h"
+#endif
+
 using namespace juce;
 
 namespace gstudio
@@ -124,7 +128,7 @@ static const char* autotesteScript = R"JS(
   }
   // som: quando alguém entra num gênero com um toque de verdade (é o toque que liga o áudio), mede 2 compassos do
   // padrão 1, mudo
-  var medido = false;
+  var medido = window.GS_MOTOR_AUTO === 1; // a medição do motor em C++ (B4) roda sozinha, sem esta
   setInterval(function(){ if (medido || !document.body.classList.contains('in-session')) return; medido = true; setTimeout(function(){
     if (!window.__gs) { send({ tipo: 'som', erro: 'sem gancho de teste' }); return; }
     window.__gs.measure(0, 2).then(function(r){ var on = Object.keys(r.lanes).filter(function(k){ return r.lanes[k] > -60; });
@@ -138,7 +142,7 @@ static const char* autotesteScript = R"JS(
 static void appendReport (const var& v)
 {
     // no Mac, userApplicationDataDirectory é ~/Library
-    const auto dir = File::getSpecialLocation (File::userApplicationDataDirectory).getChildFile ("Application Support/G-STUDIO Teste");
+    const auto dir = File::getSpecialLocation (File::userApplicationDataDirectory).getChildFile ("Application Support").getChildFile (JUCE_APPLICATION_NAME_STRING);
     dir.createDirectory();
     dir.getChildFile ("autoteste.jsonl").appendText (v.toString() + "\n");
 }
@@ -155,7 +159,8 @@ public:
         browser.goToURL (WebBrowserComponent::getResourceProviderRoot());
         setSize (1440, 900); // o tamanho de Mac em que as telas são conferidas
        #if GS_AUTOTESTE
-        testOut = MidiOutput::createNewDevice ("G-STUDIO Teste MIDI"); // aparelho MIDI de mentira, para testar sem teclado
+        if (SystemStats::getEnvironmentVariable ("GS_MOTOR_AUTO", "") != "1") // na medição do motor, sem aparelho: outra cópia aberta ouviria as notas
+            testOut = MidiOutput::createNewDevice ("G-STUDIO Teste MIDI"); // aparelho MIDI de mentira, para testar sem teclado
        #endif
         openMidi();
         midiConn = MidiDeviceListConnection::make ([this] { openMidi(); }); // aparelho ligado ou desligado
@@ -177,7 +182,9 @@ private:
                      .withEventListener ("gsMidiHello", [this] (const var&) { sendMidiDevices(); })
                      .withEventListener ("gsFileHello", [this] (const var&) { pageReady = true; sendPendingFile(); });
        #if GS_AUTOTESTE
-        o = o.withUserScript (autotesteScript)
+        o = o.withUserScript (String (SystemStats::getEnvironmentVariable ("GS_MOTOR_AUTO", "") == "1" ? "window.GS_MOTOR_AUTO=1;" : "") + autotesteScript)
+              .withEventListener ("gsEngineStart", [this] (const var&) { startMotor(); })
+              .withEventListener ("gsEngine", [this] (const var& v) { if (motor != nullptr) motor->command (v); })
               .withEventListener ("gsReport", [] (const var& v) { appendReport (v); })
               .withEventListener ("gsMidiTestSend", [this] (const var&) { sendTestMidi(); });
        #endif
@@ -299,6 +306,15 @@ private:
         Timer::callAfterDelay (2400, [this] { testOut->sendMessageNow (MidiMessage::midiStop()); });
     }
     std::unique_ptr<MidiOutput> testOut;
+
+    // motor em C++ (B4): a página pede para ligar; um por vez, e a cada recarga da página começa do zero
+    void startMotor()
+    {
+        motor = std::make_unique<MotorTeste> (webRoot(), [this] (const var& v) { browser.emitEventIfBrowserIsVisible ("gsEngineEvent", v); });
+        const auto err = motor->start();
+        appendReport (var (String ("{\"tipo\":\"motor-ligado\",\"erro\":\"") + err + "\"}"));
+    }
+    std::unique_ptr<MotorTeste> motor;
    #endif
 
     WebBrowserComponent browser;

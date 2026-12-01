@@ -122,12 +122,13 @@ O app é feito de duas partes que só conversam por mensagens: as **telas** (HTM
 
 ## Motor em C++ (parte B, prova com o House)
 
-Fica em `native/engine/`, em C++ puro (sem JUCE, sem placa de som). Ainda não entra no app nem muda a versão.
+Fica em `native/engine/`, em C++ puro (sem JUCE, sem placa de som). Só entra no app de teste; não muda a versão.
 - `src/engine.h`: relógio por posição na música, linhas, fila, volume, mudo, solo, Pump, sala, compressor de grupo, saturação e limitador. `process()` não reserva memória; comandos chegam por `push()`.
 - `src/drums.h` e `src/kits.h`: as 7 linhas de bateria e as versões para escolher (A clássica, B quente, C moderna, D = A com B, E e F = D com o Kick mais limpo). `src/dsp.h`: filtros, saturação, sala, limitador.
 - `src/synths.h` (B2): os 22 timbres das 7 linhas de sintetizador do House, uma voz por nota; conjunto, eco e sala na mesa. A bateria escolhida pelo dono para o House é a E.
 - `data/house-novo.mjs`: House novo só do motor em C++ (prova), composições originais em loops de até 64 passos, nas direções Soul e Club. `src/genres/house.js` não muda. Antes de ligar no app, decidir como os pads mostram esses loops e o que o `.gstudio` guarda.
 - `firmeza/` (B3): programa JUCE sem janela que roda o motor na placa de som e entrega só silêncio; mede blocos atrasados, silêncios, memória e custo. Também monta para iPad (simulador).
+- No app de teste (B4): `native/Source/MotorTeste.h` (motor na placa de som, sempre em silêncio) e `src/debug-motor.js` (chave Motor: novo/antigo; só entra nos builds de teste). Os comandos vão pelo evento `gsEngine` e os eventos voltam por `gsEngineEvent`. `GS_MOTOR_AUTO=1` roda a medição e grava o relatório em `autoteste.jsonl`; `GS_MOTOR_BLOCO` muda o bloco; `-DGS_SUFIXO=" B4"` monta uma cópia separada. Fora da prova: efeitos da barra, Remix FX, One Shots, gravação, sons importados, loops do usuário, contagem e prévias.
 - `tools/genre-json.mjs`: gera o JSON do gênero a partir de `src/genres/` (que continua sendo a fonte). `tools/atual.mjs`: grava em WAV o motor de JavaScript, num contexto de áudio que não usa a placa de som. `tools/motor.cpp`: gera, mede, calibra e confere.
 - `sh native/engine/tools/ouvir.sh <pasta>`: faz tudo e deixa os WAVs de comparação na pasta.
 - Variação: só na execução (força, hora, timbre); as notas dos loops e o que os pads mostram não mudam. O sorteio é repetível.

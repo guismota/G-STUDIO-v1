@@ -23,8 +23,11 @@ FetchContent_MakeAvailable(JUCE)
 # do que funciona dentro do app (veja Source/Main.cpp). Usa o build de teste da edição Mac/PC (dist-test-desktop, com o gancho __gs).
 option(GS_AUTOTESTE "Monta a versão de teste do app (muda, com relatório)" OFF)
 if(GS_AUTOTESTE)
-  set(GS_NAME "G-STUDIO Teste")
-  set(GS_BUNDLE "io.github.guismota.gstudio.teste")
+  # GS_SUFIXO: outra cópia da versão de teste, com nome e dados próprios, para não disputar com uma que já esteja aberta
+  set(GS_SUFIXO "" CACHE STRING "Sufixo do nome da versão de teste")
+  set(GS_NAME "G-STUDIO Teste${GS_SUFIXO}")
+  string(TOLOWER "io.github.guismota.gstudio.teste${GS_SUFIXO}" GS_BUNDLE)
+  string(REPLACE " " "" GS_BUNDLE "${GS_BUNDLE}")
   set(GS_WEB "${CMAKE_CURRENT_SOURCE_DIR}/../dist-test-desktop")
 else()
   set(GS_NAME "G-STUDIO")
@@ -63,10 +66,17 @@ if(NOT EXISTS "${GS_WEB}/index.html")
   message(FATAL_ERROR "Falta o build do site (${GS_WEB}). Rode antes: npm run build:desktop (ou GS_EDITION=desktop npx vite build --mode test, para a versão de teste)")
 endif()
 # roda em toda montagem (mesmo quando só as telas mudaram e o código nativo não)
+# motor em C++ (B4): só a versão de teste leva os dados da Club
+if(GS_AUTOTESTE)
+  set(GS_MOTOR_DADOS
+    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor"
+    COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/house-novo.mjs" club > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/club.json")
+endif()
 add_custom_target(GStudioWeb ALL
   COMMAND ${CMAKE_COMMAND} -E rm -rf "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web"
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${GS_WEB}" "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web"
   COMMAND ${CMAKE_COMMAND} -E rm -f "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/.DS_Store"
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/fonts" "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/fonts"
+  ${GS_MOTOR_DADOS}
   COMMENT "Copiando as telas e as fontes para dentro do app")
 add_dependencies(GStudioWeb GStudio)

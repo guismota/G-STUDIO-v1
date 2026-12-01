@@ -8,7 +8,7 @@
 namespace gs {
 struct Note { float pos, dur, vel, freq; int idx = 0, count = 1, slide = 0; }; // início e duração em 1/16: já serve para uma linha do tempo
 struct Pattern { int len = 0, syn = -1; std::vector<Note> n; std::string name; };
-struct Cmd { enum T { Play, Stop, Clip, SetClip, StopAll, Volume, Mute, Solo, Master, Pump, Bpm, Launch, Swing, HitNow } t; int a = 0, b = 0; float f = 0; };
+struct Cmd { enum T { Play, Stop, Clip, SetClip, StopAll, Volume, Mute, Solo, Master, Pump, Bpm, Launch, Swing, HitNow, Tap, Queue, Pause, Scene } t; int a = 0, b = 0; float f = 0; };
 struct Options { bool human = true, bus = true; float master = .8f; };
 
 class Engine {
@@ -59,6 +59,8 @@ public:
   bool audible(int l) const { const auto& x = lane[size_t(l)]; bool any = false; for (auto& y : lane) any |= y.solo; return !x.mute && (!any || x.solo); }
   struct { float l = 0, r = 0; } meter;
   void process(float* L, float* R, int n) { while (n > 0) { int m = std::min(n, 256); block(L, R, m); L += m; R += m; n -= m; } }
+  // retrato para as telas: escrito pelo áudio no fim de cada bloco e lido por quem desenha, sem trava
+  struct Snap { std::atomic<bool> playing { false }; std::atomic<int> step { 0 }, bar { 0 }; std::array<std::atomic<int>, NLANES> active {}, queued {}; std::array<std::atomic<float>, NLANES> peak {}; std::atomic<float> l { 0 }, r { 0 }; } snap;
   float limiterGain() const { return lim.minGain; }
 
 private:
@@ -67,12 +69,17 @@ private:
   float pump = .5f, dk = 1, dt = 1, dkk = 0; int64_t duckUntil = 0; float relK = 0; alignas(16) float bl[256], br[256];
   static constexpr float AHEAD = .012f; // o que está a menos disto já tem hora marcada: a variação de tempo pode adiantar a nota
 
+  void play() { playing = true; step = bar = 0; next = double(now) + .001 * sr; } // começa já: quem toca no pad não espera
   void commands() {
     uint32_t r = cr.load(std::memory_order_relaxed);
     while (r != cw.load(std::memory_order_acquire)) {
       Cmd c = cq[r]; r = (r + 1) % CN; auto u = size_t(clampf(float(c.a), 0, NLANES - 1));
       switch (c.t) {
-        case Cmd::Play: playing = true; step = bar = 0; next = double(now) + (AHEAD + .006) * sr; break;
+        case Cmd::Play: play(); break;
+        case Cmd::Tap: { auto& l = lane[u]; if (!playing) { l.active = c.b; l.queued = -2; play(); } else { int tg = l.queued != -2 ? l.queued : l.active, nt = tg == c.b ? -1 : c.b; l.queued = nt == l.active ? -2 : nt; } break; }
+        case Cmd::Queue: if (!playing) { lane[u].active = c.b; lane[u].queued = -2; } else lane[u].queued = c.b == lane[u].active ? -2 : c.b; break; // cena: uma linha por vez
+        case Cmd::Scene: if (!playing) play(); break;
+        case Cmd::Pause: playing = false; qn = 0; syn.stopAll(); for (auto& l : lane) { if (l.queued != -2) { l.active = l.queued; l.queued = -2; } } break;
         case Cmd::Stop: playing = false; qn = 0; syn.stopAll(); for (auto& l : lane) { l.active = -1; l.queued = -2; } break;
         case Cmd::SetClip: lane[u].active = c.b; lane[u].queued = -2; break;
         case Cmd::Clip: { auto& l = lane[u]; int tg = l.queued != -2 ? l.queued : l.active, nt = tg == c.b ? -1 : c.b; l.queued = nt == l.active ? -2 : nt; break; }
@@ -143,10 +150,15 @@ private:
     if (h.lane == HAT && !audible(HAT)) { bool c = drums.k.human.choke; drums.k.human.choke = false; drums.trigger(h); drums.k.human.choke = c; } else drums.trigger(h);
     if (h.lane == KICK && audible(KICK) && lane[KICK].vol > .05f && pump >= .02f) { dt = 1 - std::min(.92f, pump * .9f * std::min(1.f, h.vel)); dkk = 1 - std::exp(-1 / (.003f * sr)); duckUntil = now + int64_t(.025f * sr); relK = 1 - std::exp(-1 / float(60 / bpm * .16 * sr)); }
   }
+  void publish(const float* L, const float* R, int n) {
+    snap.playing = playing; int s = playing ? (step + 15) % 16 : 0; snap.step = s; snap.bar = playing ? (step == 0 ? std::max(0, bar - 1) : bar) : 0; float a = 0, b = 0; for (int i = 0; i < n; ++i) { a = std::max(a, std::fabs(L[i])); b = std::max(b, std::fabs(R[i])); } float dl = snap.l.load() * .97f, dr_ = snap.r.load() * .97f; snap.l = std::max(a, dl); snap.r = std::max(b, dr_);
+    for (size_t i = 0; i < NLANES; ++i) { snap.active[i] = lane[i].active; snap.queued[i] = lane[i].queued; snap.peak[i] = lane[i].peak; }
+  }
   void block(float* L, float* R, int n) {
     commands(); syn.bpm = float(bpm); while (playing && next < double(now + n) + AHEAD * sr) sequence();
     int i = 0; while (i < n) { int e = 0; while (e < qn && q[size_t(e)].at <= now) { if (q[size_t(e)].tone) { syn.trigger(q[size_t(e)].t); } else fire(q[size_t(e)].h); ++e; } if (e) { for (int z = e; z < qn; ++z) q[size_t(z - e)] = q[size_t(z)]; qn -= e; }
       int m = n - i; if (qn) m = int(std::min<int64_t>(m, std::max<int64_t>(1, q[0].at - now))); segment(L + i, R + i, m); i += m; now += m; }
+    publish(L, R, n);
   }
   void segment(float* L, float* R, int n) {
     float dl[256], dr[256], kl[256], kr[256], sn[256]; for (int i = 0; i < n; ++i) dl[i] = dr[i] = kl[i] = kr[i] = sn[i] = 0;
