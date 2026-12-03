@@ -3,12 +3,13 @@
 // Regra: process() nunca reserva memória, nunca espera e nunca lê arquivo. Comandos chegam por push() (fila sem trava).
 #pragma once
 #include "synths.h"
+#include "fx.h"
 #include "json.h"
 #include <atomic>
 namespace gs {
 struct Note { float pos, dur, vel, freq; int idx = 0, count = 1, slide = 0; }; // início e duração em 1/16: já serve para uma linha do tempo
 struct Pattern { int len = 0, syn = -1; std::vector<Note> n; std::string name; };
-struct Cmd { enum T { Play, Stop, Clip, SetClip, StopAll, Volume, Mute, Solo, Master, Pump, Bpm, Launch, Swing, HitNow, Tap, Queue, Pause, Scene, Pat, Met } t; int a = 0, b = 0; float f = 0, g = 0; const struct Pattern* p = nullptr; };
+struct Cmd { enum T { Play, Stop, Clip, SetClip, StopAll, Volume, Mute, Solo, Master, Pump, Bpm, Launch, Swing, HitNow, Tap, Queue, Pause, Scene, Pat, Met, Fx, Rx } t; int a = 0, b = 0; float f = 0, g = 0; const struct Pattern* p = nullptr; };
 struct Pattern;
 struct Options { bool human = true, bus = true; float master = .8f; };
 
@@ -16,7 +17,7 @@ class Engine {
 public:
   static constexpr int MAXB = 2048, QN = 256;
   struct LaneState { int active = -1, queued = -2; bool mute = false, solo = false; float vol = .5f; Smooth g; float peak = 0; };
-  Kit k; Drums drums; Synths syn; Samples smp; Options opt; float sr = 48000; std::array<LaneState, NLANES> lane; std::array<std::vector<Pattern>, NLANES> pat; float swing = 0; std::atomic<uint32_t> dropped { 0 };
+  Kit k; Drums drums; Synths syn; Samples smp; Effects fx; Remix rx; Options opt; float sr = 48000; std::array<LaneState, NLANES> lane; std::array<std::vector<Pattern>, NLANES> pat; float swing = 0; std::atomic<uint32_t> dropped { 0 };
   std::array<float, NLANES> mixDb {}, strim {}; // acerto de volume do gênero, em dB
   Json st; std::array<std::array<const Pattern*, 4>, NLANES> user {}; std::array<const Pattern*, NLANES> preview {}; bool met = false;
   bool playing = false; int step = 0, bar = 0; double bpm = 124, next = 0; int64_t now = 0; int launch = 0; // 0 compasso, 1 dois compassos, 2 tempo
@@ -56,7 +57,7 @@ public:
   // loops trocados com a música tocando: chegam prontos (Cmd::Pat) e os velhos voltam por aqui para serem apagados fora do áudio
   const Pattern* takeOld() { uint32_t r = gr.load(std::memory_order_relaxed); if (r == gw.load(std::memory_order_acquire)) return nullptr; const Pattern* p = gq[r]; gr.store((r + 1) % GN, std::memory_order_release); return p; }
   void prepare(const Kit& kk, float s, uint32_t seed = 20261130) {
-    k = kk; sr = s; rng = { seed | 1 }; drums.init(k, sr, &smp, seed * 3 + 7); syn.init(sr, &smp, seed * 5 + 11); for (auto& c : cho) c.init(); for (auto& e : ech) { e.init(sr); e.len = float(60 / bpm * .75 * sr); } hall.init(sr, 1.9f, 2.1f, 4200, .022f); sglue.init(sr, -20, 1.6f, .03f, .18f, 0); now = 0; qn = 0; playing = false; meter = {};
+    k = kk; sr = s; rng = { seed | 1 }; drums.init(k, sr, &smp, seed * 3 + 7); syn.init(sr, &smp, seed * 5 + 11); for (auto& c : cho) c.init(); for (auto& e : ech) { e.init(sr); e.len = float(60 / bpm * .75 * sr); } hall.init(sr, 1.9f, 2.1f, 4200, .022f); sglue.init(sr, -20, 1.6f, .03f, .18f, 0); now = 0; qn = 0; playing = false; meter = {}; fx.setup(sr); rx.setup(sr);
     for (auto& l : lane) { l.g.time(.006f, sr); l.g.snap(l.vol); l.active = -1; l.queued = -2; }
     for (size_t i = 0; i < NDRUM; ++i) trim[i] = (i == PERC ? 1 : db(k.trim[i])) * db(mixDb[i]); for (size_t i = NDRUM; i < NLANES; ++i) strim[i] = db(mixDb[i]);
     room.init(sr, k.mix.rt, k.mix.size, k.mix.damp, k.mix.pre); glue.init(sr, k.mix.thr, k.mix.ratio, k.mix.atk, k.mix.rel, k.mix.make); lim.init(sr, .965f); lim.minGain = 1; satL = satR = Sat(); mv.time(.02f, sr); mv.snap(opt.master); dk = dt = 1; duckUntil = 0; dcL = dcR = {}; dcL.set(22, .7f, sr); dcR.set(22, .7f, sr);
@@ -84,6 +85,8 @@ private:
       switch (c.t) {
         case Cmd::Play: play(c.b != 0); break;
         case Cmd::Met: met = c.b != 0; break;
+        case Cmd::Fx: fx.set(c.a, c.b, c.f); break; // efeitos da barra: um campo por vez (fx.h)
+        case Cmd::Rx: switch (c.b) { case 0: rx.filter(c.a, c.f, c.g); break; case 1: rx.gate(c.a, c.f); break; case 2: rx.pitch(c.a, c.f); break; case 3: case 7: rx.echo(c.a, c.f, c.g, c.b == 7); break; case 4: rx.tapeSet(int(c.f), c.a); break; case 5: rx.reset(); break; case 6: rx.open = c.a; break; } break;
         case Cmd::Pat: { const Pattern*& slot = c.b >= 8 ? preview[u] : user[u][size_t(std::max(0, std::min(3, c.b - 4)))]; if (slot) give(slot); slot = c.p; break; }
         case Cmd::Tap: { auto& l = lane[u]; if (!playing) { l.active = c.b; l.queued = -2; play(); } else { int tg = l.queued != -2 ? l.queued : l.active, nt = tg == c.b ? -1 : c.b; l.queued = nt == l.active ? -2 : nt; } break; }
         case Cmd::Queue: if (!playing) { lane[u].active = c.b; lane[u].queued = -2; } else lane[u].queued = c.b == lane[u].active ? -2 : c.b; break; // cena: uma linha por vez
@@ -173,19 +176,20 @@ private:
     publish(L, R, n);
   }
   void segment(float* L, float* R, int n) {
+    fx.bpm = rx.bpm = float(bpm); fx.update(n); fx.clearSends(n); const bool fxS = fx.anySend();
     float dl[256], dr[256], kl[256], kr[256], sn[256]; for (int i = 0; i < n; ++i) dl[i] = dr[i] = kl[i] = kr[i] = sn[i] = 0;
     for (int l = 0; l < NDRUM; ++l) {
       auto& s = lane[size_t(l)]; for (int i = 0; i < n; ++i) bl[i] = br[i] = 0; drums.render(l, bl, br, n);
-      float* ol = l == KICK ? kl : dl; float* or_ = l == KICK ? kr : dr; float sd = opt.bus ? k.mix.send[size_t(l)] : 0, tr = trim[size_t(l)], pk = 0;
-      for (int i = 0; i < n; ++i) { float g = s.g.next() * tr, a = bl[i] * g, b = br[i] * g; ol[i] += a; or_[i] += b; sn[i] += (a + b) * .5f * sd; pk = std::max(pk, std::max(std::fabs(a), std::fabs(b))); } s.peak = pk;
+      const bool fxI = fx.laneInserts(l); float* ol = l == KICK ? kl : dl; float* or_ = l == KICK ? kr : dr; float sd = opt.bus ? k.mix.send[size_t(l)] : 0, tr = trim[size_t(l)], pk = 0;
+      for (int i = 0; i < n; ++i) { float g = s.g.next() * tr, a = bl[i] * g, b = br[i] * g; if (fxI) fx.insert(l, a, b); if (fxS) fx.send(l, i, a, b); ol[i] += a; or_[i] += b; sn[i] += (a + b) * .5f * sd; pk = std::max(pk, std::max(std::fabs(a), std::fabs(b))); } s.peak = pk;
     }
     // sintetizadores: conjunto (chorus) nos acordes, pads e arpejo; eco nos acordes e na voz; sala grande
     float ml[256], mr[256], hs[256]; for (int i = 0; i < n; ++i) ml[i] = mr[i] = hs[i] = 0; syn.tick(n);
     static const float CH[7] = { 0, 0, .28f, .5f, .22f, 0, 0 }, HALL[7] = { .02f, 0, .16f, .30f, .24f, .26f, .28f }; const float et = float(60 / bpm * .75 * sr);
     for (int l = NDRUM; l < NLANES; ++l) {
       int z = l - NDRUM; auto& s = lane[size_t(l)]; float xl[256], xr[256]; for (int i = 0; i < n; ++i) bl[i] = br[i] = xl[i] = xr[i] = 0; syn.render(l, bl, br, xl, xr, n);
-      int c = l == CHORD ? 0 : l == PAD ? 1 : l == ARP ? 2 : -1, e = l == CHORD ? 0 : l == LEAD ? 1 : l == ARP ? 2 : -1; float pk = 0;
-      for (int i = 0; i < n; ++i) { if (c >= 0) cho[size_t(c)].run(bl[i], br[i], sr, CH[z]); float ex = 0, ey = 0; if (e >= 0) ech[size_t(e)].run(xl[i], xr[i], ex, ey, et); float g = s.g.next() * strim[size_t(l)], a = (bl[i] + ex) * g, b = (br[i] + ey) * g; ml[i] += a; mr[i] += b; if (opt.bus) hs[i] += (a + b) * .5f * HALL[z]; pk = std::max(pk, std::max(std::fabs(a), std::fabs(b))); } s.peak = pk;
+      const bool fxI = fx.laneInserts(l); int c = l == CHORD ? 0 : l == PAD ? 1 : l == ARP ? 2 : -1, e = l == CHORD ? 0 : l == LEAD ? 1 : l == ARP ? 2 : -1; float pk = 0;
+      for (int i = 0; i < n; ++i) { if (c >= 0) cho[size_t(c)].run(bl[i], br[i], sr, CH[z]); float ex = 0, ey = 0; if (e >= 0) ech[size_t(e)].run(xl[i], xr[i], ex, ey, et); float g = s.g.next() * strim[size_t(l)], a = (bl[i] + ex) * g, b = (br[i] + ey) * g; if (fxI) fx.insert(l, a, b); if (fxS) fx.send(l, i, a, b); ml[i] += a; mr[i] += b; if (opt.bus) hs[i] += (a + b) * .5f * HALL[z]; pk = std::max(pk, std::max(std::fabs(a), std::fabs(b))); } s.peak = pk;
     }
     const float drv = k.mix.drive, inv = 1 / drv;
     for (int i = 0; i < n; ++i) {
@@ -193,6 +197,9 @@ private:
       float l = kl[i] + dl[i] * dk, r = kr[i] + dr[i] * dk;
       if (opt.bus) { float a, b; room.run(sn[i], a, b); l += a * k.mix.room * dk; r += b * k.mix.room * dk; float g = glue.run(l, r); l = satL.run(l * g * drv) * inv; r = satR.run(r * g * drv) * inv; }
       float sl = ml[i], sr_ = mr[i]; if (opt.bus) { float a, b; hall.run(hs[i], a, b); sl += a; sr_ += b; float g = sglue.run(sl, sr_); sl *= g; sr_ *= g; } l += sl * dk; r += sr_ * dk;
+      // efeitos na música toda (master), retornos de reverb, delay e echo, e o Remix FX
+      if (fx.masterInserts()) fx.insert(NLANES, l, r); if (fxS) { fx.send(NLANES, i, l, r); fx.returns(i, l, r); }
+      if (rx.active() || rx.open) rx.run(l, r, double(now + i - bar0));
       dcL.run(l); dcR.run(r); float m = mv.next(); l = dcL.hp * m; r = dcR.hp * m; lim.run(l, r);
       if (clickAt >= 0 && now + i >= clickAt) { float t = float(now + i - clickAt) / sr; if (t > .06f) clickAt = -1; else { float c = std::sin(TAU * (clickHi ? 1760.f : 1100.f) * t) * (clickHi ? .5f : .3f) * std::min(1.f, t / .002f) * std::exp(-t * 90); l += c; r += c; } } // metrônomo, depois da mesa (como no motor antigo)
       L[i] = l; R[i] = r;

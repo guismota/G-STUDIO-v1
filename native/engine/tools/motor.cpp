@@ -64,6 +64,20 @@ int main(int c, char** v) try {
     puts("}"); return 0;
   }
   if (m == "musica" && c >= 7) { Engine e; e.load(Json::parse(slurp(v[2]))); auto R = Json::parse(slurp(v[3])); loadSmp(e, v[4]); auto a = renderJob(e, R["jobs"][v[5]], R["bpm"].num(124), kit(4)); writeWav24(v[6], a); printf("limitador %.1f dB, perdidos %u ", 20 * std::log10(e.limiterGain()), e.dropped.load()); measure(v[5], a); return 0; }
+  if (m == "efeitos" && c >= 6) { // cada caso de fx-casos.json no motor novo: WAV e quanto o efeito acrescenta (volume percebido)
+    Engine e; e.load(Json::parse(slurp(v[2]))); auto C = Json::parse(slurp(v[3])); loadSmp(e, v[4]); std::filesystem::create_directories(v[5]); static const char* FK[5] = { "rev", "dly", "ech", "dst", "flt" }; static const char* PK[NP] = { "mix", "decay", "tone", "fb", "beat", "drive", "cut", "res", "lfo" };
+    static const float DEF[5][NP] = { { .35f, .5f, .6f, .4f, .6f, .4f, .6f, .25f, 0 }, { .35f, .5f, .6f, .4f, .6f, .4f, .6f, .25f, 0 }, { .5f, .5f, .6f, .55f, .6f, .4f, .6f, .25f, 0 }, { 1, .5f, .6f, .4f, .6f, .4f, .6f, .25f, 0 }, { .35f, .5f, .6f, .4f, .6f, .4f, .6f, .25f, 0 } };
+    for (auto& cs : C["casos"].a) {
+      e.fx.st = {}; e.prepare(kit(4), 48000); e.bpm = C["bpm"].num(124); for (int f = 0; f < 5; ++f) for (int q = 0; q < NP; ++q) e.push({ Cmd::Fx, f, q, DEF[f][q] });
+      int fi = -1; for (int f = 0; f < 5; ++f) if (cs["fx"].s == FK[f]) fi = f;
+      if (fi >= 0) { uint32_t mask = 0; for (auto& l : cs["links"].a) for (int z = 0; z < NLANES; ++z) if (l.s == laneName(z)) mask |= 1u << z; e.push({ Cmd::Fx, fi, FF_STYLE, float(cs["style"].num()) }); e.push({ Cmd::Fx, fi, FF_MASK, float(mask) }); e.push({ Cmd::Fx, fi, FF_MASTER, cs["master"].num() ? 1.f : 0.f }); for (int q = 0; q < NP; ++q) if (cs["p"][PK[q]].t == Json::Num) e.push({ Cmd::Fx, fi, q, float(cs["p"][PK[q]].n) }); e.push({ Cmd::Fx, fi, FF_ACT, 1 }); }
+      for (auto& [k2, val] : C["lanes"].o) for (int z = 0; z < NLANES; ++z) if (k2 == laneName(z)) e.push({ Cmd::SetClip, z, int(val.num()) });
+      e.push({ Cmd::Play }); const int bars = int(C["bars"].num(4)); Audio a; size_t n = size_t((bars * 240 / e.bpm + 4) * 48000), stop = size_t(bars * 240 / e.bpm * 48000); a.L.resize(n); a.R.resize(n); bool st = false;
+      for (size_t i = 0; i < n; i += 128) { if (!st && i >= stop) { st = true; for (int z = 0; z < NLANES; ++z) e.push({ Cmd::SetClip, z, -1 }); } e.process(&a.L[i], &a.R[i], int(std::min<size_t>(128, n - i))); }
+      writeWav24(std::string(v[5]) + "/" + cs["nome"].s + ".wav", a); printf("%-12s %6.1f LUFS  pico %.3f\n", cs["nome"].s.c_str(), loud(a), peak(a));
+    }
+    return 0;
+  }
   if (m == "mede") { for (int i = 2; i < c; ++i) { Audio a; if (!readWav(v[i], a)) { printf("não li %s\n", v[i]); continue; } measure(std::filesystem::path(v[i]).filename().c_str(), a); } return 0; }
   if (m == "monta" && c > 4) {
     std::vector<Audio> in; double lo = 0; for (int i = 4; i < c; ++i) { Audio a; if (!readWav(v[i], a)) throw std::runtime_error(std::string("não li ") + v[i]); in.push_back(std::move(a)); } { auto t = std::string(v[3]); auto q = t.find(':'); lo = q == std::string::npos ? loud(in[0]) : std::atof(t.c_str() + q + 1); }
@@ -110,6 +124,27 @@ int main(int c, char** v) try {
       // 64 vozes de sintetizador ao mesmo tempo, timbre por timbre (o mais caro manda)
       for (int z : { S_STR, S_CHOIR, S_PIANO, S_M1 }) { e.prepare(k, 48000, 5); for (int i = 0; i < 64; ++i) e.push({ Cmd::HitNow, LN[z], z, 48.f + float(i % 24) }); e.process(a.data(), b.data(), 128); int nv = 0; double t = 0; for (int i = 0; i < 300; ++i) { double t0 = cpu(); e.process(a.data(), b.data(), 128); t += cpu() - t0; nv = std::max(nv, e.syn.voices()); } snprintf(s, 256, "%d vozes de %s: %.1f%% de um núcleo", nv, NM[z], 100 * t / (300 * 128 / 48000.)); ok(t / (300 * 128 / 48000.) < .10, "64 sons", s); }
       e.prepare(k, 48000, 5); for (int l = 0; l < NLANES; ++l) e.push({ Cmd::SetClip, l, 1 }); e.push({ Cmd::Play }); std::vector<float> x(48000 * 12), y(x.size()); e.process(x.data(), y.data(), 48000 * 4); e.push({ Cmd::Stop }); e.process(x.data(), y.data(), 48000 * 12); double q = rms(std::vector<float>(x.begin() + 48000 * 11, x.end())); ok(q < 1e-4, "para e fica em silêncio", std::to_string(q)); ok(e.dropped == 0, "eventos perdidos", std::to_string(e.dropped.load())); (void) fails;
+    }
+    { // efeitos da barra e Remix FX (C2b)
+      printf("--- efeitos e Remix FX\n"); Engine e; e.load(J); loadSmp(e, v[3]); std::vector<float> a(128), b(128);
+      auto cpu = [] { timespec t; clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t); return double(t.tv_sec) + double(t.tv_nsec) * 1e-9; };
+      auto runS = [&](double sec, float& pk, bool& nan, double& rmsOut) { pk = 0; nan = false; double q = 0; size_t nn = 0; for (int i = 0; i < int(sec * 48000 / 128); ++i) { e.process(a.data(), b.data(), 128); for (int z = 0; z < 128; ++z) { pk = std::max(pk, std::max(std::fabs(a[size_t(z)]), std::fabs(b[size_t(z)]))); nan |= !std::isfinite(a[size_t(z)]); q += double(a[size_t(z)]) * a[size_t(z)]; ++nn; } } rmsOut = std::sqrt(q / double(nn)); };
+      // tudo ligado ao mesmo tempo, em todas as linhas e na master, nos 3 estilos de cada um
+      for (int sty = 0; sty < 3; ++sty) {
+        e.fx.st = {}; e.prepare(kit(4), 48000); for (int l = 0; l < NLANES; ++l) e.push({ Cmd::SetClip, l, 2 }); for (int f = 0; f < 5; ++f) { e.push({ Cmd::Fx, f, FF_STYLE, float(sty) }); e.push({ Cmd::Fx, f, FF_MASK, float((1u << NLANES) - 1) }); e.push({ Cmd::Fx, f, P_MIX, 1 }); e.push({ Cmd::Fx, f, P_FB, 1 }); e.push({ Cmd::Fx, f, P_DRIVE, 1 }); e.push({ Cmd::Fx, f, P_RES, 1 }); e.push({ Cmd::Fx, f, P_LFO, 1 }); e.push({ Cmd::Fx, f, FF_ACT, 1 }); }
+        e.push({ Cmd::Play }); float pk; bool nan; double r0; long al = gAlloc; double t0 = cpu(); runS(10, pk, nan, r0); double c1 = cpu() - t0; snprintf(s, 256, "estilo %d, tudo no máximo: pico %.3f, %.1f%% de um núcleo, memória reservada %ld", sty + 1, pk, 100 * c1 / 10, long(gAlloc) - al); ok(pk < .97f && !nan && gAlloc == al && c1 / 10 < .10, "efeitos ligados", s);
+      }
+      // Remix FX inteiro por cima, música tocando
+      e.fx.st = {}; e.prepare(kit(4), 48000); for (int l = 0; l < NLANES; ++l) e.push({ Cmd::SetClip, l, 0 }); e.push({ Cmd::Play }); e.push({ Cmd::Rx, 1, 6 }); float pk; bool nan; double r0, r1, r2;
+      runS(4, pk, nan, r0); e.push({ Cmd::Rx, 1, 0, .2f, .8f }); e.push({ Cmd::Rx, 1, 1, .9f }); e.push({ Cmd::Rx, 1, 2, .9f }); e.push({ Cmd::Rx, 1, 7, .5f, 1 }); long al = gAlloc; double t0 = cpu(); runS(6, pk, nan, r1); double c1 = cpu() - t0;
+      snprintf(s, 256, "filtro, gater, pitch e eco juntos: pico %.3f, %.1f%% de um núcleo, memória %ld", pk, 100 * c1 / 6, long(gAlloc) - al); ok(pk < .97f && !nan && gAlloc == al, "Remix FX", s);
+      // o eco de dub nunca cresce: com a música parada, cada segundo mais baixo que o anterior
+      e.push({ Cmd::Rx, 0, 0 }); e.push({ Cmd::Rx, 0, 1 }); e.push({ Cmd::Rx, 0, 2 }); e.push({ Cmd::Rx, 1, 3, .5f, 1 }); runS(.5, pk, nan, r0); e.push({ Cmd::Rx, 0, 3 }); e.push({ Cmd::Stop }); std::string o; double last = 9; bool down = true; for (int z = 0; z < 6; ++z) { runS(1, pk, nan, r2); o += std::to_string(int(20 * std::log10(r2 + 1e-9))) + " "; if (z > 0) down &= r2 < last * 1.02; last = r2; } ok(down, "eco de dub some sozinho (dB por segundo)", o);
+      // fitas: reverse, scratch e tape stop soam com a música parada; soltar volta ao normal
+      for (int t = 1; t <= 3; ++t) { e.prepare(kit(4), 48000); for (int l = 0; l < NLANES; ++l) e.push({ Cmd::SetClip, l, 0 }); e.push({ Cmd::Play }); e.push({ Cmd::Rx, 1, 6 }); runS(4, pk, nan, r0); e.push({ Cmd::Stop }); runS(.6, pk, nan, r1); e.push({ Cmd::Rx, 1, 4, float(t) }); runS(1.2, pk, nan, r1); e.push({ Cmd::Rx, 0, 4, float(t) }); runS(.6, pk, nan, r2); snprintf(s, 256, "%s: com a música parada %.0f dB, depois de soltar %.0f dB", t == 1 ? "reverse" : t == 2 ? "scratch" : "tape stop", 20 * std::log10(r1 + 1e-9), 20 * std::log10(r2 + 1e-9)); ok(r1 > 1e-3 && r2 < r1 * .3 && !nan, "fita", s); }
+      // gater: metade de cada divisão em silêncio
+      e.prepare(kit(4), 48000); e.push({ Cmd::SetClip, PAD, 0 }); e.push({ Cmd::Play }); runS(1, pk, nan, r0); e.push({ Cmd::Rx, 1, 1, .5f }); { std::vector<float> x(48000 * 2), y(x.size()); e.process(x.data(), y.data(), int(x.size())); int quiet = 0; for (size_t i = 0; i < x.size(); i += 48) { float m = 0; for (size_t j = i; j < i + 48 && j < x.size(); ++j) m = std::max(m, std::fabs(x[j])); quiet += m < 1e-3f; } snprintf(s, 256, "%.0f%% do tempo calado", 100. * quiet / (x.size() / 48.)); ok(quiet > int(x.size() / 48 * .35) && quiet < int(x.size() / 48 * .6), "gater", s); }
+      ok(e.dropped == 0, "eventos perdidos", std::to_string(e.dropped.load()));
     }
     printf(bad ? "%d FALHAS\n" : "tudo certo\n", bad); return bad ? 1 : 0;
   }

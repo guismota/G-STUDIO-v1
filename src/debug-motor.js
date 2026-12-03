@@ -4,11 +4,11 @@
 //   em C++ e os eventos voltam dele, e os pads mostram os loops da Club; nos outros gêneros e telas, o motor antigo toca.
 // Som (C2a): a chave Som liga a saída dos dois motores no app de teste; desligada por padrão e sempre desligada nos testes
 // automáticos. O site e o app normal não mudam em nada.
-import { IS_NATIVE, STYLES, emit, engine, enterGenre, refreshSlots, setStyle, syncLanes } from './app/all.js';
+import { FX, IS_NATIVE, STYLES, emit, engine, enterGenre, fxSend, fxSyncAll, refreshSlots, setStyle, syncLanes } from './app/all.js';
 const KEY='gs_teste_motor',SOM='gs_teste_som',B=()=>window.__JUCE__.backend,M={on:false,out:0,outTypes:{},last:null};
 // vai para os dois: a cópia do motor antigo continua certa, mas ele fica sem áudio
-const BOTH=new Set(['lanes.sync','lanes.view','lane.remove','mixer.volume','mixer.mute','mixer.solo','master.volume','master.pump','master.filter','transport.bpm','settings.set','genre.set','patterns.set','fx.sync','clip.clear']);
-const ONLY=new Set(['transport.play','transport.stop','transport.metronome','clip.tap','clip.stopAll','clips.set','clip.preview','scene.launch','drum.play','note.play','note.on','note.off']);
+const BOTH=new Set(['lanes.sync','lanes.view','lane.remove','mixer.volume','mixer.mute','mixer.solo','master.volume','master.pump','master.filter','transport.bpm','settings.set','genre.set','patterns.set','clip.clear']);
+const ONLY=new Set(['remix.open','remix.close','remix.reset','remix.filter','remix.gate','remix.pitch','remix.echo','remix.tape','fx.sync','fx.set','transport.play','transport.stop','transport.metronome','clip.tap','clip.stopAll','clips.set','clip.preview','scene.launch','drum.play','note.play','note.on','note.off']);
 // o motor novo só tem o House na tela Principal; fora dele, tudo vai para o motor antigo
 const V={genre:'house',screen:'main'};const nat=()=>V.genre==='house'&&V.screen==='main';
 const now=()=>performance.timeOrigin+performance.now();
@@ -18,10 +18,11 @@ async function ligar(){
   const send0=engine.send;
   engine.send=c=>{const t=c.type,was=nat();if(t==='genre.set')V.genre=c.genre;if(t==='lanes.view')V.screen=c.screen;
     if(was&&!nat())B().emitEvent('gsEngine',{type:'transport.stop'}); // saiu do House: o motor novo para
+    if(was!==nat())setTimeout(()=>fxSyncAll(null),0); // os efeitos vão só para o motor que toca: o outro recebe o estado inteiro na troca
     if(!nat()&&!BOTH.has(t)){send0(c);return}
     if(BOTH.has(t))send0(c);if(BOTH.has(t)||ONLY.has(t))B().emitEvent('gsEngine',c);else if(t!=='audio.unlock'){M.out++;M.outTypes[t]=(M.outTypes[t]||0)+1}};
   B().addEventListener('gsEngineEvent',l=>{for(const e of l||[]){if(!nat()&&!e.type.startsWith('motor.'))continue;if(e.type==='meters'){e.spectrum=new Uint8Array(512);emit(e)}else if(e.type.startsWith('motor.')){M.last=e;if(M.wait){const w=M.wait;M.wait=null;w(e)}}else emit(e)}});
-  B().emitEvent('gsEngineStart',{});B().emitEvent('gsEngineSound',{on:localStorage.getItem(SOM)==='1'&&window.GS_MOTOR_AUTO!==1});M.on=true;setStyle('house');syncLanes();refreshSlots();
+  B().emitEvent('gsEngineStart',{});B().emitEvent('gsEngineSound',{on:localStorage.getItem(SOM)==='1'&&window.GS_MOTOR_AUTO!==1});M.on=true;fxSyncAll(null);setStyle('house');syncLanes();refreshSlots();
 }
 const espera=(ms)=>new Promise(r=>setTimeout(r,ms)),resposta=(ms)=>new Promise(r=>{M.wait=r;setTimeout(()=>{if(M.wait===r){M.wait=null;r(null)}},ms)});
 const stat=a=>{a=a.filter(x=>x!=null).sort((x,y)=>x-y);const q=p=>a.length?+a[Math.min(a.length-1,Math.floor(a.length*p))].toFixed(1):null;return {n:a.length,mediana:q(.5),p95:q(.95),max:q(1)}};
@@ -65,6 +66,18 @@ async function teste(){
   enterGenre('deep');await espera(2500);c2.foraDoHousePara=!st().playing;g.playSlot(0);await espera(1200);c2.outroGeneroNoAntigo=st().playing&&st().style==='deep';g.stop();enterGenre('house');await espera(2500);c2.voltouAoHouse=STYLES.house.p.bass[0].name==='Rola';
   ['kick','bass','hat'].forEach(l=>{for(let i=0;i<4;i++)g.setUserPat(l,i,null)});syncLanes(); // não deixa loops do teste no app
   offM();offS();offR();rep({tipo:'motor-c2a',...c2});
+  // C2b: efeitos da barra (com o rabo avisado à tela) e Remix FX, com a música tocando
+  const c3={},tails=[];const offT=engine.on('fx.tail',e=>tails.push([e.fx,e.sec]));let outMax=0;const offO=engine.on('meters',e=>{outMax=Math.max(outMax,e.l,e.r)});
+  engine.send({type:'scene.launch',index:3,lanes:STYLES.house.scenes[3]});await espera(1500);
+  for(const k of ['rev','dly','ech','dst','flt']){FX[k].on=true;FX[k].links=['clap','chord','pad'];FX[k].master=false;fxSend(k,'power');await espera(1200)}
+  FX.rev.master=true;fxSend('rev','route');await espera(800);FX.rev.master=false;fxSend('rev','route');
+  for(const k of ['rev','dly','ech','dst','flt']){FX[k].on=false;fxSend(k,'power')}await espera(300);c3.raboAvisado=tails.filter(t=>t[1]>0).map(t=>t[0]).sort().join();
+  await espera(11000);c3.raboAcabou=['rev','dly','ech'].every(k=>tails.some(t=>t[0]===k&&t[1]===0));
+  engine.send({type:'remix.open'});engine.send({type:'remix.filter',x:.2,y:.6,on:true});engine.send({type:'remix.gate',value:.6,on:true});engine.send({type:'remix.pitch',value:.8,on:true});engine.send({type:'remix.echo',x:.4,y:.8,on:true,first:true});await espera(2500);
+  engine.send({type:'remix.filter',x:.2,y:.6,on:false});engine.send({type:'remix.gate',value:.6,on:false});engine.send({type:'remix.pitch',value:.8,on:false});engine.send({type:'remix.echo',x:.4,y:.8,on:false});
+  for(const a of ['rev','scr','stop']){engine.send({type:'remix.tape',action:a,on:true});await espera(1500);engine.send({type:'remix.tape',action:a,on:false});await espera(600)}
+  engine.send({type:'remix.reset'});engine.send({type:'remix.close'});outMax=0;await espera(1500);c3.somDepoisDoRemix=outMax>.05;engine.send({type:'transport.stop'});await espera(400);
+  offT();offO();rep({tipo:'motor-c2b',...c3,rabos:tails});
   // 60 s com as quatro cenas, trocando pads
   for(let i=0;i<30;i++){engine.send({type:'scene.launch',index:i%4,lanes:STYLES.house.scenes[i%4]});await espera(1000);engine.send({type:'clip.tap',lane:['hat','perc','bass','chord','arp','lead'][i%6],slot:i%4});await espera(1000)}
   const p=resposta(2000);B().emitEvent('gsEngine',{type:'motor.report'});const r=await p;engine.send({type:'transport.stop'});

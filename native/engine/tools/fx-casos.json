@@ -1,0 +1,184 @@
+{
+ "bpm": 124,
+ "lanes": {
+  "clap": 0,
+  "chord": 0,
+  "hat": 0
+ },
+ "bars": 4,
+ "casos": [
+  {
+   "nome": "seco"
+  },
+  {
+   "nome": "rev0",
+   "fx": "rev",
+   "style": 0,
+   "links": [
+    "clap",
+    "chord",
+    "hat"
+   ]
+  },
+  {
+   "nome": "rev1",
+   "fx": "rev",
+   "style": 1,
+   "links": [
+    "clap",
+    "chord",
+    "hat"
+   ]
+  },
+  {
+   "nome": "rev2",
+   "fx": "rev",
+   "style": 2,
+   "links": [
+    "clap",
+    "chord",
+    "hat"
+   ]
+  },
+  {
+   "nome": "dly0",
+   "fx": "dly",
+   "style": 0,
+   "links": [
+    "clap",
+    "chord",
+    "hat"
+   ]
+  },
+  {
+   "nome": "dly1",
+   "fx": "dly",
+   "style": 1,
+   "links": [
+    "clap",
+    "chord",
+    "hat"
+   ]
+  },
+  {
+   "nome": "dly2",
+   "fx": "dly",
+   "style": 2,
+   "links": [
+    "clap",
+    "chord",
+    "hat"
+   ]
+  },
+  {
+   "nome": "ech0",
+   "fx": "ech",
+   "style": 0,
+   "links": [
+    "clap",
+    "chord",
+    "hat"
+   ]
+  },
+  {
+   "nome": "ech1",
+   "fx": "ech",
+   "style": 1,
+   "links": [
+    "clap",
+    "chord",
+    "hat"
+   ]
+  },
+  {
+   "nome": "ech2",
+   "fx": "ech",
+   "style": 2,
+   "links": [
+    "clap",
+    "chord",
+    "hat"
+   ]
+  },
+  {
+   "nome": "dst0",
+   "fx": "dst",
+   "style": 0,
+   "links": [
+    "clap",
+    "chord",
+    "hat"
+   ]
+  },
+  {
+   "nome": "dst1",
+   "fx": "dst",
+   "style": 1,
+   "links": [
+    "clap",
+    "chord",
+    "hat"
+   ]
+  },
+  {
+   "nome": "dst2",
+   "fx": "dst",
+   "style": 2,
+   "links": [
+    "clap",
+    "chord",
+    "hat"
+   ]
+  },
+  {
+   "nome": "flt0",
+   "fx": "flt",
+   "style": 0,
+   "links": [
+    "clap",
+    "chord",
+    "hat"
+   ]
+  },
+  {
+   "nome": "flt1",
+   "fx": "flt",
+   "style": 1,
+   "links": [
+    "clap",
+    "chord",
+    "hat"
+   ]
+  },
+  {
+   "nome": "flt2",
+   "fx": "flt",
+   "style": 2,
+   "links": [
+    "clap",
+    "chord",
+    "hat"
+   ]
+  },
+  {
+   "nome": "rev-master",
+   "fx": "rev",
+   "style": 1,
+   "master": true,
+   "links": []
+  },
+  {
+   "nome": "flt-lfo",
+   "fx": "flt",
+   "style": 0,
+   "links": [
+    "chord",
+    "hat"
+   ],
+   "p": {
+    "lfo": 0.7,
+    "res": 0.6
+   }
+  }
+ ]
+}
