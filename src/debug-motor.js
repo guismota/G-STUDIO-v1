@@ -108,6 +108,36 @@ async function teste(){
   rep({tipo:'motor-60s',...r,foraDaProva:M.outTypes});
 }
 const cmd2=c=>B().emitEvent('gsEngine',c);
+// sessão longa (C2d, GS_MOTOR_LONGA=1): 15 min mexendo em tudo, como alguém tocando; a cada minuto, o relatório do motor
+async function longa(){
+  const g=window.__gs,rep=o=>window.gsReport&&window.gsReport(o),R=()=>Math.random(),pick=a=>a[Math.floor(R()*a.length)];
+  const L=['kick','clap','snare','hat','ohat','tom','perc','bass','sub','chord','pad','arp','lead','fx'],FXK=['rev','dly','ech','dst','flt'];
+  enterGenre('house');await espera(3000);const fim=Date.now()+15*60000;let min=0,acoes=0,prox=Date.now()+60000;
+  engine.send({type:'scene.launch',index:3,lanes:STYLES.house.scenes[3]});
+  while(Date.now()<fim){
+    const a=R();acoes++;
+    if(a<.25)engine.send({type:'clip.tap',lane:pick(L),slot:Math.floor(R()*4)});
+    else if(a<.35){const i=Math.floor(R()*4);engine.send({type:'scene.launch',index:i,lanes:STYLES.house.scenes[i]})}
+    else if(a<.5){const k=pick(FXK);FX[k].on=!FX[k].on;FX[k].links=[pick(L),pick(L)];FX[k].master=R()<.2;FX[k].style=Math.floor(R()*3);fxSend(k,'power')}
+    else if(a<.55){const k=pick(FXK);FX[k].p[Object.keys(FX[k].p)[Math.floor(R()*3)]]=R();fxSend(k,'param')}
+    else if(a<.65){const w=Math.floor(R()*4);if(w===0)engine.send({type:'remix.filter',x:R(),y:R(),on:R()<.6});else if(w===1)engine.send({type:'remix.gate',value:R(),on:R()<.5});else if(w===2)engine.send({type:'remix.pitch',value:R(),on:R()<.5});else engine.send({type:'remix.echo',x:R(),y:R(),on:R()<.4,first:true})}
+    else if(a<.68){const t=pick(['rev','scr','stop']);engine.send({type:'remix.tape',action:t,on:true});await espera(700);engine.send({type:'remix.tape',action:t,on:false})}
+    else if(a<.75)engine.send({type:'oneshot.fire',index:Math.floor(R()*8),quantize:R()<.5,volume:.8});
+    else if(a<.82){const l=pick(['kick','hat','bass','chord','lead']),n=[...Array(16).keys()].filter(()=>R()<.3);g.setUserPat(l,Math.floor(R()*4),{len:16,data:l==='kick'||l==='hat'?n:n.map(i=>[i,48+Math.floor(R()*24),1])});syncLanes()}
+    else if(a<.86)engine.send({type:'mixer.volume',lane:pick(L),value:.3+R()*.6});
+    else if(a<.88)engine.send({type:'mixer.mute',lane:pick(L),on:R()<.3});
+    else if(a<.9)engine.send({type:'sample.audition',id:'c:'+pick(['conga_hi','crash','letsgo','ride']),kind:'one',token:'l'+acoes});
+    else if(a<.92){engine.send({type:'transport.stop',keep:true});await espera(400);engine.send({type:'transport.play'})}
+    else if(a<.93){engine.send({type:'rec.start'});await espera(4000);engine.send({type:'rec.stop'})}
+    else engine.send({type:'transport.bpm',bpm:118+Math.floor(R()*12)});
+    if(!st().playing)engine.send({type:'scene.launch',index:3,lanes:STYLES.house.scenes[3]});
+    if(Date.now()>=prox){prox+=60000;min++;const p=resposta(2000);B().emitEvent('gsEngine',{type:'motor.report'});const r=await p;rep({tipo:'motor-longa',minuto:min,acoes,elementos:g.dom(),...r})}
+    await espera(600+R()*800);
+  }
+  for(const k of FXK){FX[k].on=false;fxSend(k,'power')}engine.send({type:'remix.reset'});engine.send({type:'transport.stop'});['kick','hat','bass','chord','lead'].forEach(l=>{for(let i=0;i<4;i++)g.setUserPat(l,i,null)});syncLanes();
+  rep({tipo:'motor-longa-fim',acoes});
+}
+const st=()=>window.__gs.state();
 if(IS_NATIVE){
   const novo=localStorage.getItem(KEY)==='novo'||window.GS_MOTOR_AUTO===1;
   const troca=m=>{localStorage.setItem(KEY,m);location.reload()};
@@ -116,5 +146,5 @@ if(IS_NATIVE){
   // chave de som: só o dono liga (recarrega a página para valer nos dois motores)
   const som=localStorage.getItem(SOM)==='1'&&window.GS_MOTOR_AUTO!==1,bs=document.createElement('button');bs.id='gsSomTeste';bs.textContent='Som: '+(som?'ligado':'desligado');
   bs.style.cssText=bt.style.cssText.replace('translateX(-50%)','translateX(60%)');bs.onclick=()=>{localStorage.setItem(SOM,som?'0':'1');location.reload()};document.body.appendChild(bs);
-  if(novo)ligar().then(()=>{if(window.GS_MOTOR_AUTO===1)setTimeout(()=>teste().catch(e=>window.gsReport&&window.gsReport({tipo:'motor-erro',msg:String(e&&e.stack||e)})),4000)}).catch(e=>window.gsReport&&window.gsReport({tipo:'motor-erro',msg:String(e)}));
+  if(novo)ligar().then(()=>{if(window.GS_MOTOR_LONGA===1)setTimeout(()=>longa().catch(e=>window.gsReport&&window.gsReport({tipo:'motor-erro',msg:String(e&&e.stack||e)})),4000);else if(window.GS_MOTOR_AUTO===1)setTimeout(()=>teste().catch(e=>window.gsReport&&window.gsReport({tipo:'motor-erro',msg:String(e&&e.stack||e)})),4000)}).catch(e=>window.gsReport&&window.gsReport({tipo:'motor-erro',msg:String(e)}));
 }

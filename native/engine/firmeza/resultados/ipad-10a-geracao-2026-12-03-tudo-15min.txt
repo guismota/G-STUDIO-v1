@@ -1,0 +1,23 @@
+G-STUDIO, medicao do motor em silencio. Deixe esta tela aberta ate aparecer FIM.
+aparelho iPad13,18, calor normal
+voltou para a tela
+abrir dados e amostras 0.04 s, preparar o motor 0.23 s
+custo sem a placa (14 linhas, loops 1 a 4): 3.8% 4.0% 3.2% 4.8%
+64 vozes juntas: cordas 7.1% (64) coro 7.5% (64) piano 6.6% (64) stab 4.2% (64) pad 8.2% (64)
+abrir a placa de som 0.61 s
+minuto 1: blocos 22859, ATRASADOS 0, pior 34% do prazo, media 10.6%, memoria 42.0 MB, loops guardados 7, calor normal
+minuto 2: blocos 45440, ATRASADOS 0, pior 38% do prazo, media 11.1%, memoria 49.7 MB, loops guardados 13, calor normal
+minuto 3: blocos 68021, ATRASADOS 0, pior 39% do prazo, media 11.6%, memoria 49.7 MB, loops guardados 20, calor normal
+minuto 4: blocos 90606, ATRASADOS 0, pior 39% do prazo, media 12.3%, memoria 49.7 MB, loops guardados 25, calor normal
+minuto 5: blocos 113195, ATRASADOS 0, pior 39% do prazo, media 12.5%, memoria 49.7 MB, loops guardados 28, calor normal
+minuto 6: blocos 135784, ATRASADOS 0, pior 39% do prazo, media 12.2%, memoria 49.7 MB, loops guardados 32, calor normal
+minuto 7: blocos 158367, ATRASADOS 0, pior 39% do prazo, media 11.9%, memoria 49.8 MB, loops guardados 37, calor normal
+minuto 8: blocos 180945, ATRASADOS 0, pior 39% do prazo, media 11.8%, memoria 49.8 MB, loops guardados 41, calor normal
+minuto 9: blocos 203529, ATRASADOS 0, pior 39% do prazo, media 11.5%, memoria 49.8 MB, loops guardados 46, calor normal
+minuto 10: blocos 226104, ATRASADOS 0, pior 39% do prazo, media 11.5%, memoria 49.8 MB, loops guardados 47, calor normal
+minuto 11: blocos 248673, ATRASADOS 0, pior 39% do prazo, media 11.6%, memoria 49.8 MB, loops guardados 48, calor normal
+minuto 12: blocos 271255, ATRASADOS 0, pior 39% do prazo, media 11.6%, memoria 49.9 MB, loops guardados 47, calor normal
+minuto 13: blocos 293834, ATRASADOS 0, pior 39% do prazo, media 11.6%, memoria 49.9 MB, loops guardados 48, calor normal
+minuto 14: blocos 316407, ATRASADOS 0, pior 39% do prazo, media 11.6%, memoria 49.8 MB, loops guardados 51, calor normal
+bloco pedido 128, usado 128 (iOS Audio, 48000 Hz, saida informada 8.0 ms), 901 s: som pedido pela placa 901.0 s (tem que ser igual ao tempo), maior intervalo 3 ms, blocos 337860, ATRASADOS 0, acima de metade do prazo 0, falhas do sistema 0, SILENCIOS 38425, perdidos 0, media 11.5%, pior bloco 39% do prazo, memoria 42.8 a 49.8 MB, calor normal
+FIM

@@ -44,7 +44,7 @@ struct Probe : AudioIODeviceCallback
         const double d = nowS() - t0, f = d / dl; calls++; total = total.load() + d; audio = audio.load() + dl; if (f > worst) worst = f; if (f > 1) late++; if (f > .5) over50++;
     }
 };
-struct Phase { int sec, block; };
+struct Phase { int sec, block; bool tudo = false; }; // tudo: efeitos, Remix FX, One Shots, loops trocados e audição juntos (C2d)
 struct View : Component { String t; void parentHierarchyChanged() override { fit(); } void parentSizeChanged() override { fit(); } void fit() { auto b = Desktop::getInstance().getDisplays().getPrimaryDisplay()->totalArea; if (getBounds() != b) setBounds(b); } void paint(Graphics& g) override { g.fillAll(Colours::black); g.setColour(Colours::white); g.setFont(Font(FontOptions(15.f))); AttributedString q; q.append(t, Font(FontOptions(15.f)), Colours::white); q.draw(g, getLocalBounds().toFloat().reduced(30.f, 60.f)); } };
 struct App : JUCEApplication, Timer
 {
@@ -57,11 +57,11 @@ struct App : JUCEApplication, Timer
         auto a = getCommandLineParameterArray();
        #if JUCE_IOS
         const auto d = File::getSpecialLocation(File::currentApplicationFile).getChildFile("dados"); json = d.getChildFile("club.json").getFullPathName(); smp = d.getFullPathName(); rep = File::getSpecialLocation(File::userDocumentsDirectory).getChildFile("relatorio.txt");
-        phases = { { 60, 256 }, { 60, 128 }, { 30, 64 }, { 120, 128 } }; Desktop::setScreenSaverEnabled(false);
+        phases = { { 900, 128, true } }; Desktop::setScreenSaverEnabled(false);
         view = std::make_unique<View>(); view->addToDesktop(0); view->setBounds(Desktop::getInstance().getDisplays().getPrimaryDisplay()->totalArea); view->setVisible(true);
        #else
         if (a.size() < 5) { setApplicationReturnValue(2); quit(); return; }
-        json = a[0]; smp = a[1]; rep = File(a[2]); phases = { { a[3].getIntValue(), a[4].getIntValue() } };
+        json = a[0]; smp = a[1]; rep = File(a[2]); phases = { { a[3].getIntValue(), a[4].getIntValue(), a.size() > 5 && a[5] == "tudo" } };
        #endif
         rep.deleteFile(); say("G-STUDIO, medicao do motor em silencio. Deixe esta tela aberta ate aparecer FIM."); say("aparelho " + model() + ", calor " + thermal());
         Timer::callAfterDelay(500, [this] { begin(); });
@@ -86,10 +86,27 @@ struct App : JUCEApplication, Timer
     {
         dm.removeAudioCallback(&p); auto s = dm.getAudioDeviceSetup(); s.bufferSize = phases[ph].block; dm.setAudioDeviceSetup(s, true);
         e.prepare(gs::kit(4), (float) dm.getCurrentAudioDevice()->getCurrentSampleRate()); for (int l = 0; l < gs::NLANES; ++l) e.push({ gs::Cmd::SetClip, l, 0 }); e.push({ gs::Cmd::Play });
+        if (phases[ph].tudo) e.push({ gs::Cmd::Rx, 1, 6 }); /* painel do Remix FX aberto, como no app */
         p.reset(); dm.addAudioCallback(&p); t0 = nowS(); k = 0; m0 = -1; x0 = dm.getXRunCount(); startTimer(1000);
+    }
+    std::vector<std::unique_ptr<gs::Pattern>> owned; int64_t minuteAt = 0;
+    const bool semFita = SystemStats::getEnvironmentVariable("GS_SEM_FITA", "") == "1";
+    const int fitaSo = SystemStats::getEnvironmentVariable("GS_FITA", "0").getIntValue(); /* GS_FITA=1, 2 ou 3: só reverse, só scratch ou só tape stop */
+    void tudo()
+    {
+        using C = gs::Cmd; const int a = rnd.nextInt(100);
+        if (a < 20) { const int f = rnd.nextInt(5); e.push({ C::Fx, f, gs::FF_STYLE, (float) rnd.nextInt(3) }); e.push({ C::Fx, f, gs::FF_MASK, (float) (rnd.nextInt(1 << 14)) }); e.push({ C::Fx, f, gs::FF_MASTER, rnd.nextFloat() < .2f ? 1.f : 0.f }); e.push({ C::Fx, f, rnd.nextInt(gs::NP), rnd.nextFloat() }); e.push({ C::Fx, f, gs::FF_ACT, rnd.nextFloat() < .6f ? 1.f : 0.f }); }
+        else if (a < 35) { const int w = rnd.nextInt(semFita ? 4 : 5); /* GS_SEM_FITA=1: sem as fitas, para separar o silêncio que elas causam de propósito */ e.push({ C::Rx, rnd.nextFloat() < .5f ? 1 : 0, w == 4 ? 4 : w == 3 ? 7 : w, w == 4 ? (float) (fitaSo ? fitaSo : 1 + rnd.nextInt(3)) : rnd.nextFloat(), rnd.nextFloat() }); }
+        else if (a < 45) e.push({ C::Shot, rnd.nextInt(8), rnd.nextInt(2) });
+        else if (a < 60) { // loop novo do usuário trocado com a música tocando (montado aqui, fora do áudio)
+          const int ln = rnd.nextInt(gs::NLANES); String d = "{\"len\":16,\"data\":["; for (int i = 0; i < 16; ++i) if (rnd.nextFloat() < .3f) d << (d.endsWith("[") ? "" : ",") << (ln < gs::NDRUM ? String(i) : "[" + String(i) + "," + String(36 + rnd.nextInt(36)) + ",1]");
+          d << "]}"; owned.push_back(std::make_unique<gs::Pattern>(e.parse(gs::Json::parse(d.toStdString()), ln))); const int sl = 4 + rnd.nextInt(4); e.push({ C::Pat, ln, sl, 0, 0, owned.back().get() }); e.push({ C::SetClip, ln, sl }); }
+        else if (a < 65) { static const char* N[] = { "conga_hi", "crash", "letsgo", "ride" }; e.push({ C::Aud, 0, 0, 2, 0, nullptr, 0, e.smp.get(N[rnd.nextInt(4)]) }); }
+        while (auto* p = e.takeOld()) for (auto it = owned.begin(); it != owned.end(); ++it) if (it->get() == p) { owned.erase(it); break; }
     }
     void timerCallback() override
     {
+        if (phases[ph].tudo) { tudo(); if (k > 0 && k % 60 == 0) say("minuto " + String(k / 60) + ": blocos " + String((int64) p.calls.load()) + ", ATRASADOS " + String((int64) p.late.load()) + ", pior " + String(roundToInt(100 * p.worst)) + "% do prazo, media " + String(100 * p.total / jmax(.001, p.audio.load()), 1) + "%, memoria " + String(footprintMB(), 1) + " MB, loops guardados " + String((int) owned.size()) + ", calor " + thermal()); }
         if (++k == 5) m0 = footprintMB();
         for (int i = 0; i < 2; ++i) e.push({ gs::Cmd::SetClip, rnd.nextInt(gs::NLANES), rnd.nextInt(4) });
         e.push({ gs::Cmd::SetClip, gs::KICK, rnd.nextInt(2) }); if (k % 10 == 0) { e.push({ gs::Cmd::Mute, gs::HAT, (k / 10) % 2 }); e.push({ gs::Cmd::Volume, gs::PAD, 0, .3f + .2f * rnd.nextFloat() }); }
