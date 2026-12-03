@@ -3,15 +3,15 @@
 #pragma once
 #include "drums.h"
 namespace gs {
-enum SynId { S_ORGB, S_SAWB, S_PLKB, S_SUB, S_M1, S_PIANO, S_DUB, S_KEYS, S_STR, S_WARM, S_CHOIR, S_SWELL, S_PLUCK, S_BELL, S_VCHOP, S_LPLUCK, S_FM, S_GO, S_RISER, S_IMPACT, S_DOWN, S_REV, S_MOOG, S_DONK, S_SUPER, S_SOUL, S_JUNO, S_ORGL, NSYN };
+enum SynId { S_ORGB, S_SAWB, S_PLKB, S_SUB, S_M1, S_PIANO, S_DUB, S_KEYS, S_STR, S_WARM, S_CHOIR, S_SWELL, S_PLUCK, S_BELL, S_VCHOP, S_LPLUCK, S_FM, S_GO, S_RISER, S_IMPACT, S_DOWN, S_REV, S_MOOG, S_DONK, S_SUPER, S_SOUL, S_JUNO, S_ORGL, S_HORN, S_SIREN, S_LASER, S_REWIND, S_SAMPLE, NSYN };
 // volume de cada timbre, em dB, para ficar no do motor atual (achado com "motor calibra")
-inline std::array<float, NSYN>& synTrim() { static std::array<float, NSYN> t { { 0.9f, 4.3f, -1.1f, -2.3f, -10.9f, -28.4f, -19.4f, -20.1f, -24.4f, -26.3f, -34.0f, -25.2f, -16.1f, -18.7f, 6.1f, -15.5f, -15.0f, 10.2f, -11.1f, 5.2f, -12.3f, 2.4f, 0, 0, -14, -8, -22, -12 } }; return t; }
+inline std::array<float, NSYN>& synTrim() { static std::array<float, NSYN> t { { 0.9f, 4.3f, -1.1f, -2.3f, -10.9f, -28.4f, -19.4f, -20.1f, -24.4f, -26.3f, -34.0f, -25.2f, -16.1f, -18.7f, 6.1f, -15.5f, -15.0f, 10.2f, -11.1f, 5.2f, -12.3f, 2.4f, 0, 0, -14, -8, -22, -12, 0, 0, 0, 0, 0 } }; return t; }
 inline float m2f(float m) { return 440.f * std::pow(2.f, (m - 69) / 12); }
 inline float cents(float c) { return std::pow(2.f, c / 1200); }
 inline float blep(float p, float d) { if (p < d) { p /= d; return p + p - p * p - 1; } if (p > 1 - d) { p = (p - 1) / d; return p * p + p + p + 1; } return 0; }
 inline float saw(float p, float d) { return 2 * p - 1 - blep(p, d); }
 inline float sqr(float p, float d) { float q = p + .5f; if (q >= 1) q -= 1; return (p < .5f ? 1.f : -1.f) + blep(p, d) - blep(q, d); }
-struct Tone { int lane = 0, syn = 0, idx = 0, count = 1, code = 0, step = 0, slide = 0; float note = 60, vel = 1, dur = .1f; };
+struct Tone { int lane = 0, syn = 0, idx = 0, count = 1, code = 0, step = 0, slide = 0; float note = 60, vel = 1, dur = .1f, gain = 1; };
 struct Echo { // eco no tempo da música, que vai escurecendo e cruza os lados
   std::vector<float> l, r; int p = 0; float len = 1000; Svf a, b, c, d; float fb = .42f;
   void init(float sr) { l.assign(size_t(2.2f * sr), 0); r = l; p = 0; a.set(2600, .6f, sr); b = a; c.set(260, .7f, sr); d = c; }
@@ -35,7 +35,7 @@ struct SynVoice {
 };
 class Synths {
 public:
-  static constexpr int NV = 64; SynVoice v[NV]; float sr = 48000, bpm = 124; Samples* smp = nullptr; Rng rng; std::array<float, NLANES> drift {}; float lfo = 0, phrase = 0; std::array<float, NLANES> lastF {}; Audio crashRev;
+  static constexpr int NV = 64; SynVoice v[NV]; float sr = 48000, bpm = 124; Samples* smp = nullptr; Rng rng; std::array<float, NLANES + 1> drift {}; float lfo = 0, phrase = 0; std::array<float, NLANES + 1> lastF {}; Audio crashRev;
   void init(float s, Samples* sm, uint32_t seed) {
     sr = s; smp = sm; rng = { seed | 1 }; for (auto& x : v) x = SynVoice(); drift.fill(0); lastF.fill(0); lfo = phrase = 0; if (auto* c = smp->get("crash")) { crashRev = *c; std::reverse(crashRev.L.begin(), crashRev.L.end()); std::reverse(crashRev.R.begin(), crashRev.R.end()); }
   }
@@ -46,7 +46,7 @@ public:
     // baixo e sub são de uma voz só; acorde novo abafa o anterior, como a mão que troca de posição
     if (h.idx == 0) for (auto& o : v) if (o.on && o.lane == h.lane && o.fk <= 0) { if (h.lane == BASS) o.cut(.010f, sr); else if (h.lane == SUB) o.cut(.014f, sr); else if (h.lane == CHORD) o.cut(.12f, sr); else if (h.lane == LEAD && (h.syn == S_VCHOP || h.syn == S_GO)) o.cut(.02f, sr); }
     SynVoice* b = nullptr; for (auto& o : v) if (!o.on) { b = &o; break; } if (!b) { b = &v[0]; for (auto& o : v) if (o.t - o.gate > b->t - b->gate) b = &o; }
-    auto& x = *b; x = SynVoice(); x.on = true; x.lane = h.lane; x.syn = h.syn; x.code = h.code; x.rng.s = rng.next() | 1; x.f = m2f(h.note) * cents(2.2f * d + 1.6f * G()); x.hard = clampf(h.vel * (1 + .05f * G()), .2f, 1.35f); x.amp = x.hard * db(synTrim()[size_t(h.syn)]); x.len = h.dur; x.gate = int(h.dur * sr);
+    auto& x = *b; x = SynVoice(); x.on = true; x.lane = h.lane; x.syn = h.syn; x.code = h.code; x.rng.s = rng.next() | 1; x.f = m2f(h.note) * cents(2.2f * d + 1.6f * G()); x.hard = clampf(h.vel * (1 + .05f * G()), .2f, 1.35f); x.amp = x.hard * db(synTrim()[size_t(h.syn)]) * h.gain; x.len = h.dur; x.gate = int(h.dur * sr);
     float spread = h.count > 1 ? (float(h.idx) / float(h.count - 1) - .5f) : 0; for (int i = 0; i < 4; ++i) { x.ph[i] = rng.uni(); x.dp[i] = rng.uni(); x.dr[i] = (.12f + .5f * rng.uni()) / sr; }
     auto env = [&](float a, float dec, float s, float rel) { x.att = std::max(1.f, a * sr); x.dk = std::exp(-1 / (std::max(.001f, dec) * sr)); x.sus = s; x.rk = std::exp(-1 / (std::max(.001f, rel) * sr)); };
     auto gateMin = [&](float s) { x.gate = std::max(x.gate, int(s * sr)); }; auto panTo = [&](float p) { p = clampf(p, -1, 1); x.pl = std::sqrt(.5f * (1 - p)) * 1.41421f; x.pr = std::sqrt(.5f * (1 + p)) * 1.41421f; };
@@ -57,6 +57,12 @@ public:
       case S_SUPER: gateMin(.1f); env(.003f, .30f, .28f, .09f); x.det[0] = -14 + 2 * G(); x.det[1] = -5 + G(); x.det[2] = 6 + G(); x.det[3] = 15 + 2 * G(); x.cut0 = (1500 + 3800 * sweep) * (.75f + .3f * x.hard) * (1 + .06f * G()); x.cut1 = 420 + 500 * sweep; x.tau = .16f; x.q = 1.25f; panTo(spread * .6f); break;
       case S_SOUL: gateMin(.09f); env(.018f, .6f, .75f, .09f); x.det[0] = -3; x.det[1] = 4; x.vib = 16; x.vr = 5.3f + .25f * G(); x.s[0].set(2300 + 1500 * x.hard, .8f, sr); x.ph[0] = x.ph[1] = 0; break;
       case S_JUNO: gateMin(.25f); env(std::min(.30f * (1 + .15f * G()), h.dur * .6f), 3, .92f, .45f); x.det[0] = -6 + G(); x.det[1] = 6 + G(); x.cut0 = 700 + 2400 * sweep; x.q = 1.0f; x.vib = 2; x.vr = 4.2f + .3f * G(); panTo(spread * .8f); break;
+      // One Shots (linha extra NLANES, direto na mesa)
+      case S_HORN: { float l = h.dur; x.gate = int(l * sr); env(.012f, 9, 1, .08f); x.det[0] = -9; x.det[1] = 0; x.det[2] = 9; x.f = 1; x.code = h.code; x.s[0].set(1400 * (1 + .03f * G()), .7f, sr); x.s[1] = x.s[0]; panTo(.15f * G()); break; }
+      case S_SIREN: x.gate = int(1.8f * sr); env(.04f, 9, 1, .1f); x.f = 620 * (1 + .02f * G()); x.s[0].set(2800, .7f, sr); x.s[1] = x.s[0]; break;
+      case S_LASER: x.gate = int(.24f * sr); env(.001f, .24f / 5, 0, .02f); x.f = 3200 * (1 + .04f * G()); panTo(h.code ? .35f : -.35f); break;
+      case S_REWIND: x.gate = int(.95f * sr); env(.05f, 9, 1, .06f); x.s[0].set(600, 1.5f, sr); x.s[1].set(2500, .7f, sr); x.s[2] = x.s[0]; break;
+      case S_SAMPLE: { const Audio* a = smp->get(h.code ? "crash" : "letsgo"); x.ra.start(a, 1 + .01f * G(), sr); x.rb.start(a, 1.004f * (1 + .01f * G()), sr, 2); x.gate = a ? int(double(a->size()) / a->sr * sr) : 1; env(.002f, 99, 1, .05f); break; }
       case S_ORGL: gateMin(.07f); env(.003f, .12f, .8f, .05f); x.d1.set(1, .5f, sr); x.d2.set(.12f * x.hard, .012f, sr); x.s[0].set(3800 + 1500 * x.hard, .7f, sr); x.s[1].set(3000, 1.f, sr); x.ph[0] = 0; panTo(spread * .4f); break;
       case S_ORGB: gateMin(.08f); env(.003f, .08f, .86f, .042f); x.d1.set(1, .35f, sr); x.d2.set(.10f * x.hard * (1 + .3f * G()), .012f, sr); x.s[0].set(2500 * (1 + .08f * G()), .7f, sr); x.s[1].set(2400, 1.f, sr); x.ph[0] = 0; break;
       case S_SAWB: gateMin(.06f); env(.005f, .3f, .95f, .045f); x.cut0 = 1350 * (.8f + .35f * x.hard) * (1 + .07f * G() + .05f * d); x.cut1 = 175; x.tau = .055f * (1 + .08f * G()); x.q = 1.9f; x.ph[1] = 0; break;
@@ -110,7 +116,7 @@ private:
   }
   void adv(SynVoice& x, int i) { x.ph[i] += x.inc[i]; if (x.ph[i] >= 1) x.ph[i] -= 1; }
   void voice(SynVoice& x, float* L, float* R, float* eL, float* eR, int n) {
-    const bool ech = x.syn == S_DUB || x.syn == S_VCHOP || x.syn == S_GO || x.syn == S_FM || x.syn == S_LPLUCK || x.syn == S_SUPER || x.syn == S_SOUL || x.syn == S_ORGL || x.syn == S_PLUCK || x.syn == S_BELL; const float es = x.syn == S_DUB ? .75f : x.syn == S_SUPER ? .42f : x.syn == S_SOUL || x.syn == S_PLUCK ? .30f : x.syn == S_ORGL ? .16f : x.syn == S_GO || x.syn == S_VCHOP ? .34f : .22f;
+    const bool ech = x.syn == S_DUB || x.syn == S_VCHOP || x.syn == S_GO || x.syn == S_FM || x.syn == S_LPLUCK || x.syn == S_SUPER || x.syn == S_SIREN || x.syn == S_SOUL || x.syn == S_ORGL || x.syn == S_PLUCK || x.syn == S_BELL; const float es = x.syn == S_DUB ? .75f : x.syn == S_SUPER ? .42f : x.syn == S_SOUL || x.syn == S_PLUCK ? .30f : x.syn == S_ORGL ? .16f : x.syn == S_GO || x.syn == S_VCHOP ? .34f : .22f;
     for (int i = 0; i < n; ++i) {
       if ((x.t & 15) == 0) control(x);
       if (x.t < x.gate) { if (float(x.t) < x.att) x.e = std::min(1.f, float(x.t + 1) / x.att); else x.e = x.sus + (x.e - x.sus) * x.dk; } else { x.e *= x.rk; }
@@ -123,6 +129,11 @@ private:
         case S_SOUL: { adv(x, 0); adv(x, 1); float tri = 1 - 4 * std::fabs(x.ph[0] - .5f), y = tri + .35f * saw(x.ph[1], x.inc[1]) + .04f * x.rng.bi(); x.s[0].run(std::tanh(y * 1.3f)); l = r = x.s[0].lp * x.e; break; }
         case S_JUNO: { adv(x, 0); adv(x, 1); float pw = .5f + .32f * std::sin(TAU * x.dp[2]), q = x.ph[0] + pw; if (q >= 1) q -= 1; float pu = saw(x.ph[0], x.inc[0]) - saw(q, x.inc[0]), sw2 = saw(x.ph[1], x.inc[1]); x.s[0].run(pu + .5f * sw2); x.s[1].run(.6f * pu + .9f * sw2); x.s[2].run(x.s[0].lp); x.s[3].run(x.s[1].lp); l = x.s[2].hp * x.e; r = x.s[3].hp * x.e; break; }
         case S_ORGL: { x.ph[0] += w; if (x.ph[0] >= 1) x.ph[0] -= 1; float a = TAU * x.ph[0], rot = std::sin(TAU * 6.1f * float(x.t) / sr), y = std::sin(a + .05f * rot) + .7f * std::sin(2 * a) + .55f * std::sin(3 * a) + (x.f * 4 < 16000 ? .4f * std::sin(4 * a) : 0) * x.d1.next() + (x.f * 8 < 16000 ? .18f * std::sin(8 * a) : 0); x.s[1].run(x.rng.bi()); x.s[0].run(y * .6f + x.s[1].bp * x.d2.next() * 8); float z = std::tanh(x.s[0].lp * 1.1f) * x.e; l = z * (1 + .18f * rot); r = z * (1 - .18f * rot); break; }
+        case S_HORN: { float t = float(x.t) / sr, ln = float(x.gate) / sr, bend = x.code ? 1.02f - .08f * std::min(1.f, t / ln) : 1.02f - .02f * std::min(1.f, t / ln); static const float FR[3] = { 415, 554, 698 }; float y = 0; for (int k = 0; k < 3; ++k) { x.ph[k] += FR[k] * bend * cents(x.det[k]) / sr; if (x.ph[k] >= 1) x.ph[k] -= 1; y += saw(x.ph[k], FR[k] / sr); } x.s[0].run(std::tanh(y * 1.6f)); x.s[1].run(std::tanh(y * 1.5f + .05f)); l = x.s[0].bp * x.e * 1.4f; r = x.s[1].bp * x.e * 1.4f; break; }
+        case S_SIREN: { float t = float(x.t) / sr, rate = 2.5f + 4.5f * t / 1.8f; x.vp += TAU * rate / sr; if (x.vp > TAU) x.vp -= TAU; float tri = 2 / PI * std::asin(std::sin(x.vp)), f = x.f + 320 * tri; x.ph[0] += f / sr; if (x.ph[0] >= 1) x.ph[0] -= 1; float y = sqr(x.ph[0], f / sr); x.s[0].run(y); x.s[1].run(y); l = x.s[0].lp * x.e * .45f; r = x.s[1].lp * x.e * .45f; break; }
+        case S_LASER: { float t = float(x.t) / sr, f = x.f * std::pow(120 / x.f, std::min(1.f, t / .22f)); x.ph[0] += f / sr; if (x.ph[0] >= 1) x.ph[0] -= 1; l = r = saw(x.ph[0], f / sr) * x.e * .5f; break; }
+        case S_REWIND: { float t = float(x.t) / sr, f = t < .3f ? 180 * std::pow(1400.f / 180, t / .3f) : 1400 * std::pow(60.f / 1400, std::min(1.f, (t - .3f) / .6f)); x.ph[0] += f / sr; if (x.ph[0] >= 1) x.ph[0] -= 1; if ((x.t & 15) == 0) { float bf = t < .3f ? 600 * std::pow(5.f, t / .3f) : 3000 * std::pow(200.f / 3000, std::min(1.f, (t - .3f) / .6f)); x.s[0].set(bf, 1.5f, sr); x.s[2].set(bf * 1.03f, 1.5f, sr); } float y = saw(x.ph[0], f / sr), n = x.rng.bi(); x.s[0].run(y); x.s[2].run(y * .9f); x.s[1].run(n); float dk = std::exp(-t * 3); l = (x.s[0].bp * .9f + x.s[1].hp * .25f * dk) * x.e; r = (x.s[2].bp * .9f + x.s[1].hp * .25f * dk) * x.e; break; }
+        case S_SAMPLE: { float a, b, c, d; x.ra.next(a, b); x.rb.next(c, d); l = (a * .8f + c * .3f) * x.e; r = (b * .3f + d * .8f) * x.e; if (x.ra.done()) x.gate = std::min(x.gate, x.t); break; }
         case S_ORGB: case S_M1: { x.ph[0] += w; if (x.ph[0] >= 1) x.ph[0] -= 1; float a = TAU * x.ph[0], s1 = std::sin(a), c1 = std::cos(a), s2 = 2 * s1 * c1, c2 = 1 - 2 * s1 * s1, s3 = s2 * c1 + c2 * s1, c3 = c2 * c1 - s2 * s1, s4 = 2 * s2 * c2, c4 = 1 - 2 * s2 * s2, s6 = 2 * s3 * c3, s8 = 2 * s4 * c4, dk = .42f + .58f * x.d1.next() * std::min(1.2f, x.hard); if (x.f * 8 > 18000) s8 = 0;
           float y = s1 + dk * (.75f * s2 + .48f * s3 + .34f * s4 + .18f * s6 + (x.syn == S_M1 ? .13f * s8 : 0)); x.s[1].run(x.rng.bi()); x.s[0].run(y + x.s[1].bp * x.d2.next() * 8); l = r = std::tanh(x.s[0].lp * (x.syn == S_ORGB ? 1.15f : .75f)) * x.e; break; }
         case S_SAWB: { adv(x, 0); x.ph[1] += w; if (x.ph[1] >= 1) x.ph[1] -= 1; x.s[0].run(saw(x.ph[0], x.inc[0]) * .8f); x.s[1].run(x.s[0].lp); l = r = std::tanh((x.s[1].lp + .75f * std::sin(TAU * x.ph[1])) * 1.5f) * x.e; break; }

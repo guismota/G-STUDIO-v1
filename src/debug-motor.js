@@ -4,11 +4,11 @@
 //   em C++ e os eventos voltam dele, e os pads mostram os loops da Club; nos outros gêneros e telas, o motor antigo toca.
 // Som (C2a): a chave Som liga a saída dos dois motores no app de teste; desligada por padrão e sempre desligada nos testes
 // automáticos. O site e o app normal não mudam em nada.
-import { FX, IS_NATIVE, STYLES, emit, engine, enterGenre, fxSend, fxSyncAll, refreshSlots, setStyle, syncLanes } from './app/all.js';
+import { ES, FX, IS_NATIVE, STYLES, emit, engine, enterGenre, fxSend, fxSyncAll, refreshSlots, setStyle, syncLanes } from './app/all.js';
 const KEY='gs_teste_motor',SOM='gs_teste_som',B=()=>window.__JUCE__.backend,M={on:false,out:0,outTypes:{},last:null};
 // vai para os dois: a cópia do motor antigo continua certa, mas ele fica sem áudio
 const BOTH=new Set(['lanes.sync','lanes.view','lane.remove','mixer.volume','mixer.mute','mixer.solo','master.volume','master.pump','master.filter','transport.bpm','settings.set','genre.set','patterns.set','clip.clear']);
-const ONLY=new Set(['remix.open','remix.close','remix.reset','remix.filter','remix.gate','remix.pitch','remix.echo','remix.tape','fx.sync','fx.set','transport.play','transport.stop','transport.metronome','clip.tap','clip.stopAll','clips.set','clip.preview','scene.launch','drum.play','note.play','note.on','note.off']);
+const ONLY=new Set(['oneshot.fire','oneshot.volume','rec.start','rec.stop','rec.cancel','rec.discard','sample.load','sample.forget','sample.audition','sample.stopAudition','mic.start','mic.stop','mic.clear','mic.save','mic.play','mic.stopPlay','remix.open','remix.close','remix.reset','remix.filter','remix.gate','remix.pitch','remix.echo','remix.tape','fx.sync','fx.set','transport.play','transport.stop','transport.metronome','clip.tap','clip.stopAll','clips.set','clip.preview','scene.launch','drum.play','note.play','note.on','note.off']);
 // o motor novo só tem o House na tela Principal; fora dele, tudo vai para o motor antigo
 const V={genre:'house',screen:'main'};const nat=()=>V.genre==='house'&&V.screen==='main';
 const now=()=>performance.timeOrigin+performance.now();
@@ -16,12 +16,24 @@ async function ligar(){
   const r=await fetch('motor/club.json');if(!r.ok)throw new Error('sem motor/club.json');const d=await r.json();
   Object.assign(STYLES.house,{p:d.style.p,swing:d.style.swing,scenes:[{kick:0,hat:0,perc:1},{kick:0,clap:0,snare:0,hat:0,ohat:0,perc:0,bass:0,chord:0},{perc:1,bass:3,pad:0,chord:2,arp:1,lead:1,fx:0},{kick:1,clap:1,snare:0,hat:2,ohat:0,tom:0,perc:3,bass:0,chord:0,pad:0,arp:0,lead:0,fx:1}]});
   const send0=engine.send;
-  engine.send=c=>{const t=c.type,was=nat();if(t==='genre.set')V.genre=c.genre;if(t==='lanes.view')V.screen=c.screen;
+  const file0=engine.file,RECF={},SENT=new Set();engine.file=id=>RECF[id]||file0(id); // a gravação feita pelo motor novo
+  // o arquivo de um som do usuário vai para o motor novo antes do comando que o usa (no app de verdade, uma pasta no disco)
+  const comArquivo=(c,go)=>{const id=c.id||'';if(!id.startsWith('u:')||SENT.has(id)){go();return}
+    ES.files.get(id).then(ab=>{if(ab){const r=new FileReader();r.onload=()=>{B().emitEvent('gsEngineFile',{id,data:String(r.result).split(',')[1]||''});SENT.add(id);go()};r.readAsDataURL(new Blob([ab]))}else go()},go)};
+  engine.send=c=>{const t=c.type,was=nat();
+    if(t==='preview.start'){if(c.genre==='house'&&!c.lanes){const sc=STYLES.house.scenes,n=c.bars||8;B().emitEvent('gsEngine',Object.assign({},c,{plan:c.plan||[...Array(n).keys()].map(b=>sc[Math.min(sc.length-1,b>>1)])}))}else send0(c);return}
+    if(t==='preview.stop'||t==='preview.volume'){send0(c);B().emitEvent('gsEngine',c);return}
+    if((t==='sample.load'||t==='sample.audition')&&nat()){comArquivo(c,()=>B().emitEvent('gsEngine',c));return}if(t==='genre.set')V.genre=c.genre;if(t==='lanes.view')V.screen=c.screen;
     if(was&&!nat())B().emitEvent('gsEngine',{type:'transport.stop'}); // saiu do House: o motor novo para
     if(was!==nat())setTimeout(()=>fxSyncAll(null),0); // os efeitos vão só para o motor que toca: o outro recebe o estado inteiro na troca
     if(!nat()&&!BOTH.has(t)){send0(c);return}
     if(BOTH.has(t))send0(c);if(BOTH.has(t)||ONLY.has(t))B().emitEvent('gsEngine',c);else if(t!=='audio.unlock'){M.out++;M.outTypes[t]=(M.outTypes[t]||0)+1}};
-  B().addEventListener('gsEngineEvent',l=>{for(const e of l||[]){if(!nat()&&!e.type.startsWith('motor.'))continue;if(e.type==='meters'){e.spectrum=new Uint8Array(512);emit(e)}else if(e.type.startsWith('motor.')){M.last=e;if(M.wait){const w=M.wait;M.wait=null;w(e)}}else emit(e)}});
+  const DISPUTA=new Set(['transport.state','transport.step','pulse','clips','meters','scene.fired']);
+  B().addEventListener('gsEngineEvent',l=>{for(const e of l||[]){if(!nat()&&DISPUTA.has(e.type))continue;
+    if(e.type==='rec.state'){e.t0=performance.now()+(e.t0In||0);delete e.t0In}
+    if(e.type==='motor.arquivo'){const bin=atob(e.data||''),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+      if(e.guardar)ES.files.put(e.id,u.buffer).then(()=>{SENT.add(e.id);emit({type:'mic.saved',token:e.token,ok:true,duration:e.duration,size:u.length})},()=>emit({type:'mic.saved',token:e.token,ok:false}));
+      else RECF[e.id]=u.length?new Blob([u],{type:e.mime}):null;continue}if(e.type==='meters'){e.spectrum=new Uint8Array(512);emit(e)}else if(e.type.startsWith('motor.')){M.last=e;if(M.wait){const w=M.wait;M.wait=null;w(e)}}else emit(e)}});
   B().emitEvent('gsEngineStart',{});B().emitEvent('gsEngineSound',{on:localStorage.getItem(SOM)==='1'&&window.GS_MOTOR_AUTO!==1});M.on=true;fxSyncAll(null);setStyle('house');syncLanes();refreshSlots();
 }
 const espera=(ms)=>new Promise(r=>setTimeout(r,ms)),resposta=(ms)=>new Promise(r=>{M.wait=r;setTimeout(()=>{if(M.wait===r){M.wait=null;r(null)}},ms)});
@@ -78,6 +90,18 @@ async function teste(){
   for(const a of ['rev','scr','stop']){engine.send({type:'remix.tape',action:a,on:true});await espera(1500);engine.send({type:'remix.tape',action:a,on:false});await espera(600)}
   engine.send({type:'remix.reset'});engine.send({type:'remix.close'});outMax=0;await espera(1500);c3.somDepoisDoRemix=outMax>.05;engine.send({type:'transport.stop'});await espera(400);
   offT();offO();rep({tipo:'motor-c2b',...c3,rabos:tails});
+  // C2c: One Shots, gravação da saída, sons do usuário, audição e prévia do House (o microfone pede licença: fica de fora)
+  const c4={};let om=0;const offO2=engine.on('meters',e=>{om=Math.max(om,e.l,e.r)});
+  const hits=[];const offH=engine.on('oneshot.hit',e=>hits.push(e.index));for(let i=0;i<8;i++){om=0;engine.send({type:'oneshot.fire',index:i,quantize:false,volume:.8});await espera(900);c4['oneShot'+i]=om>.01}c4.oneShotsAvisados=hits.length===8;
+  const rs=[];let done=null;const offR1=engine.on('rec.state',e=>rs.push(e.count)),offR2=engine.on('rec.done',e=>{done=e});
+  engine.send({type:'clips.set',lanes:{kick:0,hat:0}});engine.send({type:'rec.start'});await espera(5200);engine.send({type:'rec.stop'});await espera(2500);engine.send({type:'transport.stop'});
+  const wav=engine.file('rec:wav');c4.contagem=rs.join(',');c4.gravou=!!(done&&done.wav&&wav&&wav.size>48000);c4.segundos=done&&+done.seconds.toFixed(2);
+  if(wav){await ES.files.put('u:teste-motor',await wav.arrayBuffer());const tk='t'+Date.now();const ld=await new Promise(r=>{const off=engine.on('sample.loaded',e=>{if(e.token===tk){off();r(e)}});engine.send({type:'sample.load',id:'u:teste-motor',token:tk});setTimeout(()=>r(null),5000)});c4.somImportado=!!(ld&&ld.ok&&Math.abs(ld.duration-done.seconds)<.2)}
+  const fim=await new Promise(r=>{const off=engine.on('sample.auditionEnded',e=>{if(e.token==='a1'){off();r(true)}});engine.send({type:'sample.audition',id:'c:conga_hi',kind:'one',token:'a1'});setTimeout(()=>r(false),3000)});c4.audicaoTermina=fim;
+  om=0;engine.send({type:'sample.audition',id:'u:teste-motor',kind:'loop',token:'a2'});await espera(800);c4.audicaoUsuario=om>.01;engine.send({type:'sample.stopAudition'});await espera(300);om=0;await espera(500);c4.audicaoPara=om<.01;
+  engine.send({type:'sample.forget',id:'u:teste-motor'});await ES.files.put('u:teste-motor',new ArrayBuffer(0));
+  const pv=await new Promise(r=>{const off=engine.on('preview.state',e=>{if(e.id==='pv1'){off();r(true)}});engine.send({type:'preview.start',id:'pv1',genre:'house',bars:2});setTimeout(()=>r(false),12000)});c4.previaTermina=pv;await espera(400);c4.previaParou=!st().playing;
+  offO2();offH();offR1();offR2();rep({tipo:'motor-c2c',...c4});
   // 60 s com as quatro cenas, trocando pads
   for(let i=0;i<30;i++){engine.send({type:'scene.launch',index:i%4,lanes:STYLES.house.scenes[i%4]});await espera(1000);engine.send({type:'clip.tap',lane:['hat','perc','bass','chord','arp','lead'][i%6],slot:i%4});await espera(1000)}
   const p=resposta(2000);B().emitEvent('gsEngine',{type:'motor.report'});const r=await p;engine.send({type:'transport.stop'});

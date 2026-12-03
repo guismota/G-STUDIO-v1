@@ -78,6 +78,11 @@ int main(int c, char** v) try {
     }
     return 0;
   }
+  if (m == "oneshots" && c >= 5) { // os 8 One Shots no motor novo, um WAV cada (volume 1)
+    Engine e; e.load(Json::parse(slurp(v[2]))); loadSmp(e, v[3]); std::filesystem::create_directories(v[4]);
+    for (int i = 0; i < 8; ++i) { e.prepare(kit(4), 48000); e.push({ Cmd::ShotVol, 0, 0, 1 }); e.push({ Cmd::Shot, i, 0 }); Audio a; a.L.resize(size_t(48000 * 7.9)); a.R.resize(a.L.size()); e.process(a.L.data(), a.R.data(), int(a.L.size())); writeWav24(std::string(v[4]) + "/os" + std::to_string(i) + ".wav", a); printf("os%d %6.1f LUFS  pico %.3f\n", i, loud(a), peak(a)); }
+    return 0;
+  }
   if (m == "mede") { for (int i = 2; i < c; ++i) { Audio a; if (!readWav(v[i], a)) { printf("não li %s\n", v[i]); continue; } measure(std::filesystem::path(v[i]).filename().c_str(), a); } return 0; }
   if (m == "monta" && c > 4) {
     std::vector<Audio> in; double lo = 0; for (int i = 4; i < c; ++i) { Audio a; if (!readWav(v[i], a)) throw std::runtime_error(std::string("não li ") + v[i]); in.push_back(std::move(a)); } { auto t = std::string(v[3]); auto q = t.find(':'); lo = q == std::string::npos ? loud(in[0]) : std::atof(t.c_str() + q + 1); }

@@ -186,6 +186,7 @@ private:
         o = o.withUserScript (String (SystemStats::getEnvironmentVariable ("GS_MOTOR_AUTO", "") == "1" ? "window.GS_MOTOR_AUTO=1;" : "") + autotesteScript)
               .withEventListener ("gsEngineStart", [this] (const var&) { startMotor(); })
               .withEventListener ("gsEngine", [this] (const var& v) { if (motor != nullptr) motor->command (v); })
+              .withEventListener ("gsEngineFile", [this] (const var& v) { if (motor != nullptr) motor->file (v); })
               .withEventListener ("gsEngineSound", [this] (const var& v) { if (motor != nullptr) motor->setSound ((bool) v.getProperty ("on", false)); })
               .withEventListener ("gsReport", [] (const var& v) { appendReport (v); })
               .withEventListener ("gsMidiTestSend", [this] (const var&) { sendTestMidi(); });

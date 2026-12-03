@@ -1,10 +1,12 @@
 // Motor em C++ dentro do "G-STUDIO Teste" (parte B4). Só existe na versão de teste do app e entrega SEMPRE silêncio à
 // placa de som. A página manda os comandos do protocolo (evento gsEngine) e recebe os eventos (gsEngineEvent).
 // C2a: loops do usuário (M1 a M4), editor, piano roll com gravação, metrônomo, contagem e audição. C2b: efeitos da barra e
-// Remix FX. Ainda fora: One Shots, gravação da saída, sons importados, microfone e prévias. Som: só se o dono ligar a chave.
+// Remix FX. C2c: One Shots, gravação da saída (WAV), sons importados e audição, microfone e prévias do House. Os arquivos
+// passam entre as telas e o motor em base64 (só no app de teste). Som: só se o dono ligar a chave.
 #pragma once
 #include <juce_audio_devices/juce_audio_devices.h>
 #include <juce_gui_extra/juce_gui_extra.h>
+#include <juce_audio_formats/juce_audio_formats.h>
 #include "../engine/src/engine.h"
 #include <chrono>
 #include <mach/mach.h>
@@ -16,7 +18,7 @@ class MotorTeste final : private juce::AudioIODeviceCallback, private juce::Time
 public:
     using Emit = std::function<void (const juce::var&)>;
     MotorTeste (juce::File web, Emit e) : emit (std::move (e)), dir (std::move (web)) {}
-    ~MotorTeste() override { stopTimer(); dm.removeAudioCallback (this); dm.closeAudioDevice(); } // os loops montados (owned) somem depois do áudio parar
+    ~MotorTeste() override { stopTimer(); dm.removeAudioCallback (this); dm.closeAudioDevice(); recW = nullptr; recWriter.reset(); recThread.stopThread (2000); } // os loops montados (owned) somem depois do áudio parar
 
     static double wallMs() { return (double) std::chrono::duration_cast<std::chrono::microseconds> (std::chrono::system_clock::now().time_since_epoch()).count() * .001; }
 
@@ -50,6 +52,17 @@ public:
         else if (t == "fx.sync") { if (auto* d = c.getProperty ("fx", {}).getDynamicObject()) for (auto& p : d->getProperties()) fxState (p.name.toString(), p.value); }
         else if (t == "fx.set") fxState (c.getProperty ("fx", "").toString(), c.getProperty ("state", {}));
         else if (t.startsWith ("remix.")) remix (t.fromFirstOccurrenceOf ("remix.", false, false), c);
+        else if (t == "oneshot.fire") { const int i = c.getProperty ("index", 0); const bool q = c.getProperty ("quantize", false); eng.push ({ C::ShotVol, 0, 0, (float) (double) c.getProperty ("volume", .8) }); eng.push ({ C::Shot, i, q ? 1 : 0 }); auto* o = obj ("oneshot.hit"); o->setProperty ("index", i); o->setProperty ("inMs", q && eng.snap.playing ? std::max (0., (double) (eng.snap.next - eng.snap.now) / sr * 1000) : 0.); send1 (o); }
+        else if (t == "oneshot.volume") eng.push ({ C::ShotVol, 0, 0, val });
+        else if (t == "rec.start") recCountIn(); else if (t == "rec.stop") recStop (false); else if (t == "rec.cancel") recStop (true); else if (t == "rec.discard") recFile.deleteFile();
+        else if (t == "sample.load") { const auto id = c.getProperty ("id", "").toString(); auto* a = buffer (id); auto* o = obj ("sample.loaded"); o->setProperty ("token", c.getProperty ("token", "")); o->setProperty ("id", id); o->setProperty ("ok", a != nullptr); o->setProperty ("duration", a ? (double) a->size() / a->sr : 0.); send1 (o); }
+        else if (t == "sample.forget") { const auto id = c.getProperty ("id", "").toString(); if (! (audBuf != nullptr && samples.count (id) && samples[id].get() == audBuf)) samples.erase (id); }
+        else if (t == "sample.audition") audition (buffer (c.getProperty ("id", "").toString()), c.getProperty ("kind", "").toString() == "loop", c.getProperty ("token", "").toString());
+        else if (t == "sample.stopAudition" || t == "mic.stopPlay") { if (audBuf) { audSkip++; eng.push ({ C::AudStop }); audBuf = nullptr; } }
+        else if (t == "mic.start") micStart(); else if (t == "mic.stop") micStop(); else if (t == "mic.clear") micAudio.reset();
+        else if (t == "mic.play") { if (micAudio) audition (micAudio.get(), false, "rec"); }
+        else if (t == "mic.save") micSave (c.getProperty ("id", "").toString(), c.getProperty ("token", "").toString());
+        else if (t == "preview.start") pvStart (c); else if (t == "preview.stop") pvStop (false); else if (t == "preview.volume") { pvVol = val; if (pv.on) eng.push ({ C::Master, 0, 0, pvBase * pvVol }); }
         else if (t == "transport.stop") { const bool keep = (bool) c.getProperty ("keep", false); eng.push ({ keep ? C::Pause : C::Stop }); if (! keep) scene = -1; }
         else if (t == "transport.bpm") { bpmNow = (double) c.getProperty ("bpm", 124.0); eng.push ({ C::Bpm, 0, 0, (float) bpmNow }); }
         else if (t == "clip.tap" && ln >= 0) { scene = -1; eng.push ({ C::Tap, ln, (int) c.getProperty ("slot", 0) }); }
@@ -59,7 +72,7 @@ public:
         else if (t == "mixer.volume" && ln >= 0) eng.push ({ C::Volume, ln, 0, val });
         else if (t == "mixer.mute" && ln >= 0) eng.push ({ C::Mute, ln, isOn });
         else if (t == "mixer.solo" && ln >= 0) eng.push ({ C::Solo, ln, isOn });
-        else if (t == "master.volume") eng.push ({ C::Master, 0, 0, val });
+        else if (t == "master.volume") { master0 = val; if (! pv.on) eng.push ({ C::Master, 0, 0, val }); }
         else if (t == "master.pump") eng.push ({ C::Pump, 0, 0, val });
         else if (t == "settings.set") { const auto g = c.getProperty ("cfg", {}); const auto q = g.getProperty ("launch", "bar").toString(); eng.push ({ C::Launch, 0, q == "beat" ? 2 : q == "2bar" ? 1 : 0 }); eng.push ({ C::Swing, 0, 0, (bool) g.getProperty ("swing", true) ? swing : 0.f }); }
         else if (t == "lanes.sync") { if (auto* a = c.getProperty ("lanes", {}).getArray()) for (auto& x : *a) { const int i = lane (x.getProperty ("key", "").toString()); if (i < 0) continue; rows[(size_t) i].clear(); if (auto* rr = x.getProperty ("rows", {}).getArray()) for (auto& r0 : *rr) rows[(size_t) i].push_back ((float) (double) r0.getProperty ("f", 0.0)); eng.push ({ C::Volume, i, 0, (float) (double) x.getProperty ("vol", .5) }); eng.push ({ C::Mute, i, (bool) x.getProperty ("muted", false) }); eng.push ({ C::Solo, i, (bool) x.getProperty ("solo", false) }); } }
@@ -140,6 +153,113 @@ private:
         else if (a == "echo") eng.push ({ C::Rx, on, (bool) c.getProperty ("first", false) ? 7 : 3, x, y });
         else if (a == "tape") { const auto k = c.getProperty ("action", "").toString(); eng.push ({ C::Rx, on, 4, k == "rev" ? 1.f : k == "scr" ? 2.f : 3.f }); }
     }
+    void send1 (juce::DynamicObject* o) { juce::Array<juce::var> ev; ev.add (juce::var (o)); emit (juce::var (ev)); }
+    void notice (const char* code) { auto* o = obj ("notice"); o->setProperty ("code", code); send1 (o); }
+    // ---- gravação da saída: contagem de 3 tempos e um WAV de 16 bits; o arquivo vai para as telas em base64 ----
+    juce::TimeSliceThread recThread { "gravacao" }; std::unique_ptr<juce::AudioFormatWriter::ThreadedWriter> recWriter; std::atomic<juce::AudioFormatWriter::ThreadedWriter*> recW { nullptr };
+    std::atomic<int64_t> recFrom { 0 }, recLen { 0 }; juce::File recFile = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("gstudio-gravacao.wav"); int recCount = 0; int64_t recBeat = 0; bool recOn = false;
+    void recState (bool on, int count, double startInMs) { auto* o = obj ("rec.state"); o->setProperty ("on", on); o->setProperty ("count", count); o->setProperty ("t0In", startInMs); send1 (o); }
+    void recCountIn()
+    {
+        if (recOn || recCount) return; const int64_t now = eng.snap.now.load(), beat = (int64_t) (60 / bpmNow * sr); int64_t t0 = now + (int64_t) (.12 * sr);
+        if (eng.snap.playing) { const int64_t b0 = now - (int64_t) eng.snap.pos.load(); t0 = b0 + ((now + (int64_t) (.06 * sr) - b0 + beat - 1) / beat) * beat; }
+        const int64_t start = t0 + 3 * beat; for (int i = 0; i < 3; ++i) eng.push ({ gs::Cmd::Click, 0, i == 0 ? 1 : 0, 0, 0, nullptr, t0 + i * beat });
+        recFile.deleteFile(); juce::WavAudioFormat wav; std::unique_ptr<juce::OutputStream> os (recFile.createOutputStream());
+        if (auto* w = os ? wav.createWriterFor (os, juce::AudioFormatWriterOptions{}.withSampleRate (sr).withNumChannels (2).withBitsPerSample (16)).release() : nullptr)
+        { recThread.startThread(); recWriter = std::make_unique<juce::AudioFormatWriter::ThreadedWriter> (w, recThread, 1 << 17); recLen = 0; recFrom = start; recW = recWriter.get(); }
+        if (! eng.snap.playing) eng.push ({ gs::Cmd::Play, 0, 0, 0, 0, nullptr, start }); // o relógio já entra no tempo certo depois dos 3 cliques
+        recOn = true; recCount = 3; recBeat = t0; recState (true, 3, (double) (start - now) / sr * 1000); notice ("rec.countIn");
+    }
+    void recTick()
+    {
+        if (! recCount) return; const int64_t now = eng.snap.now.load(), beat = (int64_t) (60 / bpmNow * sr); const int left = 3 - (int) std::max<int64_t> (0, (now - recBeat) / beat + (now >= recBeat ? 1 : 0)) + 1;
+        const int cnt = now >= recBeat + 3 * beat ? 0 : juce::jlimit (1, 3, left); if (cnt != recCount) { recCount = cnt; recState (true, cnt, (double) (recBeat + 3 * beat - now) / sr * 1000); if (! cnt) notice ("rec.started"); }
+        if (recOn && recLen > (int64_t) sr * 60 * 20) recStop (false); // no máximo 20 minutos
+    }
+    void recStop (bool cancel)
+    {
+        if (! recOn) return; recW = nullptr; juce::Thread::sleep (30); recWriter.reset(); recOn = false; const bool counting = recCount > 0; recCount = 0;
+        if (cancel || counting) { recFile.deleteFile(); recState (false, 0, 0); notice ("rec.cancelled"); return; }
+        recState (false, 0, 0); juce::MemoryBlock mb; recFile.loadFileAsData (mb); const double secs = (double) recLen.load() / sr;
+        auto* f = obj ("motor.arquivo"); f->setProperty ("id", "rec:wav"); f->setProperty ("mime", "audio/wav"); f->setProperty ("data", mb.getSize() > 44 ? juce::Base64::toBase64 (mb.getData(), mb.getSize()) : juce::String()); send1 (f);
+        auto* o = obj ("rec.done"); o->setProperty ("seconds", secs); o->setProperty ("mime", "audio/wav"); if (mb.getSize() > 44) { auto* w = new juce::DynamicObject(); w->setProperty ("id", "rec:wav"); w->setProperty ("size", (juce::int64) mb.getSize()); o->setProperty ("wav", juce::var (w)); } else o->setProperty ("wav", juce::var()); o->setProperty ("m4a", juce::var()); send1 (o);
+    }
+    // ---- sons do usuário: o arquivo chega das telas (gsEngineFile) e é aberto aqui; os do app já estão no motor ----
+    std::map<juce::String, std::unique_ptr<gs::Audio>> samples;
+public:
+    void file (const juce::var& v)
+    {
+        const auto id = v.getProperty ("id", "").toString(); juce::MemoryOutputStream mo; if (id.isEmpty() || ! juce::Base64::convertFromBase64 (mo, v.getProperty ("data", "").toString())) return;
+        juce::AudioFormatManager fm; fm.registerBasicFormats(); std::unique_ptr<juce::AudioFormatReader> rd (fm.createReaderFor (std::make_unique<juce::MemoryInputStream> (mo.getMemoryBlock(), true)));
+        if (! rd || rd->lengthInSamples <= 0 || rd->lengthInSamples > (juce::int64) rd->sampleRate * 600) return;
+        auto a = std::make_unique<gs::Audio>(); const int n = (int) rd->lengthInSamples; juce::AudioBuffer<float> b ((int) std::max (1u, std::min (2u, rd->numChannels)), n); rd->read (&b, 0, n, 0, true, true);
+        a->sr = rd->sampleRate; a->L.assign (b.getReadPointer (0), b.getReadPointer (0) + n); a->R.assign (b.getReadPointer (b.getNumChannels() - 1), b.getReadPointer (b.getNumChannels() - 1) + n); samples[id] = std::move (a);
+    }
+private:
+    const gs::Audio* buffer (const juce::String& id) { if (id.startsWith ("c:")) return eng.smp.get (id.substring (2).toRawUTF8()); auto it = samples.find (id); return it != samples.end() ? it->second.get() : nullptr; }
+    const gs::Audio* audBuf = nullptr; juce::String audTok; int audSeen = 0, audSkip = 0;
+    void audition (const gs::Audio* a, bool loop, const juce::String& tok)
+    {
+        if (audBuf) { audSkip++; eng.push ({ gs::Cmd::AudStop }); }
+        if (! a || a->size() < 2) { audBuf = nullptr; auto* o = obj ("sample.audition"); o->setProperty ("token", tok); o->setProperty ("ok", false); send1 (o); return; }
+        const double d = (double) a->size() / a->sr, lim = loop ? std::min (16., std::max (d * 2, 4.)) : std::min (d + .05, 12.); audBuf = a; audTok = tok; eng.push ({ gs::Cmd::Aud, 0, loop ? 1 : 0, (float) lim, 0, nullptr, 0, a });
+    }
+    void audTick() { const int e = eng.snap.audEnded.load(); while (audSeen < e) { ++audSeen; if (audSkip > 0) { --audSkip; continue; } if (audBuf) { audBuf = nullptr; auto* o = obj ("sample.auditionEnded"); o->setProperty ("token", audTok); send1 (o); } } }
+    // ---- microfone (Explorar > Gravar): até 60 s, cortado e normalizado como no motor antigo ----
+    std::vector<float> mic; std::atomic<int64_t> micLen { 0 }; std::atomic<bool> micOn { false }; std::atomic<float> micPk { 0 }; double micT0 = 0, micLast = 0; std::unique_ptr<gs::Audio> micAudio; juce::MemoryBlock micWav;
+    void micStart()
+    {
+        if (micOn) return; mic.assign ((size_t) (sr * 60), 0.f); micLen = 0; micPk = 0;
+        auto s = dm.getAudioDeviceSetup(); s.useDefaultInputChannels = true; dm.initialise (1, 2, nullptr, true, {}, &s); auto* d = dm.getCurrentAudioDevice();
+        if (! d || d->getActiveInputChannels().countNumberOfSetBits() == 0) { auto* o = obj ("notice"); o->setProperty ("code", "mic.denied"); o->setProperty ("kind", "toast"); send1 (o); dm.initialise (0, 2, nullptr, true, {}, &s); return; }
+        micOn = true; micT0 = wallMs(); auto* o = obj ("mic.state"); o->setProperty ("on", true); send1 (o);
+    }
+    void micTick()
+    {
+        if (! micOn) return; const double t = wallMs(); if (t - micLast >= 80) { micLast = t; auto* o = obj ("mic.level"); o->setProperty ("value", (double) micPk.load()); o->setProperty ("t0", micT0); send1 (o); }
+        if (micLen >= (int64_t) mic.size()) micStop();
+    }
+    void micStop()
+    {
+        if (! micOn) return; micOn = false; juce::Thread::sleep (20); auto s = dm.getAudioDeviceSetup(); dm.initialise (0, 2, nullptr, true, {}, &s); // o microfone fecha
+        { auto* o = obj ("mic.state"); o->setProperty ("on", false); send1 (o); }
+        const int64_t n = micLen; float pk = 0; for (int64_t i = 0; i < n; ++i) pk = std::max (pk, std::fabs (mic[(size_t) i]));
+        const float th = std::max (.01f, pk * .06f); int64_t a = 0, b = n - 1; while (a < b && std::fabs (mic[(size_t) a]) < th) ++a; while (b > a && std::fabs (mic[(size_t) b]) < th * .5f) --b;
+        a = std::max<int64_t> (0, a - (int64_t) (sr * .01)); b = std::min<int64_t> (n - 1, b + (int64_t) (sr * .12)); const int64_t len = b - a + 1;
+        if (n <= 0 || len < (int64_t) (sr * .05) || pk < .003f) { micAudio.reset(); auto* o = obj ("mic.done"); o->setProperty ("ok", false); send1 (o); return; }
+        const float g = std::min (4.f, .89f / pk); micAudio = std::make_unique<gs::Audio>(); micAudio->sr = sr; micAudio->L.assign (mic.begin() + a, mic.begin() + b + 1); for (auto& x : micAudio->L) x *= g;
+        const int64_t fo = std::min<int64_t> (len >> 2, (int64_t) (sr * .03)); for (int64_t i = 0; i < fo; ++i) micAudio->L[(size_t) (len - 1 - i)] *= (float) i / (float) fo; micAudio->R = micAudio->L;
+        juce::MemoryOutputStream mo; { juce::WavAudioFormat wav; std::unique_ptr<juce::OutputStream> os (new juce::MemoryOutputStream (micWav, false)); micWav.reset(); if (auto w = wav.createWriterFor (os, juce::AudioFormatWriterOptions{}.withSampleRate (sr).withNumChannels (1).withBitsPerSample (16))) { const float* ch[1] = { micAudio->L.data() }; w->writeFromFloatArrays (ch, 1, (int) len); } }
+        auto* o = obj ("mic.done"); o->setProperty ("ok", true); o->setProperty ("seconds", (double) len / sr); send1 (o);
+    }
+    void micSave (const juce::String& id, const juce::String& tok)
+    {
+        if (! micAudio || micWav.getSize() < 44) { auto* o = obj ("mic.saved"); o->setProperty ("token", tok); o->setProperty ("ok", false); send1 (o); return; }
+        auto* f = obj ("motor.arquivo"); f->setProperty ("id", id); f->setProperty ("guardar", true); f->setProperty ("token", tok); f->setProperty ("duration", (double) micAudio->size() / sr); f->setProperty ("data", juce::Base64::toBase64 (micWav.getData(), micWav.getSize())); send1 (f);
+        samples[id] = std::move (micAudio);
+    }
+    // ---- prévia do House na tela inicial: o roteiro (o que toca em cada compasso) e um golpe final ----
+    struct Pv { bool on = false; juce::String id; juce::var plan; int bars = 8, lastBar = -9; bool end = true; double endAt = 0, fadeFrom = 0; float bpm0 = 124, vol0 = .8f; } pv; float pvVol = 1, pvBase = .6f, master0 = .8f;
+    void pvStart (const juce::var& c)
+    {
+        if (pv.on) pvStop (false); pv = Pv(); pv.on = true; pv.id = c.getProperty ("id", "").toString(); pv.plan = c.getProperty ("plan", {}); pv.bars = c.getProperty ("bars", 8); pv.end = ! c.hasProperty ("end") || (bool) c.getProperty ("end", true); pv.bpm0 = (float) bpmNow;
+        pvBase = c.hasProperty ("volume") ? (float) (double) c.getProperty ("volume", .6) : .6f; const float bpm = c.hasProperty ("bpm") ? (float) (double) c.getProperty ("bpm", 124.0) : 124.f;
+        eng.push ({ gs::Cmd::Stop }); eng.push ({ gs::Cmd::Bpm, 0, 0, bpm }); eng.push ({ gs::Cmd::Master, 0, 0, pvBase * pvVol }); pvSet (0); eng.push ({ gs::Cmd::Play });
+    }
+    void pvSet (int b) { const auto sec = pv.plan[b]; for (int i = 0; i < gs::NLANES; ++i) { const auto v = sec.getProperty (gs::laneName (i), -1); eng.push ({ gs::Cmd::SetClip, i, b < pv.bars ? (int) v : -1 }); } }
+    void pvTick()
+    {
+        if (! pv.on) return; const double t = wallMs();
+        if (pv.endAt > 0) { const double k = (t - pv.fadeFrom) / (pv.endAt - pv.fadeFrom); eng.push ({ gs::Cmd::Master, 0, 0, (float) (pvBase * pvVol * std::max (0., 1 - k)) }); if (t >= pv.endAt) pvStop (true); return; }
+        const int bar = eng.snap.bar, step = eng.snap.step; if (! eng.snap.playing) return;
+        if (step >= 12 && bar != pv.lastBar) { pv.lastBar = bar; if (bar + 1 < pv.bars) for (int i = 0; i < gs::NLANES; ++i) { const auto v = pv.plan[bar + 1].getProperty (gs::laneName (i), -1); eng.push ({ gs::Cmd::Queue, i, (int) v }); } }
+        if (bar >= pv.bars) { for (int i = 0; i < gs::NLANES; ++i) eng.push ({ gs::Cmd::SetClip, i, -1 }); if (pv.end) { eng.push ({ gs::Cmd::HitNow, gs::KICK, 0, 1 }); eng.push ({ gs::Cmd::HitNow, gs::FX, gs::S_IMPACT, 60, 2 }); } pv.fadeFrom = t + (pv.end ? 500 : 0); pv.endAt = pv.fadeFrom + (pv.end ? 2100 : 500); }
+    }
+    void pvStop (bool natural)
+    {
+        if (! pv.on) return; pv.on = false; eng.push ({ gs::Cmd::Stop }); eng.push ({ gs::Cmd::Bpm, 0, 0, pv.bpm0 }); eng.push ({ gs::Cmd::Master, 0, 0, master0 });
+        if (natural) { auto* o = obj ("preview.state"); o->setProperty ("id", pv.id); o->setProperty ("playing", false); send1 (o); }
+    }
     struct Held { int note; float vel; double pos; };
     std::map<juce::String, Held> held; std::map<int, juce::String> cache; std::map<int, const gs::Pattern*> mine; std::vector<std::unique_ptr<gs::Pattern>> owned; std::array<std::vector<float>, gs::NLANES> rows; double latS = 0;
     static int lane (const juce::String& k) { for (int i = 0; i < gs::NLANES; ++i) if (k == gs::laneName (i)) return i; return -1; }
@@ -148,9 +268,13 @@ private:
 
     void audioDeviceAboutToStart (juce::AudioIODevice* d) override { sr = d->getCurrentSampleRate(); }
     void audioDeviceStopped() override {}
-    void audioDeviceIOCallbackWithContext (const float* const*, int, float* const* out, int ch, int n, const juce::AudioIODeviceCallbackContext&) override
+    void audioDeviceIOCallbackWithContext (const float* const* in, int nin, float* const* out, int ch, int n, const juce::AudioIODeviceCallbackContext&) override
     {
-        const double t0 = wallMs(); eng.process (l.data(), r.data(), n);
+        const double t0 = wallMs(); const int64_t s0 = eng.now; eng.process (l.data(), r.data(), n);
+        // gravação da saída: do 1º tempo depois da contagem em diante (o arquivo é escrito por outra linha, sem esperar)
+        if (auto* w = recW.load()) { const int64_t a = std::max<int64_t> (s0, recFrom), b = s0 + n; if (b > a) { const float* chs[2] = { l.data() + (a - s0), r.data() + (a - s0) }; w->write (chs, (int) (b - a)); recLen += b - a; } }
+        // microfone: só o primeiro canal de entrada, numa memória separada antes
+        if (micOn.load() && nin > 0 && in[0] != nullptr) { float pk = micPk.load() * .85f; for (int i = 0; i < n && micLen < (int64_t) mic.size(); ++i) { const float x = in[0][i]; mic[(size_t) micLen++] = x; pk = std::max (pk, std::fabs (x)); } micPk = pk; }
         if (armed && found.load() == 0) for (int i = 0; i < n; ++i) if (std::fabs (l[(size_t) i]) > 3e-4f) { found = t0 + i * 1000. / sr; armed = false; break; }
         // som só com a chave do dono (Som: ligado); nos testes automáticos, sempre silêncio
         if (sound.load()) { for (int c = 0; c < ch; ++c) juce::FloatVectorOperations::copy (out[c], (c & 1 ? r : l).data(), n); }
@@ -160,13 +284,14 @@ private:
 
     void timerCallback() override
     {
-        freeOld(); tailsTick();
-        auto& s = eng.snap; juce::Array<juce::var> ev; const bool pl = s.playing;
+        freeOld(); tailsTick(); recTick(); micTick(); audTick(); pvTick();
+        auto& s = eng.snap; juce::Array<juce::var> ev; const bool pl = s.playing && ! this->pv.on; // a prévia da tela inicial não mexe na sessão
         if (pl != lastPlay) { lastPlay = pl; auto* o = obj ("transport.state"); o->setProperty ("playing", pl); ev.add (juce::var (o)); }
         if (pl && s.step != lastStep) { lastStep = s.step; auto* o = obj ("transport.step"); o->setProperty ("step", lastStep); o->setProperty ("bar", (int) s.bar); ev.add (juce::var (o)); if (lastStep % 4 == 0) { auto* p = obj ("pulse"); p->setProperty ("value", .6); ev.add (juce::var (p)); } } else if (! pl) lastStep = -1;
         bool ch = scene != lastScene; lastScene = scene; bool anyQ = false; auto* lanes = new juce::DynamicObject(); auto* pk = new juce::DynamicObject();
         for (int i = 0; i < gs::NLANES; ++i) { const auto u = (size_t) i; const int a = s.active[u], q = s.queued[u]; ch |= a != la[u] || q != lq[u]; la[u] = a; lq[u] = q; anyQ |= q != -2; auto* x = new juce::DynamicObject(); x->setProperty ("active", a); x->setProperty ("queued", q == -2 ? juce::var() : juce::var (q)); lanes->setProperty (gs::laneName (i), juce::var (x)); pk->setProperty (gs::laneName (i), (double) s.peak[u].exchange (0.f)); }
         juce::var lv (lanes), pv (pk);
+        if (this->pv.on) ch = false;
         if (ch) { auto* o = obj ("clips"); o->setProperty ("scene", scene); o->setProperty ("lanes", lv); ev.add (juce::var (o)); }
         if (sceneWait && pl && ! anyQ && ++sceneTicks > 2) { sceneWait = false; sceneTicks = 0; auto* o = obj ("scene.fired"); o->setProperty ("index", scene); ev.add (juce::var (o)); }
         { auto* o = obj ("meters"); o->setProperty ("l", (double) s.l.load()); o->setProperty ("r", (double) s.r.load()); o->setProperty ("lanes", pv); o->setProperty ("sr", sr); ev.add (juce::var (o)); }
