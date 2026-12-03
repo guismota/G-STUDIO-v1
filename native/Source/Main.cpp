@@ -86,7 +86,8 @@ static const char* autotesteScript = R"JS(
   var BAC = window.BaseAudioContext || window.AudioContext, dd = BAC && Object.getOwnPropertyDescriptor(BAC.prototype, 'destination');
   if (dd && dd.get) Object.defineProperty(BAC.prototype, 'destination', { configurable: true, get: function(){
     if (typeof OfflineAudioContext !== 'undefined' && this instanceof OfflineAudioContext) return dd.get.call(this);
-    if (!this.__gsMute) { var g = new GainNode(this, { gain: 0 }); g.connect(dd.get.call(this)); this.__gsMute = g; }
+    if (!this.__gsMute) { var som = false; try { som = localStorage.getItem('gs_teste_som') === '1' && window.GS_MOTOR_AUTO !== 1; } catch (e) {} // som só se o dono ligar a chave (C2a)
+      var g = new GainNode(this, { gain: som ? 1 : 0 }); g.connect(dd.get.call(this)); this.__gsMute = g; }
     return this.__gsMute; } });
   var send = function(o){ try { window.__JUCE__.backend.emitEvent('gsReport', JSON.stringify(o)); } catch (e) {} };
   window.gsReport = send;
@@ -185,6 +186,7 @@ private:
         o = o.withUserScript (String (SystemStats::getEnvironmentVariable ("GS_MOTOR_AUTO", "") == "1" ? "window.GS_MOTOR_AUTO=1;" : "") + autotesteScript)
               .withEventListener ("gsEngineStart", [this] (const var&) { startMotor(); })
               .withEventListener ("gsEngine", [this] (const var& v) { if (motor != nullptr) motor->command (v); })
+              .withEventListener ("gsEngineSound", [this] (const var& v) { if (motor != nullptr) motor->setSound ((bool) v.getProperty ("on", false)); })
               .withEventListener ("gsReport", [] (const var& v) { appendReport (v); })
               .withEventListener ("gsMidiTestSend", [this] (const var&) { sendTestMidi(); });
        #endif

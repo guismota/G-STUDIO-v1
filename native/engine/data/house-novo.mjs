@@ -87,7 +87,7 @@ const DIR = {
   club: { p: clubP, swing: .10, sc: .66, mix: { kick: -1.6, clap: 1.1, snare: 1.7, hat: 10.6, ohat: 5.9, tom: -1.9, perc: 7.9, bass: -1.4, chord: 3.7, pad: -1.7, arp: 10.4, lead: -.5, fx: -5.7 } },
 };
 export async function novo(id) {
-  const d = DIR[id], g = await genreJson('house'); g.genre = 'house-' + id; g.style.swing = d.swing; g.style.p = d.p; g.style.snd.sc = d.sc; g.mix = d.mix;
+  const d = DIR[id], g = await genreJson('house'); g.genre = 'house-' + id; g.style.swing = d.swing; g.style.p = d.p; g.style.snd.sc = d.sc; if (id === 'club') Object.assign(g.style.snd, { bass: { type: 'donk' }, chord: { type: 'super' }, pad: { type: 'juno' }, arp: { type: 'pluck' }, lead: { type: 'vchop' } }); // timbre de um loop novo, criado do zero no editor g.mix = d.mix;
   for (const l in d.p) for (const q of d.p[l]) if (q.syn === undefined) delete q.syn;
   return g;
 }
