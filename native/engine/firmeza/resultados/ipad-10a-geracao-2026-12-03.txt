@@ -1,0 +1,12 @@
+G-STUDIO, medicao do motor em silencio. Deixe esta tela aberta ate aparecer FIM.
+aparelho iPad13,18, calor normal
+voltou para a tela
+abrir dados e amostras 0.06 s, preparar o motor 0.23 s
+custo sem a placa (14 linhas, loops 1 a 4): 3.6% 3.9% 3.0% 4.6%
+64 vozes juntas: cordas 7.1% (64) coro 7.4% (64) piano 6.4% (64) stab 4.2% (64) pad 8.0% (64)
+abrir a placa de som 0.68 s
+bloco pedido 256, usado 256 (iOS Audio, 48000 Hz, saida informada 8.0 ms), 61 s: som pedido pela placa 61.0 s (tem que ser igual ao tempo), maior intervalo 6 ms, blocos 11431, ATRASADOS 0, acima de metade do prazo 0, falhas do sistema 0, SILENCIOS 0, perdidos 0, media 19.8%, pior bloco 38% do prazo, memoria 36.0 a 36.0 MB, calor normal
+bloco pedido 128, usado 128 (iOS Audio, 48000 Hz, saida informada 8.0 ms), 60 s: som pedido pela placa 60.2 s (tem que ser igual ao tempo), maior intervalo 3 ms, blocos 22575, ATRASADOS 0, acima de metade do prazo 0, falhas do sistema 0, SILENCIOS 0, perdidos 0, media 8.7%, pior bloco 31% do prazo, memoria 44.3 a 44.3 MB, calor normal
+bloco pedido 64, usado 64 (iOS Audio, 48000 Hz, saida informada 8.0 ms), 31 s: som pedido pela placa 30.8 s (tem que ser igual ao tempo), maior intervalo 2 ms, blocos 23109, ATRASADOS 0, acima de metade do prazo 0, falhas do sistema 0, SILENCIOS 0, perdidos 0, media 9.5%, pior bloco 31% do prazo, memoria 50.8 a 46.8 MB, calor normal
+bloco pedido 128, usado 128 (iOS Audio, 48000 Hz, saida informada 8.0 ms), 120 s: som pedido pela placa 120.2 s (tem que ser igual ao tempo), maior intervalo 3 ms, blocos 45059, ATRASADOS 0, acima de metade do prazo 0, falhas do sistema 0, SILENCIOS 0, perdidos 0, media 8.6%, pior bloco 28% do prazo, memoria 50.9 a 44.3 MB, calor normal
+FIM
