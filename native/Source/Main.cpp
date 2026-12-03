@@ -129,7 +129,7 @@ static const char* autotesteScript = R"JS(
   }
   // som: quando alguém entra num gênero com um toque de verdade (é o toque que liga o áudio), mede 2 compassos do
   // padrão 1, mudo
-  var medido = window.GS_MOTOR_AUTO === 1; // a medição do motor em C++ (B4) roda sozinha, sem esta
+  var medido = window.GS_MOTOR_AUTO === 1 || window.GS_COPIA_OUVIR === 1; // a medição do motor em C++ (B4) roda sozinha, sem esta
   setInterval(function(){ if (medido || !document.body.classList.contains('in-session')) return; medido = true; setTimeout(function(){
     if (!window.__gs) { send({ tipo: 'som', erro: 'sem gancho de teste' }); return; }
     window.__gs.measure(0, 2).then(function(r){ var on = Object.keys(r.lanes).filter(function(k){ return r.lanes[k] > -60; });
@@ -160,7 +160,7 @@ public:
         browser.goToURL (WebBrowserComponent::getResourceProviderRoot());
         setSize (1440, 900); // o tamanho de Mac em que as telas são conferidas
        #if GS_AUTOTESTE
-        if (SystemStats::getEnvironmentVariable ("GS_MOTOR_AUTO", "") != "1") // na medição do motor, sem aparelho: outra cópia aberta ouviria as notas
+        if (! GS_COPIA_OUVIR && SystemStats::getEnvironmentVariable ("GS_MOTOR_AUTO", "") != "1") // na medição do motor, sem aparelho: outra cópia aberta ouviria as notas
             testOut = MidiOutput::createNewDevice ("G-STUDIO Teste MIDI"); // aparelho MIDI de mentira, para testar sem teclado
        #endif
         openMidi();
@@ -183,7 +183,7 @@ private:
                      .withEventListener ("gsMidiHello", [this] (const var&) { sendMidiDevices(); })
                      .withEventListener ("gsFileHello", [this] (const var&) { pageReady = true; sendPendingFile(); });
        #if GS_AUTOTESTE
-        o = o.withUserScript (String (SystemStats::getEnvironmentVariable ("GS_MOTOR_AUTO", "") == "1" ? "window.GS_MOTOR_AUTO=1;" : "") + autotesteScript)
+        o = o.withUserScript (String (SystemStats::getEnvironmentVariable ("GS_MOTOR_AUTO", "") == "1" ? "window.GS_MOTOR_AUTO=1;" : "") + (GS_COPIA_OUVIR ? "window.GS_COPIA_OUVIR=1;" : "") + autotesteScript)
               .withEventListener ("gsEngineStart", [this] (const var&) { startMotor(); })
               .withEventListener ("gsEngine", [this] (const var& v) { if (motor != nullptr) motor->command (v); })
               .withEventListener ("gsEngineFile", [this] (const var& v) { if (motor != nullptr) motor->file (v); })

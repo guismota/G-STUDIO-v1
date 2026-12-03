@@ -55,7 +55,8 @@ target_compile_definitions(GStudio PRIVATE
   JUCE_USE_CURL=0
   JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:GStudio,JUCE_PRODUCT_NAME>"
   JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:GStudio,JUCE_VERSION>"
-  GS_AUTOTESTE=$<BOOL:${GS_AUTOTESTE}>)
+  GS_AUTOTESTE=$<BOOL:${GS_AUTOTESTE}>
+  GS_COPIA_OUVIR=$<BOOL:${GS_SUFIXO}>) # cópia para o dono ouvir (ex.: "G-STUDIO Teste B4"): sem o teste automático antigo
 
 target_link_libraries(GStudio
   PRIVATE juce::juce_gui_extra juce::juce_audio_devices juce::juce_audio_formats
