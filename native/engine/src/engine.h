@@ -19,11 +19,12 @@ public:
   struct LaneState { int active = -1, queued = -2; bool mute = false, solo = false; float vol = .5f; Smooth g; float peak = 0; };
   Kit k; Drums drums; Synths syn; Samples smp; Effects fx; Remix rx; Options opt; float sr = 48000; std::array<LaneState, NLANES> lane; std::array<std::vector<Pattern>, NLANES> pat; float swing = 0; std::atomic<uint32_t> dropped { 0 };
   std::array<float, NLANES> mixDb {}, strim {}; // acerto de volume do gênero, em dB
+  int kitId = 4; // bateria do gênero (kits.h; o House usa a E)
   Json st; std::array<std::array<const Pattern*, 4>, NLANES> user {}; std::array<const Pattern*, NLANES> preview {}; bool met = false;
   bool playing = false; int step = 0, bar = 0; double bpm = 124, next = 0; int64_t now = 0; int launch = 0; // 0 compasso, 1 dois compassos, 2 tempo
 
   void load(const Json& j) {
-    st = j["style"]; bpm = st["bpm"].num(124); swing = float(st["swing"].num()); pump = float(st["snd"]["sc"].num(.5));
+    st = j["style"]; kitId = std::max(0, std::min(NKITS - 1, int(j["kit"].num(4)))); drums.tomSmp = st["snd"]["tom"]["smp"].num() != 0; bpm = st["bpm"].num(124); swing = float(st["swing"].num()); pump = float(st["snd"]["sc"].num(.5));
     for (int l = 0; l < NLANES; ++l) { auto u = size_t(l); mixDb[u] = float(j["mix"][laneName(l)].num(0)); lane[u].vol = float(j["lanes"][laneName(l)]["vol"].num(.5)); pat[u].clear(); for (const auto& p : st["p"][laneName(l)].a) pat[u].push_back(parse(p, l)); }
   }
   // um loop no formato das telas (os do gênero e os do usuário, M1 a M4): fora da hora de tocar

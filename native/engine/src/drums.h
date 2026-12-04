@@ -53,7 +53,7 @@ struct DrumVoice {
 class Drums {
 public:
   static constexpr int NV = 5; // vozes por linha
-  Kit k; float sr = 48000; Samples* smp = nullptr; Metal hat, ride, jing; float snare0 = 1;
+  Kit k; float sr = 48000; Samples* smp = nullptr; bool tomSmp = false; Metal hat, ride, jing; float snare0 = 1;
   DrumVoice v[NDRUM][NV]; Rng rng; std::array<float, NDRUM> drift {}; std::array<int, NDRUM> last {};
   void init(const Kit& kk, float s, Samples* sm, uint32_t seed) {
     k = kk; sr = s; smp = sm; rng = { seed | 1 }; drift.fill(0); last.fill(0); for (auto& l : v) for (auto& x : l) x = DrumVoice();
@@ -94,6 +94,7 @@ public:
         float lp = k.hat.lp + k.hat.lpVel * (hard - .75f) * 1.4f + 500 * G(); x.s1.set(k.hat.hp * (1 + .04f * G()), .75f, sr); x.s2.set(k.hat.hp * (1 + .04f * G()), .75f, sr); x.s3.set(lp, .7f, sr); x.s4.set(lp, .7f, sr);
         if (k.hat.smp > 0) x.rc.start(smp->get(op ? "hat_o" : "hat_c"), 1 + .03f * G(), sr); x.end = int((op ? k.hat.odec * 1.8f : k.hat.dec * 2.2f) * sr); break; }
       case TOM: {
+        if (tomSmp) { x.syn = h.freq >= 180 ? CONGA_HI : h.freq >= 130 ? CONGA_MID : CONGA_LO; x.amp *= db(-3); perc(x, h, hard, d); break; } // toms tocados por congas gravadas (Deep House, Ocean Drive)
         x.f = h.freq * (1 + .006f * G() + .004f * d); x.e1.set(k.tom.bend * (.8f + .2f * hard), .11f, sr); float dec = k.tom.dec * (1 + .05f * G()) * std::pow(130.f / std::max(60.f, h.freq), .3f); x.e2.set(1, dec * 1.25f, sr); x.e3.set(k.tom.over * hard * (1 + .2f * G()), dec * .4f, sr); x.e4.set(k.tom.skin * hard * (1 + .15f * G()), .035f, sr); x.s1.set(1500 * (1 + .1f * G()), .7f, sr);
         pan(x, h.freq > 160 ? -.35f : h.freq > 120 ? 0 : .35f); x.end = int(dec * 1.4f * sr); break; }
       default: x.syn = h.syn; x.amp *= db(h.syn < 4 ? k.trim[size_t(PERC + h.syn)] : -3.f); perc(x, h, hard, d); last[PERC] = h.pos;
@@ -117,7 +118,7 @@ private:
     const float w = TAU / sr, satC = std::tanh(k.kick.drive);
     for (int i = 0; i < n; ++i) {
       float l = 0, r = 0;
-      switch (x.lane) {
+      switch (x.lane == TOM && x.syn >= CONGA_HI ? PERC : x.lane) {
         case KICK: {
           float f = x.f + x.e1.next() + x.e2.next(); x.ph += w * f; if (x.ph > TAU) x.ph -= TAU;
           float hold = k.kick.hold * sr, a = x.t < hold ? 1.f : x.e3.next(), att = std::min(1.f, float(x.t) / 24.f);

@@ -68,7 +68,7 @@ struct App : JUCEApplication, Timer
     }
     void begin()
     {
-        double i0 = nowS(); loadAll(e, json, smp); const double tl = nowS() - i0; i0 = nowS(); e.prepare(gs::kit(4), 48000); say("abrir dados e amostras " + String(tl, 2) + " s, preparar o motor " + String(nowS() - i0, 2) + " s");
+        double i0 = nowS(); loadAll(e, json, smp); const double tl = nowS() - i0; i0 = nowS(); e.prepare(gs::kit(e.kitId), 48000); say("abrir dados e amostras " + String(tl, 2) + " s, preparar o motor " + String(nowS() - i0, 2) + " s");
         bench();
         i0 = nowS(); auto err = dm.initialise(0, 2, nullptr, true); if (err.isNotEmpty() || ! dm.getCurrentAudioDevice()) { say("sem placa de som: " + err); say("FIM"); finish(); return; }
         say("abrir a placa de som " + String(nowS() - i0, 2) + " s"); start();
@@ -77,15 +77,15 @@ struct App : JUCEApplication, Timer
     void bench()
     {
         std::vector<float> a(128), b(128); String o = "custo sem a placa (14 linhas, loops 1 a 4):";
-        for (int q = 0; q < 4; ++q) { e.prepare(gs::kit(4), 48000); for (int l = 0; l < gs::NLANES; ++l) e.push({ gs::Cmd::SetClip, l, q }); e.push({ gs::Cmd::Play }); double t = cpuS(); for (int i = 0; i < 3000; ++i) e.process(a.data(), b.data(), 128); o << " " << String(100 * (cpuS() - t) / 8., 1) << "%"; }
+        for (int q = 0; q < 4; ++q) { e.prepare(gs::kit(e.kitId), 48000); for (int l = 0; l < gs::NLANES; ++l) e.push({ gs::Cmd::SetClip, l, q }); e.push({ gs::Cmd::Play }); double t = cpuS(); for (int i = 0; i < 3000; ++i) e.process(a.data(), b.data(), 128); o << " " << String(100 * (cpuS() - t) / 8., 1) << "%"; }
         say(o); o = "64 vozes juntas:"; const std::pair<int, const char*> Z[] = { { gs::S_STR, "cordas" }, { gs::S_CHOIR, "coro" }, { gs::S_PIANO, "piano" }, { gs::S_SUPER, "stab" }, { gs::S_JUNO, "pad" } };
-        for (auto& z : Z) { e.prepare(gs::kit(4), 48000); const int ln = z.first == gs::S_STR || z.first == gs::S_CHOIR || z.first == gs::S_JUNO ? gs::PAD : gs::CHORD; for (int i = 0; i < 64; ++i) e.push({ gs::Cmd::HitNow, ln, z.first, 48.f + float(i % 24) }); e.process(a.data(), b.data(), 128); int nv = e.syn.voices(); double t = cpuS(); for (int i = 0; i < 150; ++i) e.process(a.data(), b.data(), 128); o << " " << z.second << " " << String(100 * (cpuS() - t) / .4, 1) << "% (" << nv << ")"; }
+        for (auto& z : Z) { e.prepare(gs::kit(e.kitId), 48000); const int ln = z.first == gs::S_STR || z.first == gs::S_CHOIR || z.first == gs::S_JUNO ? gs::PAD : gs::CHORD; for (int i = 0; i < 64; ++i) e.push({ gs::Cmd::HitNow, ln, z.first, 48.f + float(i % 24) }); e.process(a.data(), b.data(), 128); int nv = e.syn.voices(); double t = cpuS(); for (int i = 0; i < 150; ++i) e.process(a.data(), b.data(), 128); o << " " << z.second << " " << String(100 * (cpuS() - t) / .4, 1) << "% (" << nv << ")"; }
         say(o);
     }
     void start()
     {
         dm.removeAudioCallback(&p); auto s = dm.getAudioDeviceSetup(); s.bufferSize = phases[ph].block; dm.setAudioDeviceSetup(s, true);
-        e.prepare(gs::kit(4), (float) dm.getCurrentAudioDevice()->getCurrentSampleRate()); for (int l = 0; l < gs::NLANES; ++l) e.push({ gs::Cmd::SetClip, l, 0 }); e.push({ gs::Cmd::Play });
+        e.prepare(gs::kit(e.kitId), (float) dm.getCurrentAudioDevice()->getCurrentSampleRate()); for (int l = 0; l < gs::NLANES; ++l) e.push({ gs::Cmd::SetClip, l, 0 }); e.push({ gs::Cmd::Play });
         if (phases[ph].tudo) e.push({ gs::Cmd::Rx, 1, 6 }); /* painel do Remix FX aberto, como no app */
         p.reset(); dm.addAudioCallback(&p); t0 = nowS(); k = 0; m0 = -1; x0 = dm.getXRunCount(); startTimer(1000);
     }

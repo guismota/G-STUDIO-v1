@@ -1,18 +1,7 @@
 // House novo, só para o motor em C++ (prova): composições originais, loops de até 64 passos (4 compassos), em duas direções.
 // O gênero do site (src/genres/house.js) continua igual. Uso: node native/engine/data/house-novo.mjs soul|club > arquivo.json
 import { genreJson } from '../tools/genre-json.mjs';
-// bateria: um número por 1/16, de 1 (quase nada) a 9 (acento); ponto = silêncio
-const G = (name, ...b) => { const s = b.join('').replace(/\s/g, ''), data = []; [...s].forEach((c, i) => { if (c !== '.') data.push([i, +(+c / 7.5).toFixed(3)]) }); return chk({ name, len: s.length, data }) };
-// percussão com vários instrumentos no mesmo loop: { instrumento: [compassos] }
-const PC = { ride: 0, shaker: 1, tamb: 2, rim: 3, ch: 4, cm: 5, cl: 6, bh: 7, bl: 8, cx: 9 };
-const P = (name, o) => { const data = []; let len = 0; for (const k in o) { const s = [].concat(o[k]).join('').replace(/\s/g, ''); len = Math.max(len, s.length); } for (const k in o) { const s = [].concat(o[k]).join('').replace(/\s/g, ''); for (let i = 0; i < len; i++) { const c = s[i % s.length]; if (c !== '.') data.push([i, +(+c / 7.5).toFixed(3), PC[k]]) } } data.sort((a, b) => a[0] - b[0]); return chk({ name, len, data, syn: 'ride909' }) };
-const TM = (name, ...b) => { const s = b.join('').replace(/\s/g, ''), F = { h: 200, m: 150, l: 110 }, data = []; [...s].forEach((c, i) => { const f = F[c.toLowerCase()]; if (f) data.push([i, f, c === c.toLowerCase() ? .8 : 1.15]) }); return chk({ name, len: s.length, data }) };
-const NT = (name, len, syn, n) => chk({ name, len, syn, data: n.map(x => [x[0], x[1], x[2], x[3] ?? 1, x[4] ?? 0]) }); // [passo, nota, duração, força, desliza]
-const CH = (name, len, syn, n) => chk({ name, len, syn, data: n.map(x => [x[0], x[1], x[2], false]) });
-const FXS = (name, len, code, at = 0) => chk({ name, len, data: [[at, code]] });
-function chk(p) { if (![16, 32, 64].includes(p.len)) throw new Error(p.name + ': tamanho ' + p.len); for (const d of p.data) if (d[0] < 0 || d[0] >= p.len) throw new Error(p.name + ': passo ' + d[0]); return p }
-const riff = (bars, list) => bars.flatMap(b => list.map(([s, ...r]) => [b * 16 + s, ...r]));
-
+import { G, P, TM, NT, CH, FXS, riff, bar } from './ajudas.mjs';
 // ---------------------------------------------------------------- SOUL: piano, baixo cantado, congas, cordas
 // | Fm9 | Dbmaj9 | Bbm9  Eb13 | Abmaj9  C7(#5b9) |  — vozes que caminham pouco de um acorde para o outro
 const Fm = [56, 60, 63, 67, 72], Db = [56, 60, 63, 65, 72], Bb = [56, 61, 65, 68, 72], Eb = [55, 61, 65, 70, 72], Ab = [55, 58, 60, 63, 70], C7 = [56, 58, 61, 64, 70];
@@ -54,7 +43,6 @@ const soulP = {
 
 // ---------------------------------------------------------------- CLUB: baixo que rola, stab com eco, percussão seca, tensão
 const Fs = [53, 60, 63, 67], Es = [51, 58, 61, 65], Gs = [54, 60, 63, 65], Cs = [52, 58, 63, 68]; // Fm9, Ebm9, Gbmaj7(#11), C7 alterado
-const bar = (b, l) => l.map(([s, ...r]) => [b * 16 + s, ...r]);
 const clubP = {
   kick: [G('Reto', '9...9...9...9...', '9...9...9...9...', '9...9...9...9...', '9...9...9...9..5'), G('Rola', '9...9...9..49...', '9...9...9...9..4', '9...9...9..49...', '9..49...9..49.5.'), G('Fill', '9...9...9...9...', '9...9...9...9...', '9...9...9...9...', '9...9...9.5.....'), G('Break', '9...............', '9...............', '9.......9.......', '9...9...9.9.9999')],
   clap: [G('2 & 4', '....9.......9...', '....9.......9...', '....9.......9...', '....9.......9..4'), G('Seco', '....9..3....9...', '....9.....3.9...', '....9..3....9...', '....9..3..3.9.46'), G('Só no 4', '............9...', '............9..3', '............9...', '............9.45'), G('Virada', '....9.......9...', '....9.......9...', '....9...9...9...', '9.9.9.9.99999999')],
@@ -87,7 +75,9 @@ const DIR = {
   club: { p: clubP, swing: .10, sc: .66, mix: { kick: -1.6, clap: 1.1, snare: 1.7, hat: 10.6, ohat: 5.9, tom: -1.9, perc: 7.9, bass: -1.4, chord: 3.7, pad: -1.7, arp: 10.4, lead: -.5, fx: -5.7 } },
 };
 export async function novo(id) {
-  const d = DIR[id], g = await genreJson('house'); g.genre = 'house-' + id; g.style.swing = d.swing; g.style.p = d.p; g.style.snd.sc = d.sc; if (id === 'club') Object.assign(g.style.snd, { bass: { type: 'donk' }, chord: { type: 'super' }, pad: { type: 'juno' }, arp: { type: 'pluck' }, lead: { type: 'vchop' } }); // timbre de um loop novo, criado do zero no editor g.mix = d.mix;
+  const d = DIR[id], g = await genreJson('house'); g.genre = 'house-' + id; g.style.swing = d.swing; g.style.p = d.p; g.style.snd.sc = d.sc; g.mix = d.mix;
+  // timbre de um loop novo, criado do zero no editor
+  if (id === 'club') Object.assign(g.style.snd, { bass: { type: 'donk' }, chord: { type: 'super' }, pad: { type: 'juno' }, arp: { type: 'pluck' }, lead: { type: 'vchop' } });
   for (const l in d.p) for (const q of d.p[l]) if (q.syn === undefined) delete q.syn;
   return g;
 }
