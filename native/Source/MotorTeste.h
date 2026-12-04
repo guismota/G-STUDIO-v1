@@ -26,7 +26,7 @@ public:
     juce::String start()
     {
         if (on) return {};
-        eng.load (gs::Json::parse (dir.getChildFile ("motor/club.json").loadFileAsString().toStdString()));
+        eng.load (gs::Json::parse (dir.getChildFile ("motor/house.json").loadFileAsString().toStdString())); genre = "house";
         for (auto n : { "clap909", "palma", "hat_c", "hat_o", "ride", "crash", "letsgo", "conga_hi", "conga_mid", "conga_lo", "bongo_hi", "bongo_lo" })
         {
             gs::Audio a; if (! gs::readWav (dir.getChildFile ("smp/" + juce::String (n) + ".wav").getFullPathName().toStdString(), a)) continue;
@@ -64,6 +64,7 @@ public:
         else if (t == "mic.save") micSave (c.getProperty ("id", "").toString(), c.getProperty ("token", "").toString());
         else if (t == "preview.start") pvStart (c); else if (t == "preview.stop") pvStop (false); else if (t == "preview.volume") { pvVol = val; if (pv.on) eng.push ({ C::Master, 0, 0, pvBase * pvVol }); }
         else if (t == "transport.stop") { const bool keep = (bool) c.getProperty ("keep", false); eng.push ({ keep ? C::Pause : C::Stop }); if (! keep) scene = -1; }
+        else if (t == "genre.set") switchGenre (c.getProperty ("genre", "").toString());
         else if (t == "transport.bpm") { bpmNow = (double) c.getProperty ("bpm", 124.0); eng.push ({ C::Bpm, 0, 0, (float) bpmNow }); }
         else if (t == "clip.tap" && ln >= 0) { scene = -1; eng.push ({ C::Tap, ln, (int) c.getProperty ("slot", 0) }); }
         else if (t == "clip.stopAll") { scene = -1; eng.push ({ C::StopAll }); }
@@ -82,6 +83,14 @@ public:
 
 private:
     void want (bool) {}
+    // ---- troca de gênero: o motor para um instante, carrega os dados do gênero e volta (só os que já existem no motor novo) ----
+    juce::String genre;
+    bool switchGenre (const juce::String& g)
+    {
+        const auto f = dir.getChildFile ("motor/" + g + ".json"); if (g == genre || g.isEmpty() || ! f.existsAsFile()) return false;
+        dm.removeAudioCallback (this); eng.load (gs::Json::parse (f.loadFileAsString().toStdString())); eng.prepare (gs::kit (eng.kitId), (float) sr); genre = g;
+        eng.push ({ gs::Cmd::Master, 0, 0, master0 }); bpmNow = eng.bpm; dm.addAudioCallback (this); return true;
+    }
     // ---- loops do usuário e do editor: montados aqui, fora do áudio, e entregues prontos ao motor ----
     static gs::Json toJson (const juce::var& v) { return gs::Json::parse (juce::JSON::toString (v, true).toStdString()); }
     void setPat (int ln, int slot, const juce::var& v)
@@ -242,7 +251,7 @@ private:
     struct Pv { bool on = false; juce::String id; juce::var plan; int bars = 8, lastBar = -9; bool end = true; double endAt = 0, fadeFrom = 0; float bpm0 = 124, vol0 = .8f; } pv; float pvVol = 1, pvBase = .6f, master0 = .8f;
     void pvStart (const juce::var& c)
     {
-        if (pv.on) pvStop (false); pv = Pv(); pv.on = true; pv.id = c.getProperty ("id", "").toString(); pv.plan = c.getProperty ("plan", {}); pv.bars = c.getProperty ("bars", 8); pv.end = ! c.hasProperty ("end") || (bool) c.getProperty ("end", true); pv.bpm0 = (float) bpmNow;
+        if (pv.on) pvStop (false); switchGenre (c.getProperty ("genre", "house").toString()); pv = Pv(); pv.on = true; pv.id = c.getProperty ("id", "").toString(); pv.plan = c.getProperty ("plan", {}); pv.bars = c.getProperty ("bars", 8); pv.end = ! c.hasProperty ("end") || (bool) c.getProperty ("end", true); pv.bpm0 = (float) bpmNow;
         pvBase = c.hasProperty ("volume") ? (float) (double) c.getProperty ("volume", .6) : .6f; const float bpm = c.hasProperty ("bpm") ? (float) (double) c.getProperty ("bpm", 124.0) : 124.f;
         eng.push ({ gs::Cmd::Stop }); eng.push ({ gs::Cmd::Bpm, 0, 0, bpm }); eng.push ({ gs::Cmd::Master, 0, 0, pvBase * pvVol }); pvSet (0); eng.push ({ gs::Cmd::Play });
     }
