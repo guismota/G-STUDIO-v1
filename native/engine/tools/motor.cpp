@@ -44,6 +44,7 @@ static Audio renderJob(Engine& e, const Json& secs, double bpm, const Kit& k, ui
 }
 int main(int c, char** v) try {
   std::string m = c > 1 ? v[1] : "";
+  if (const char* ev = std::getenv("GS_VER")) { std::string q = ev; for (const char* k : { "bell", "pluck", "fm", "bass" }) { auto z = q.find(std::string(k) + "="); if (z == std::string::npos) continue; int n = std::atoi(q.c_str() + z + std::strlen(k) + 1); auto& V = synVer(); (std::string(k) == "bell" ? V.bell : std::string(k) == "pluck" ? V.pluck : std::string(k) == "fm" ? V.fm : V.bass) = n; } } // versões em teste (rodada 3)
   if (m == "gera" && c >= 6) {
     Engine e; e.load(Json::parse(slurp(v[2]))); auto R = Json::parse(slurp(v[3])); loadSmp(e, v[4]); std::filesystem::create_directories(v[5]);
     for (int i = 0; i < NKITS; ++i) { const Kit& k = kit(i); if (c > 6 && k.id != std::string(v[6])) continue; for (auto& [job, secs] : R["jobs"].o) { auto a = renderJob(e, secs, R["bpm"].num(124), k); std::string f = std::string(v[5]) + "/" + job + "-" + k.id + ".wav"; writeWav24(f, a); printf("%-12s limitador %.1f dB  ", (job + "-" + k.id).c_str(), 20 * std::log10(e.limiterGain())); measure("", a); } }
