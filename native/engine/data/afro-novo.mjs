@@ -2,7 +2,8 @@
 // Tom de hoje: Lá menor. Fogueira: 121 BPM, bateria B (quente). Horizonte: 122 BPM, bateria F (bumbo bem limpo).
 // Congas gravadas nos toms e tambor de madeira gravado (logdrum) na percussão, como hoje. O gênero do site (src/genres/afro.js) continua igual.
 // Segunda tentativa: Terraço (123 BPM, bateria E) e Sombra (120 BPM, bateria D).
-// Uso: node native/engine/data/afro-novo.mjs fogueira|horizonte|terraco|sombra > arquivo.json
+// Terceira tentativa: Raiz (123 BPM, bateria E) e Ritual (120 BPM, bateria D), com balafom, marimba, coro e sino africano.
+// Uso: node native/engine/data/afro-novo.mjs fogueira|horizonte|terraco|sombra|raiz|ritual > arquivo.json
 import { genreJson } from '../tools/genre-json.mjs';
 import { G, P, TM, NT, CH, FXS, bar, naHora } from './ajudas.mjs';
 
@@ -194,11 +195,112 @@ const somM = [
   { bars: 4, lanes: { kick: 0, clap: 2, snare: 0, hat: 1, ohat: 0, tom: 1, perc: 1, bass: 3, sub: 3, chord: 0, arp: 2, lead: 3 } },
   { bars: 4, lanes: { kick: 0, hat: 0, perc: 0, bass: 0 } }
 ];
+// ================================================================ terceira tentativa (o dono gostou mais do Terraço, mas quer mais elementos africanos e mais escuro):
+// balafom e marimba de verdade (timbres próprios), coro cantando em pergunta e resposta, padrão de sino africano no aro, grupos de 3 contra 2
+// nas congas e no chocalho, e o Si bemol (Lá frígio) escurecendo o Lá menor
+const Am11 = [55, 60, 62, 64], Bbmaj7 = [57, 62, 65, 69], Dm9b = [53, 57, 60, 64]; // G C D E / A D F A (sobre Si bemol) / F A C E (sobre Ré)
+const SINO = 'x.x..x.x..x.x.x.'; // sino africano em 16 passos: 7 batidas tortas que dão a volta no compasso
+const tres = (f, n = 16) => [...Array(n).keys()].map(i => i % 3 === 0 ? f : '.').join(''); // 3 contra 2: uma batida a cada 3 passos
+const sino = f => SINO.replace(/x/g, f);
+const tresV = (a, b) => [...Array(16).keys()].map(i => i % 3 === 0 ? (i % 6 === 0 ? a : b) : '.').join('');
+// ---------------------------------------------------------------- RAIZ: Terraço com raiz: balafom, coro que chama e responde, sino, Lá menor que cai no Si bemol
+const PR = [[0, Am11], [48, Bbmaj7]], acR = i => naHora(PR, i), RR = [33, 33, 33, 34]; // A1, A1, A1, Bb1
+const pulaR = b => { const r = RR[b]; return [[0, r, .45, 1.1], [3, r + 12, .3, .75], [6, r, .4, .95], [10, r + 10, .3, .7], [11, r + 12, .3, .8], [14, b === 3 ? 31 : r, .4, .9]] };
+const raiz = {
+  kick: ter.kick,
+  clap: [G('Sala', '....7.......7...', '....7.......7...', '....7.......7...', '....7.......7...'), G('Tarde', '....7........6..', '....7.......7...', '....7........6..', '....7.......7.3.'), G('Raro', '............7...', '............7...', '............7...', '............7.4.'), G('Virada', '................', '................', '................', '....4...4.5.5678')],
+  snare: [G('Aro', '....5.......5...', '....5.......5...', '....5.......5...', '....5.......5.3.'), G('Fantasma', '..3....3..3....3', '..3....3..3....3', '..3....3..3....3', '..3....3..3..3.4'), G('Três', tres('4'), tres('4'), tres('4'), '4..4..4..4..4.55'), G('Rufo', '................', '3...3...3...3...', '4.4.4.4.4.4.4.4.', '5555666677778888')],
+  hat: ter.hat,
+  ohat: ter.ohat,
+  tom: [TM('Tumba', 'h..m..h..m..l.m.', 'h..m..h..m..l.m.', 'h..m..h..m..l.m.', 'h..m..h..m.hlml.'), TM('Fala', '..m.h..m..h.m..l', '..m.h..m..h.m..l', '..m.h..m..h.m..l', '..m.h..m..hhmml.'), TM('Grave', '......l.......l.', '......l...l...l.', '......l.......l.', '......l...l.l.l.'), TM('Virada', '................', '................', '................', '......h.hmm.mll.')],
+  perc: [P('Sino', { rim: sino('8'), shaker: '5.6.5.6.5.6.5.6.' }), P('Três', { shaker: tresV('9', '6'), log: '..4.......4..4..', tamb: '....6.......6...' }), P('Madeira', { log: '..4..4....4..4..', shaker: '5.6.5.6.5.6.5.6.' }), P('Tudo', { rim: sino('7'), log: '...4......4..4..', bh: '..6...6...6..6..', shaker: tresV('8', '5') })],
+  bass: [
+    NT('Pula', 64, 'rolo', [0, 1, 2, 3].flatMap(b => bar(b, pulaR(b)))),
+    NT('Três', 64, 'rolo', [0, 1, 2, 3].flatMap(b => { const r = RR[b]; return bar(b, [[0, r, .4, 1.1], [3, r, .35, .8], [6, r + 12, .3, .75], [9, r, .35, .9], [12, r + 10, .3, .75], [14, r, .4, .9]]) })),
+    NT('Grave', 64, 'rolo', [0, 1, 2, 3].flatMap(b => { const r = RR[b]; return bar(b, [[0, r, 3, 1], [6, r, 1, .8], [10, r + 7, 1, .8], [12, r, 3, .9]]) })),
+    NT('Contra', 64, 'rolo', [0, 1, 2, 3].flatMap(b => { const r = RR[b]; return bar(b, [[2, r, .5, 1], [6, r, .5, .9], [10, r, .5, 1], [13, r + 12, .3, .7], [14, r, .5, .9]]) }))],
+  sub: [NT('Contra', 64, undefined, [0, 1, 2, 3].flatMap(b => bar(b, [[2, RR[b], 1.5], [6, RR[b], 1.5], [10, RR[b], 1.5], [14, RR[b], 1.5]]))), NT('Longo', 64, undefined, [0, 1, 2, 3].flatMap(b => bar(b, [[0, RR[b], 15]]))), NT('Pulso', 64, undefined, [0, 1, 2, 3].flatMap(b => bar(b, [[0, RR[b], 2], [8, RR[b], 2]]))), NT('Segue', 64, undefined, [0, 1, 2, 3].flatMap(b => bar(b, [[0, RR[b], 3], [6, RR[b], 2], [10, RR[b], 2]])))],
+  chord: [
+    CH('Eco', 64, 'dub', [0, 1, 2, 3].flatMap(b => [[b * 16 + 3, acR(b * 16), .9], [b * 16 + 6, acR(b * 16), .6], [b * 16 + 10, acR(b * 16), .9], [b * 16 + 14, acR(b * 16), .6]])),
+    CH('Teclas', 64, 'keys', [0, 1, 2, 3].flatMap(b => [[b * 16 + 2, acR(b * 16), 1.5], [b * 16 + 7, acR(b * 16), 1], [b * 16 + 10, acR(b * 16), 2]])),
+    CH('Órgão', 64, 'orgl', [0, 1, 2, 3].flatMap(b => [[b * 16, acR(b * 16), .5], [b * 16 + 3, acR(b * 16), .5], [b * 16 + 6, acR(b * 16), .5]])),
+    CH('Longo', 64, 'keys', [[0, Am11, 14], [16, Am11, 14], [32, Am11, 14], [48, Bbmaj7, 14]])],
+  pad: [CH('Quente', 64, 'warm', [[0, Am11, 48], [48, Bbmaj7, 16]]), CH('Coro', 64, 'choir', [[0, [57, 64, 69], 48], [48, [58, 65, 69], 16]]), CH('Juno', 64, 'juno', [[0, [45, 55, 60, 64], 48], [48, [46, 57, 62, 65], 16]]), CH('Sobe', 64, 'swell', [[0, Am11, 64]])],
+  arp: [
+    NT('Balafom', 64, 'balafon', [...Array(64).keys()].filter(i => i % 16 % 3 === 0).map((i, k) => [i, (i >= 48 ? [70, 74, 69, 77, 74, 72] : [69, 72, 76, 74, 72, 79])[k % 6], .35, k % 6 === 0 ? 1.05 : [.7, .85][k % 2]])),
+    NT('Marimba', 64, 'marimba', [...Array(64).keys()].filter(i => 'x..x..x.x..x..x.'[i % 16] === 'x').map((i, k) => { const c = acR(i); return [i, c[[0, 2, 1, 3, 2, 0][k % 6]] + 12, .4, k % 3 ? .75 : 1] })),
+    NT('Rola', 64, 'balafon', [...Array(64).keys()].filter(i => 'xx.x.xx.x.x.xx.x'[i % 16] === 'x').map((i, k) => [i, (i >= 48 ? [70, 69, 65, 69] : [69, 67, 64, 67])[k % 4] + (k % 8 < 4 ? 0 : 12), .3, [1, .55, .8, .6][k % 4]])),
+    NT('Gotas', 64, 'marimba', rep4(k => [[3, 81, .4], [10, k === 3 ? 82 : 79, .4, .7]]))],
+  lead: [
+    NT('Chama', 64, 'coro', [[0, 76, 2.5], [3, 74, 1], [4, 72, 2.5], [8, 69, 5], [16, 72, 1.5], [18, 74, 1.5], [20, 72, 1.5], [22, 69, 6], [32, 76, 2.5], [35, 74, 1], [36, 72, 2.5], [40, 69, 5], [48, 72, 1.5], [50, 70, 1.5], [52, 69, 8]]),
+    NT('Gancho', 64, 'soul', rep4(k => k % 2 === 0 ? [[0, 76, .7, .45], [3, 74, .5, .38], [6, 72, .5, .4], [8, 69, 1.5, .45]] : [[0, 72, .7, .45], [3, 74, .5, .38], [6, 76, .5, .4], [10, k === 3 ? 70 : 77, 1.5, .45]])),
+    NT('Balafom', 64, 'balafon', rep4(k => [[0, 81, .3, 1.35], [2, 79, .3, 1.1], [3, 76, .3, 1.2], [6, 79, .3, 1.1], [8, 76, .3, 1.3], [10, 74, .3, 1.1], [11, k === 3 ? 70 : 72, .3, 1.2], [14, 69, .3, 1.2]])),
+    NT('Coro', 64, 'coro', [[0, 64, 14, 1.3], [16, 65, 14, 1.3], [32, 64, 14, 1.3], [48, 65, 6, 1.3], [56, 62, 7, 1.3]])],
+  fx: fog.fx
+};
+const raizM = [
+  { bars: 4, lanes: { kick: 0, perc: 0, tom: 0 } },
+  { bars: 4, lanes: { kick: 0, clap: 0, hat: 0, perc: 1, tom: 0, bass: 0, arp: 0 } },
+  { bars: 8, lanes: { kick: 1, clap: 0, snare: 1, hat: 0, ohat: 0, tom: 0, perc: 1, bass: 0, chord: 0, arp: 0, lead: 0 } },
+  { bars: 8, lanes: { kick: 1, clap: 0, snare: 2, hat: 2, ohat: 0, tom: 1, perc: 3, bass: 0, chord: 0, arp: 0, lead: 1 } },
+  { bars: 4, lanes: { tom: 2, perc: 0, pad: 1, chord: 3, arp: 3, lead: 0, fx: 2 } },
+  { bars: 4, lanes: { kick: 2, snare: 3, tom: 0, perc: 0, pad: 3, arp: 0, lead: 3, fx: 0 } },
+  { bars: 8, lanes: { kick: 1, clap: 1, snare: 1, hat: 2, ohat: 0, tom: 0, perc: 3, bass: 0, sub: 1, chord: 0, pad: 1, arp: 2, lead: 0, fx: 1 } },
+  { bars: 4, lanes: { kick: 0, clap: 0, snare: 2, hat: 1, ohat: 1, tom: 1, perc: 1, bass: 1, chord: 1, arp: 1, lead: 2 } },
+  { bars: 4, lanes: { kick: 0, perc: 0, tom: 0, arp: 0 } }
+];
+// ---------------------------------------------------------------- RITUAL: mais lento e mais escuro; tambores em roda, marimba grave, coro baixo, Lá menor, Ré menor e Si bemol
+const PU = [[0, Am11], [32, Dm9b], [48, Bbmaj7]], acU = i => naHora(PU, i), RU = [33, 33, 38, 34]; // A1, A1, D2, Bb1
+const rit = {
+  kick: [G('4x4', '9...9...9...9...', '9...9...9...9...', '9...9...9...9...', '9...9...9...9...'), G('Fantasma', '9...9...9..39...', '9...9...9...9..3', '9...9...9..39...', '9..39...9..39.4.'), G('Meio', '9.......9.......', '9.......9.......', '9.......9.......', '9.......9...9.6.'), G('Some', '9...............', '................', '9...............', '9...9...9.9.9999')],
+  clap: [G('Seco', '....7.......7...', '....7.......7...', '....7.......7...', '....7.......7..3'), G('Eco', '....7..2....7...', '....7.......7..2', '....7..2....7...', '....7..2..3.7.3.'), G('Só o 4', '............7...', '............7...', '............7...', '............7.4.'), G('Virada', '................', '................', '........4...5...', '6.6.7.7.88889999')],
+  snare: [G('Aro', '...4......4.....', '...4......4...3.', '...4......4.....', '...4..4...4.4...'), G('Três', tres('4'), tres('4'), tres('4'), '4..4..4..4..4.55'), G('Fantasma', '..3..3....3..3..', '..3..3....3..3..', '..3..3....3..3..', '..3..3....3.3.45'), G('Rufo', '3...3...3...3...', '3.3.3.3.3.3.3.3.', '4444444444444444', '5555666677778899')],
+  hat: [G('Leve', '2424242424242424', '2424242424242424', '2424242424242424', '2424242424242535'), G('Off', '..7...7...7...7.', '..7...7...7...7.', '..7...7...7...7.', '..7...7...7...77'), G('Três', tresV('7', '4'), tresV('7', '4'), tresV('7', '4'), '7..4..7..4..7.66'), G('Tique', '.5...5...5...5..', '.5...5...5...5..', '.5...5...5...5..', '.5...5...5..5.5.')],
+  ohat: som.ohat,
+  tom: [TM('Roda', 'H..m..l..m..h.l.', 'h..m..l..m..h.l.', 'H..m..l..m..h.l.', 'h..m..l..m.hmml.'), TM('Tribal', '..h..m.h..h..m..', '..h..m.h..h.lm..', '..h..m.h..h..m..', '..h..m.hh.h.lml.'), TM('Grave', 'l.....l...l...l.', 'l.....l...l...l.', 'l.....l...l...l.', 'l.....l...l.l.lL'), TM('Virada', '................', '................', '................', 'h.hhm.mmm.llllLL')],
+  perc: [P('Sino', { rim: sino('8'), shaker: '4646464646464646' }), P('Madeira', { log: '...4..4...4..4..', shaker: tresV('8', '5') }), P('Três', { shaker: tresV('9', '6'), cx: '......7.......7.', log: '...4......4.....' }), P('Tudo', { rim: sino('7'), log: '...4..4...4..4..', bl: '..6.......6..6..', shaker: tresV('8', '5') })],
+  bass: [
+    NT('Rola', 64, 'rolo', [0, 1, 2, 3].flatMap(b => { const r = RU[b]; return bar(b, [[1, r, .35, .75], [2, r, .4, 1], [3, r + 12, .3, .7], [5, r, .35, .75], [6, r, .4, .95], [9, r, .35, .75], [10, r, .4, 1], [11, r + 10, .3, .7], [13, r, .35, .75], [14, r, .4, .95], [15, b === 3 ? r - 1 : r + 7, .3, .75]]) })),
+    NT('Pula', 64, 'rolo', [0, 1, 2, 3].flatMap(b => { const r = RU[b]; return bar(b, [[0, r, .45, 1.1], [3, r + 12, .3, .75], [6, r, .4, .95], [10, r + 10, .3, .7], [11, r + 12, .3, .8], [14, r, .4, .9]]) })),
+    NT('Grave', 64, 'rolo', [0, 1, 2, 3].flatMap(b => { const r = RU[b]; return bar(b, [[0, r, 3, 1], [6, r, 1, .8], [10, r + 1, 1, .8], [12, r, 3, .9]]) })),
+    NT('Três', 64, 'rolo', [0, 1, 2, 3].flatMap(b => { const r = RU[b]; return bar(b, [[0, r, .4, 1.1], [3, r, .35, .8], [6, r + 12, .3, .75], [9, r, .35, .9], [12, r + 1, .3, .8], [14, r, .4, .9]]) }))],
+  sub: [NT('Contra', 64, undefined, [0, 1, 2, 3].flatMap(b => bar(b, [[2, RU[b], 1.5], [6, RU[b], 1.5], [10, RU[b], 1.5], [14, RU[b], 1.5]]))), NT('Longo', 64, undefined, [0, 1, 2, 3].flatMap(b => bar(b, [[0, RU[b], 15]]))), NT('Pulso', 64, undefined, [0, 1, 2, 3].flatMap(b => bar(b, [[0, RU[b], 2], [8, RU[b], 2]]))), NT('Ronco', 64, undefined, [0, 1, 2, 3].flatMap(b => bar(b, [[2, RU[b], 1], [3, RU[b], .5], [6, RU[b], 1], [7, RU[b], .5], [10, RU[b], 1], [11, RU[b], .5], [14, RU[b], 1], [15, RU[b], .5]])))],
+  chord: [
+    CH('Eco', 64, 'dub', [0, 1, 2, 3].flatMap(b => [[b * 16 + 3, acU(b * 16), .9], [b * 16 + 8, acU(b * 16), .6], [b * 16 + 11, acU(b * 16), .9], [b * 16 + 14, acU(b * 16), .6]])),
+    CH('Órgão', 64, 'orgl', [0, 1, 2, 3].flatMap(b => [[b * 16 + 2, acU(b * 16), .5], [b * 16 + 6, acU(b * 16), .5], [b * 16 + 10, acU(b * 16), .5], [b * 16 + 13, acU(b * 16), .5]])),
+    CH('Teclas', 64, 'keys', [0, 1, 2, 3].flatMap(b => [[b * 16, acU(b * 16), 6], [b * 16 + 7, acU(b * 16), 2], [b * 16 + 10, acU(b * 16), 5]])),
+    CH('Longo', 64, 'keys', [[0, Am11, 30], [32, Dm9b, 14], [48, Bbmaj7, 14]])],
+  pad: [CH('Escuro', 64, 'juno', [[0, [45, 55, 60, 64], 30], [32, [50, 57, 60, 65], 14], [48, [46, 57, 62, 65], 14]]), CH('Coro', 64, 'choir', [[0, [45, 57, 64, 69], 32], [32, [50, 57, 65, 69], 16], [48, [46, 58, 65, 69], 16]]), CH('Ar', 64, 'warm', [[0, Am11, 32], [32, Dm9b, 16], [48, Bbmaj7, 16]]), CH('Sobe', 64, 'swell', [[0, Am11, 64]])],
+  arp: [
+    NT('Marimba', 64, 'marimba', [...Array(64).keys()].filter(i => i % 16 % 3 === 0).map((i, k) => { const c = acU(i); return [i, [c[0], c[2], c[1], c[3], c[2], c[0]][k % 6], .4, k % 6 === 0 ? 1.05 : [.7, .85][k % 2]] })),
+    NT('Balafom', 64, 'balafon', [...Array(64).keys()].filter(i => 'x.xx.x.xx.x.x.xx'[i % 16] === 'x').map((i, k) => [i, (i >= 48 ? [69, 70, 74, 70, 77] : i >= 32 ? [69, 72, 74, 72, 77] : [69, 72, 76, 72, 79])[k % 5], .3, [1, .6, .8, .6, .7][k % 5]])),
+    NT('Gira', 64, 'marimba', [...Array(64).keys()].filter(i => i % 2 === 0).map((i, k) => { const c = acU(i); return [i, [c[0], c[2], c[3]][k % 3], .4, [1, .5, .7][k % 3]] })),
+    NT('Gotas', 64, 'balafon', rep4(k => [[2, 81, .3, 1.3], [5, 76, .3, 1], [7, 76, .3, 1.1], [12, [79, 77, 81, 82][k], .3, 1.2]]))],
+  lead: [
+    NT('Chama', 64, 'coro', [[0, 69, 3], [4, 72, 1.5], [6, 69, 5], [16, 67, 1.5], [18, 69, 1.5], [20, 64, 8], [32, 69, 3], [36, 72, 1.5], [38, 74, 5], [48, 72, 1.5], [50, 70, 1.5], [52, 69, 8]]),
+    NT('Resposta', 64, 'coro', rep4(k => [[8, 64, 1.5], [10, 67, 1.5], [12, k === 3 ? 65 : 64, 3]])),
+    NT('Metal', 64, 'marimba', rep4(k => [[0, 81, .6, 1.2], [3, 76, .5, 1], [6, 81, .6, 1.2], [10, k === 3 ? 82 : 79, .5, 1.1], [13, 77, .5, 1]])),
+    NT('Fio', 64, 'soul', [[0, 72, 14, .35], [16, 71, 14, .35], [32, 72, 14, .35], [48, 70, 14, .35]])],
+  fx: fog.fx
+};
+const ritM = [
+  { bars: 4, lanes: { tom: 0, perc: 0, sub: 1 } },
+  { bars: 4, lanes: { kick: 0, hat: 0, tom: 0, perc: 1, bass: 0, lead: 0 } },
+  { bars: 8, lanes: { kick: 1, clap: 0, snare: 1, hat: 0, ohat: 0, tom: 0, perc: 1, bass: 0, chord: 0, arp: 0 } },
+  { bars: 8, lanes: { kick: 1, clap: 1, snare: 1, hat: 2, ohat: 0, tom: 1, perc: 3, bass: 0, chord: 0, arp: 1, lead: 0 } },
+  { bars: 4, lanes: { tom: 2, perc: 1, pad: 0, chord: 3, arp: 0, lead: 1, fx: 2 } },
+  { bars: 4, lanes: { kick: 3, snare: 3, tom: 3, pad: 1, chord: 0, arp: 0, lead: 0, fx: 0 } },
+  { bars: 8, lanes: { kick: 1, clap: 0, snare: 1, hat: 2, ohat: 1, tom: 0, perc: 3, bass: 0, sub: 0, chord: 1, pad: 0, arp: 1, lead: 2, fx: 1 } },
+  { bars: 4, lanes: { kick: 0, clap: 2, snare: 2, hat: 1, tom: 1, perc: 2, bass: 3, sub: 3, chord: 0, arp: 2, lead: 1 } },
+  { bars: 4, lanes: { tom: 0, perc: 0, sub: 1, lead: 0 } }
+];
 const cenas = m => [m[0].lanes, m[2].lanes, m[4].lanes, m[6].lanes]; // as 4 cenas prontas: começo, groove, break e pico
 const DIR = {
   fogueira: { p: fog, bpm: 121, swing: .12, sc: .3, kit: 1, musica: fogM, snd: { bass: { type: 'rolo' }, chord: { type: 'keys' }, pad: { type: 'choir' }, arp: { type: 'bell' }, lead: { type: 'vchop' } }, mix: { kick: -3.2, clap: 2.7, snare: -3.9, hat: 13.4, ohat: 9.4, tom: 6.7, perc: 6.7, bass: .4, sub: -3.8, chord: 4.6, pad: 5.2, arp: 9.2, lead: -.7, fx: -5.7 } /* afro: percussão +2 dB, bumbo -1,5 dB sobre a conta */ },
   horizonte: { p: hor, bpm: 122, swing: .1, sc: .35, kit: 5, musica: horM, snd: { bass: { type: 'rolo' }, chord: { type: 'piano' }, pad: { type: 'strings' }, arp: { type: 'pluck' }, lead: { type: 'soul' } }, mix: { kick: -1.3, clap: 5.6, snare: -.2, hat: 14.8, ohat: 10.9, tom: 6.4, perc: 11.5, bass: .7, sub: -1.6, chord: 9.4, pad: 4.1, arp: 9, lead: -1.3, fx: -5.6 } /* afro: percussão +2 dB, bumbo -1,5 dB sobre a conta */ },
   terraco: { p: ter, bpm: 123, swing: .08, sc: .55, kit: 4, musica: terM, snd: { bass: { type: 'rolo' }, chord: { type: 'dub' }, pad: { type: 'warm' }, arp: { type: 'pluck' }, lead: { type: 'soul' } }, mix: { kick: -.6, clap: 3.2, snare: 2.7, hat: 13.9, ohat: 10.1, tom: 5.1, perc: 8.5, bass: 1.2, sub: -6.4, chord: 9.5, pad: 4, arp: 12.7, lead: 3.1, fx: -5.5 } },
+  raiz: { p: raiz, bpm: 123, swing: .1, sc: .55, kit: 4, musica: raizM, snd: { bass: { type: 'rolo' }, chord: { type: 'dub' }, pad: { type: 'warm' }, arp: { type: 'balafon' }, lead: { type: 'coro' } }, mix: { kick: -.7, clap: 3.4, snare: 1.6, hat: 12.9, ohat: 10.2, tom: 5.7, perc: 8.9, bass: 1.7, sub: -5.8, chord: 9.8, pad: 5.8, arp: 12.4, lead: 12.6, fx: -5.8 } /* percussão +2 dB e congas +1,5 dB sobre a conta */ },
+  ritual: { p: rit, bpm: 120, swing: .08, sc: .6, kit: 3, musica: ritM, snd: { bass: { type: 'rolo' }, chord: { type: 'dub' }, pad: { type: 'juno' }, arp: { type: 'marimba' }, lead: { type: 'coro' } }, mix: { kick: -3.1, clap: 2.2, snare: -.4, hat: 13.1, ohat: 9.8, tom: 4.6, perc: 8.1, bass: 0, sub: -4.4, chord: 9, pad: .4, arp: 10.5, lead: 14, fx: -6 } /* percussão +2 dB e congas +1,5 dB sobre a conta */ },
   sombra: { p: som, bpm: 120, swing: .06, sc: .55, kit: 3, musica: somM, snd: { bass: { type: 'rolo' }, chord: { type: 'dub' }, pad: { type: 'juno' }, arp: { type: 'pluck' }, lead: { type: 'vchop' } }, mix: { kick: -2.5, clap: 2.1, snare: 1.2, hat: 12.7, ohat: 9.9, tom: 3.4, perc: 6.9, bass: .4, sub: -1.2, chord: 9, pad: -.1, arp: 9.5, lead: 2.8, fx: -5.7 } },
 };
 export async function novo(id) {
