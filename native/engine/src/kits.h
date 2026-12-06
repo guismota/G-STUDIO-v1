@@ -1,4 +1,4 @@
-// As versões da bateria do House (parada 1): A clássica, B quente, C moderna, D (A com B), E e F (D com o Kick mais limpo). Só números; o som é feito em drums.h.
+// As versões da bateria do House (parada 1): A clássica, B quente, C moderna, D (A com B), E e F (D com o Kick mais limpo), G (pesada, Acid Techno). Só números; o som é feito em drums.h.
 #pragma once
 #include <array>
 namespace gs {
@@ -17,7 +17,7 @@ struct Kit {
   struct { std::array<float, NDRUM> send, pan; float rt, size, damp, pre, room, thr, ratio, atk, rel, make, drive; } mix;
   std::array<float, NDRUM + 3> trim; // dB, para cada som ficar no volume do motor atual (6 a 9: condução, chocalho, pandeiro, aro)
 };
-constexpr int NKITS = 6;
+constexpr int NKITS = 7;
 inline const Kit& kit(int i) {
   static const Kit K[NKITS] = {
     { "A", "Classica",
@@ -74,6 +74,15 @@ inline const Kit& kit(int i) {
       { 3.2f, .09f, .75f, .8f, 2.2f, true },
       { { { .03f, .37f, .28f, .09f, .14f, .27f, .18f } }, { { 0, .03f, -.08f, .16f, .14f, -.15f, -.25f } }, .60f, 1.0f, 5200, .008f, .62f, -17.5f, 2.0f, .025f, .17f, -.1f, .5f },
       { { 2.2f, 1.8f, 1.1f, -0.9f, -1.5f, -4.9f, -6.8f, -7.7f, -17.4f, -7.0f } } },
+    { "G", "Pesada", // Acid Techno: bumbo grande e sujo, pratos metálicos e claros, mesa mais apertada
+      { 41.2f, 260, 92, .03f, .004f, .03f, .52f, 2.8f, .10f, .8f, 4500, .2f },
+      { 9400, .9f, .55f, 1.5f, 7600, 15000, 4500, .045f, .30f, .55f, 0, .9f },
+      { 1150, 1.4f, 2800, .45f, 4, .0095f, .0012f, .18f, .2f, 0, .7f, 2.2f },
+      { 175, 330, .62f, .11f, .15f, 2400, 13000, .55f, 1.1f, 2.0f },
+      { .6f, .25f, .14f, .25f, 2.2f }, { 9200, 1.2f, .13f, 0, 8000, 1.3f, 2.6f },
+      { 1.2f, .05f, .6f, .35f, 0, true },
+      { { { 0, .3f, .2f, .05f, .1f, .2f, .14f } }, { { 0, 0, 0, .15f, -.15f, 0, -.2f } }, .3f, .6f, 9000, .010f, .55f, -20, 3.0f, .008f, .09f, 2.2f, 1.4f },
+      { { 3.1f, -1.4f, 2.5f, -0.1f, -2.2f, -4.6f, -8.1f, -9.5f, -18.0f, -8.5f } } },
   };
   return K[i];
 }
