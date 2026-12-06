@@ -42,7 +42,7 @@ struct Reader { // toca um trecho gravado em qualquer velocidade
   void next(float& l, float& q) { if (done()) { l = q = 0; return; } size_t i = size_t(p); float f = float(p - double(i)); l = a->L[i] + f * (a->L[i + 1] - a->L[i]); q = a->R[i] + f * (a->R[i + 1] - a->R[i]); p += r; }
 };
 struct Hit { int lane = 0; float vel = 1, freq = 0; int syn = 0, pos = 0; };
-enum Syn { RIDE, SHAKER, TAMB, RIM, CONGA_HI, CONGA_MID, CONGA_LO, BONGO_HI, BONGO_LO, CONGA_MUTE, NPERC };
+enum Syn { RIDE, SHAKER, TAMB, RIM, CONGA_HI, CONGA_MID, CONGA_LO, BONGO_HI, BONGO_LO, CONGA_MUTE, LOGDRUM, NPERC }; // LOGDRUM: tambor de madeira gravado (Afrohouse)
 
 struct DrumVoice {
   bool on = false; int t = 0, end = 0, lane = 0, syn = 0; float amp = 1, fade = 1, fk = 0, pl = 1, pr = 1;
@@ -107,7 +107,7 @@ private:
     auto G = [this] { return rng.gauss(); };
     if (x.syn == RIDE) { for (auto& o : v[PERC]) if (&o != &x && o.syn == RIDE) o.cut(.5f, sr); pickTwo(x, ride, 1, d * .5f); x.e1.set(1, k.perc.rideDec * (1 + .08f * G()), sr); x.f = 4100 * (1 + .01f * G()); x.e2.set(k.perc.ping * hard * (1 + .15f * G()), .30f, sr); x.s1.set(9000 + 5000 * (hard - .7f) + 600 * G(), .7f, sr); x.s2.set(9000 + 5000 * (hard - .7f), .7f, sr); if (k.perc.rideSmp > 0) x.rc.start(smp->get("ride"), 1 + .02f * G(), sr); x.end = int(k.perc.rideDec * 1.1f * sr); }
     else if (x.syn >= CONGA_HI) { // percussão gravada (CC0): afinação, força e brilho mudam a cada toque
-      static const char* N[] = { "conga_hi", "conga_mid", "conga_lo", "bongo_hi", "bongo_lo", "conga_hi" }; static const float RT[] = { .966f, 1.07f, .95f, .953f, 1, 1.09f }, PN[] = { -.28f, .1f, .34f, .42f, .22f, -.28f }; int z = x.syn - CONGA_HI;
+      static const char* N[] = { "conga_hi", "conga_mid", "conga_lo", "bongo_hi", "bongo_lo", "conga_hi", "logdrum" }; static const float RT[] = { .966f, 1.07f, .95f, .953f, 1, 1.09f, 1 }, PN[] = { -.28f, .1f, .34f, .42f, .22f, -.28f, .15f }; int z = x.syn - CONGA_HI;
       x.ra.start(smp->get(N[z]), RT[z] * (1 + .008f * G() + .012f * (hard - .8f)), sr, 20 * rng.uni()); x.e1.set(1, x.syn == CONGA_MUTE ? .11f : 1.4f, sr); float lp = 2200 + 8500 * hard * hard + 400 * G(); x.s1.set(lp, .7f, sr); x.s2.set(90, .7f, sr); pan(x, PN[z] + .04f * G()); x.end = int(.75f * sr); }
     else if (x.syn == SHAKER) { bool fwd = hard > .75f; x.f = (fwd ? .020f : .030f) * (1 + .2f * G()); x.e1.set(1, (fwd ? .085f : .06f) * (1 + .12f * G()), sr); x.mix = .35f + .25f * rng.uni(); x.s1.set(k.perc.shakeF * (fwd ? 1.04f : .92f) * (1 + .05f * G()), k.perc.shakeQ, sr); x.s2.set(k.perc.shakeF * 1.55f, 1.2f, sr); x.end = int(.2f * sr); }
     else if (x.syn == TAMB) { x.nb = 4; float at = 0; for (int i = 0; i < 4; ++i) { auto u = size_t(i); x.bt[u] = int(at * sr); x.ba[u] = (1 - .2f * float(i)) * (1 + .25f * G()); at += .010f + .007f * rng.uni(); } pickTwo(x, jing, 1, d); x.rc.start(&jing.v[size_t(rng.upto(Metal::NV))], 1.12f + .03f * G(), sr); x.e1.set(0, .09f, sr); x.s1.set(4200, .7f, sr); x.s2.set(4200, .7f, sr); x.end = int(.25f * sr); }

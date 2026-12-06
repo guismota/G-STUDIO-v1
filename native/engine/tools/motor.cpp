@@ -14,7 +14,7 @@ void* operator new(size_t n) { gAlloc++; if (void* p = std::malloc(n ? n : 1)) r
 void operator delete(void* p) noexcept { std::free(p); }
 void operator delete(void* p, size_t) noexcept { std::free(p); }
 static std::string slurp(const std::string& f) { std::ifstream i(f); if (!i) throw std::runtime_error("não abri " + f); return { (std::istreambuf_iterator<char>(i)), {} }; }
-static void loadSmp(Engine& e, const std::string& d) { for (auto n : { "clap909", "palma", "hat_c", "hat_o", "ride", "crash", "letsgo", "conga_hi", "conga_mid", "conga_lo", "bongo_hi", "bongo_lo" }) { Audio a; if (readWav(d + "/" + n + ".wav", a)) { float pk = 1e-6f; for (float x : a.L) pk = std::max(pk, std::fabs(x)); for (auto* v : { &a.L, &a.R }) for (float& x : *v) x /= pk; e.smp.m[n] = std::move(a); } else printf("AVISO: faltou %s\n", n); } }
+static void loadSmp(Engine& e, const std::string& d) { for (auto n : { "clap909", "palma", "hat_c", "hat_o", "ride", "crash", "letsgo", "conga_hi", "conga_mid", "conga_lo", "bongo_hi", "bongo_lo", "logdrum" }) { Audio a; if (readWav(d + "/" + n + ".wav", a)) { float pk = 1e-6f; for (float x : a.L) pk = std::max(pk, std::fabs(x)); for (auto* v : { &a.L, &a.R }) for (float& x : *v) x /= pk; e.smp.m[n] = std::move(a); } else printf("AVISO: faltou %s\n", n); } }
 // volume percebido (filtro K da norma BS.1770, com os trechos quase mudos de fora)
 static double loud(const Audio& a) {
   auto bq = [](std::vector<float> x, double b0, double b1, double b2, double a1, double a2) { double z1 = 0, z2 = 0; for (float& s : x) { double y = b0 * s + z1; z1 = b1 * s - a1 * y + z2; z2 = b2 * s - a2 * y; s = float(y); } return x; };

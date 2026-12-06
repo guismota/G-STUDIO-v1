@@ -26,7 +26,7 @@ static String model() { char b[128] {}; size_t n = sizeof(b); sysctlbyname("hw.m
 static void loadAll(gs::Engine& e, const String& json, const String& smp)
 {
     e.load(gs::Json::parse(File(json).loadFileAsString().toStdString()));
-    for (auto n : { "clap909", "palma", "hat_c", "hat_o", "ride", "crash", "letsgo", "conga_hi", "conga_mid", "conga_lo", "bongo_hi", "bongo_lo" }) { gs::Audio a; if (! gs::readWav(File(smp).getChildFile(String(n) + ".wav").getFullPathName().toStdString(), a)) continue; float pk = 1e-6f; for (float x : a.L) pk = std::max(pk, std::fabs(x)); for (auto* v : { &a.L, &a.R }) for (float& x : *v) x /= pk; e.smp.m[n] = std::move(a); }
+    for (auto n : { "clap909", "palma", "hat_c", "hat_o", "ride", "crash", "letsgo", "conga_hi", "conga_mid", "conga_lo", "bongo_hi", "bongo_lo", "logdrum" }) { gs::Audio a; if (! gs::readWav(File(smp).getChildFile(String(n) + ".wav").getFullPathName().toStdString(), a)) continue; float pk = 1e-6f; for (float x : a.L) pk = std::max(pk, std::fabs(x)); for (auto* v : { &a.L, &a.R }) for (float& x : *v) x /= pk; e.smp.m[n] = std::move(a); }
 }
 struct Probe : AudioIODeviceCallback
 {
