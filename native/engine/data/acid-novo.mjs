@@ -105,7 +105,7 @@ const mRave = [
 ];
 const cenas = m => [m[0].lanes, m[2].lanes, m[4].lanes, m[6].lanes];
 const DIR = {
-  87: { p: a87, swing: .06, sc: .45, kit: 0, musica: m87, snd: { bass: { type: 'acid' }, chord: { type: 'super' }, pad: { type: 'juno' }, arp: { type: 'acid' }, lead: { type: 'pluck' } }, mix: { kick: -2.7, clap: -.6, snare: -2.2, hat: 9.3, ohat: 5.4, tom: -2.3, perc: 10.4, bass: .6, chord: 4.5, pad: -.6, arp: 9.2, lead: 7.1, fx: -5.8 } },
+  87: { p: a87, swing: .06, sc: .45, kit: 0, musica: m87, snd: { bass: { type: 'acid' }, chord: { type: 'super' }, pad: { type: 'juno' }, arp: { type: 'acid' }, lead: { type: 'pluck' } }, mix: { kick: -2.8, clap: -.6, snare: -2.2, hat: 9.3, ohat: 5.4, tom: -2.3, perc: 10.4, bass: 3.9, chord: 4.5, pad: -.6, arp: 7.7, lead: 4.9, fx: -5.8 } },
   rave: { p: rave, swing: .06, sc: .5, kit: 0, musica: mRave, snd: { bass: { type: 'acid' }, chord: { type: 'piano' }, pad: { type: 'strings' }, arp: { type: 'acid' }, lead: { type: 'super' } }, mix: { kick: -2.8, clap: -1, snare: -5.2, hat: 8.8, ohat: 5.4, tom: -2.6, perc: 9.8, bass: -.5, chord: 7.4, pad: 2.5, arp: 8.9, lead: 6, fx: -5.8 } },
 };
 export async function novo(id) {

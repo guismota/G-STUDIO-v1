@@ -5,7 +5,7 @@
 namespace gs {
 enum SynId { S_ORGB, S_SAWB, S_PLKB, S_SUB, S_M1, S_PIANO, S_DUB, S_KEYS, S_STR, S_WARM, S_CHOIR, S_SWELL, S_PLUCK, S_BELL, S_VCHOP, S_LPLUCK, S_FM, S_GO, S_RISER, S_IMPACT, S_DOWN, S_REV, S_MOOG, S_DONK, S_SUPER, S_SOUL, S_JUNO, S_ORGL, S_HORN, S_SIREN, S_LASER, S_REWIND, S_SAMPLE, S_ACID, S_ACIDT, NSYN };
 // volume de cada timbre, em dB, para ficar no do motor atual (achado com "motor calibra")
-inline std::array<float, NSYN>& synTrim() { static std::array<float, NSYN> t { { 0.9f, 4.3f, -1.1f, -2.3f, -10.9f, -28.4f, -19.4f, -20.1f, -24.4f, -26.3f, -34.0f, -25.2f, -16.1f, -18.7f, 6.1f, -15.5f, -15.0f, 10.2f, -11.1f, 5.2f, -12.3f, 2.4f, 0, 0, -14, -8, -22, -12, 0, 0, 0, 0, 0, -10, -10 } }; return t; }
+inline std::array<float, NSYN>& synTrim() { static std::array<float, NSYN> t { { 0.9f, 4.3f, -1.1f, -2.3f, -10.9f, -28.4f, -19.4f, -20.1f, -24.4f, -26.3f, -34.0f, -25.2f, -16.1f, -18.7f, 6.1f, -15.5f, -15.0f, 10.2f, -11.1f, 5.2f, -12.3f, 2.4f, 0, 0, -14, -8, -22, -12, 0, 0, 0, 0, 0, 3.5f, 3.5f } }; return t; }
 inline float m2f(float m) { return 440.f * std::pow(2.f, (m - 69) / 12); }
 inline float cents(float c) { return std::pow(2.f, c / 1200); }
 inline float blep(float p, float d) { if (p < d) { p /= d; return p + p - p * p - 1; } if (p > 1 - d) { p = (p - 1) / d; return p * p + p + p + 1; } return 0; }
@@ -31,18 +31,26 @@ struct SynVoice {
   float e = 0, att = 100, sus = 1, dk = 1, rk = 1; float ph[4] {}, inc[4] {}, det[4] {}, dp[4] {}, dr[4] {}; float cut0 = 0, cut1 = 0, tau = 1, q = 1, vib = 0, vr = 0, vp = 0, bend = 0;
   Svf s[8]; Decay d1, d2, d3; Rng rng; Reader ra, rb; float gl = 1, gr = 1;
   int np = 0; float pr_[28], pi_[28], wc[28], ws[28], pk[28]; float len = 1;
+  float ld[4] {}, lg = .1f, gtau = .022f; // 303: estados do filtro de 4 polos, coeficiente e tempo do deslize
   void cut(float sec, float sr) { if (on) fk = fade / (sec * sr); }
 };
 class Synths {
 public:
   static constexpr int NV = 64; SynVoice v[NV]; float sr = 48000, bpm = 124; Samples* smp = nullptr; Rng rng; std::array<float, NLANES + 1> drift {}; float lfo = 0, phrase = 0; std::array<float, NLANES + 1> lastF {}; Audio crashRev;
+  double now = 0; std::array<float, NLANES + 1> accCap {}; std::array<double, NLANES + 1> accT {}; std::array<bool, NLANES + 1> acidSl {}; // 303: acento acumulado e deslize pendente
   void init(float s, Samples* sm, uint32_t seed) {
-    sr = s; smp = sm; rng = { seed | 1 }; for (auto& x : v) x = SynVoice(); drift.fill(0); lastF.fill(0); lfo = phrase = 0; if (auto* c = smp->get("crash")) { crashRev = *c; std::reverse(crashRev.L.begin(), crashRev.L.end()); std::reverse(crashRev.R.begin(), crashRev.R.end()); }
+    sr = s; smp = sm; rng = { seed | 1 }; for (auto& x : v) x = SynVoice(); drift.fill(0); lastF.fill(0); lfo = phrase = 0; now = 0; accCap.fill(0); accT.fill(0); acidSl.fill(false); if (auto* c = smp->get("crash")) { crashRev = *c; std::reverse(crashRev.L.begin(), crashRev.L.end()); std::reverse(crashRev.R.begin(), crashRev.R.end()); }
   }
   int voices() const { int n = 0; for (auto& x : v) n += x.on; return n; }
   void stopAll() { for (auto& x : v) if (x.on && x.t < x.gate) { x.gate = x.t; if (x.lane == FX || x.lane == LEAD) x.cut(.15f, sr); } }
   void trigger(const Tone& h) {
     auto G = [this] { return rng.gauss(); }; auto& d = drift[size_t(h.lane)]; if (h.idx == 0) d += -.15f * d + .3f * G();
+    if (h.syn == S_ACID || h.syn == S_ACIDT) { // 303: uma voz por linha; depois de uma nota com deslize, a próxima não ataca de novo
+      SynVoice* o = nullptr; for (auto& w : v) if (w.on && w.lane == h.lane && (w.syn == S_ACID || w.syn == S_ACIDT) && w.fk <= 0 && w.t < w.gate) o = &w;
+      const bool leg = o && acidSl[size_t(h.lane)]; acidSl[size_t(h.lane)] = h.slide != 0;
+      if (leg) { float cur = o->f * o->bend; o->f = m2f(h.note) * cents(1.6f * G()); o->bend = cur / o->f; o->gate = o->t + std::max(int(.05f * sr), int((h.slide ? h.dur + .03f : std::min(h.dur, .35f)) * sr)); lastF[size_t(h.lane)] = o->f; return; }
+      if (o) o->cut(.006f, sr);
+    }
     // baixo e sub são de uma voz só; acorde novo abafa o anterior, como a mão que troca de posição
     if (h.idx == 0) for (auto& o : v) if (o.on && o.lane == h.lane && o.fk <= 0) { if (h.lane == BASS) o.cut(.010f, sr); else if (h.lane == SUB) o.cut(.014f, sr); else if (h.lane == CHORD) o.cut(.12f, sr); else if (h.lane == LEAD && (h.syn == S_VCHOP || h.syn == S_GO)) o.cut(.02f, sr); }
     SynVoice* b = nullptr; for (auto& o : v) if (!o.on) { b = &o; break; } if (!b) { b = &v[0]; for (auto& o : v) if (o.t - o.gate > b->t - b->gate) b = &o; }
@@ -57,13 +65,17 @@ public:
       case S_SUPER: gateMin(.1f); env(.003f, .30f, .28f, .09f); x.det[0] = -14 + 2 * G(); x.det[1] = -5 + G(); x.det[2] = 6 + G(); x.det[3] = 15 + 2 * G(); x.cut0 = (1500 + 3800 * sweep) * (.75f + .3f * x.hard) * (1 + .06f * G()); x.cut1 = 420 + 500 * sweep; x.tau = .16f; x.q = 1.25f; panTo(spread * .6f); break;
       case S_SOUL: gateMin(.09f); env(.018f, .6f, .75f, .09f); x.det[0] = -3; x.det[1] = 4; x.vib = 16; x.vr = 5.3f + .25f * G(); x.s[0].set(2300 + 1500 * x.hard, .8f, sr); x.ph[0] = x.ph[1] = 0; break;
       case S_JUNO: gateMin(.25f); env(std::min(.30f * (1 + .15f * G()), h.dur * .6f), 3, .92f, .45f); x.det[0] = -6 + G(); x.det[1] = 6 + G(); x.cut0 = 700 + 2400 * sweep; x.q = 1.0f; x.vib = 2; x.vr = 4.2f + .3f * G(); panTo(spread * .8f); break;
-      // baixo ácido (303): acento abre mais o filtro e soa mais alto; deslize liga uma nota na outra sem atacar de novo
+      // baixo ácido (303): filtro de 4 polos que chia; acento abre mais o filtro, fecha mais rápido e soa mais alto; acentos seguidos
+      // acumulam (o filtro abre cada vez mais); sem acento o filtro fecha devagar; o deslize é tratado antes (a voz continua)
       case S_ACID: case S_ACIDT: {
-        const bool acc = h.vel > 1.05f, hard = h.syn == S_ACIDT; float sw = .35f + 1.15f * sweep; x.code = acc;
-        x.gate = std::max(int(.06f * sr), std::min(x.gate, int((h.slide ? h.dur + .03f : std::min(h.dur, .35f)) * sr)));
-        env(h.slide && x.bend != 1 ? .02f : .002f, 1.4f, .7f, .012f); if (h.slide && x.bend != 1) x.e = .7f;
-        x.cut1 = (hard ? 240.f : 200.f) + 140 * sw; x.cut0 = std::min(14000.f, (acc ? 5200.f : 2600.f) * (hard ? 1.35f : 1) * sw * (1 + .06f * G() + .05f * d)); x.tau = (acc ? .07f : .055f) * (.8f + .4f * sw) * (1 + .1f * G());
-        x.q = (acc ? 9.f : 6.5f) * (hard ? 1.25f : 1); x.amp *= (acc ? 1.25f : .85f) * (x.lane == ARP ? .13f : x.lane == LEAD ? .45f : 1.f); /* no agudo o 303 soa muito mais alto que os outros timbres da linha: -18 dB no Arp, -7 no Lead */ x.ph[0] = rng.uni(); break; }
+        const bool acc = h.vel > 1.05f, hard = h.syn == S_ACIDT; float sw = .35f + 1.15f * sweep; x.code = acc; x.bend = 1; x.gtau = .034f;
+        float& cap = accCap[size_t(h.lane)]; cap *= float(std::exp(-(now - accT[size_t(h.lane)]) / (.28 * sr))); accT[size_t(h.lane)] = now; if (acc) cap = std::min(2.2f, cap + 1);
+        x.gate = std::max(int(.05f * sr), std::min(x.gate, int((h.slide ? h.dur + .03f : std::min(h.dur, .35f)) * sr)));
+        env(.003f, 1.2f, .45f, .008f);
+        x.cut1 = (hard ? 330.f : 280.f) + 260 * sw; x.cut0 = std::min(12000.f, (acc ? 3000.f : 1700.f) * (hard ? 1.3f : 1) * sw * (1 + .45f * cap) * (1 + .06f * G() + .05f * d));
+        x.tau = acc ? .075f * (1 + .1f * G()) : .16f * (.75f + .5f * sw) * (1 + .1f * G());
+        x.q = (acc ? 3.45f : 3.05f) + (hard ? .25f : 0); /* realimentação do filtro (4 = assobia sozinho) */ x.s[2].set(105, .55f, sr);
+        x.amp *= (acc ? 1.15f : .87f) * (x.lane == ARP ? .13f : x.lane == LEAD ? .45f : 1.f); /* no agudo o 303 soa muito mais alto que os outros timbres da linha: -18 dB no Arp, -7 no Lead */ x.ph[0] = .5f; /* começa no zero da onda: sem estalo no ataque */ break; }
       // One Shots (linha extra NLANES, direto na mesa)
       case S_HORN: { float l = h.dur; x.gate = int(l * sr); env(.012f, 9, 1, .08f); x.det[0] = -9; x.det[1] = 0; x.det[2] = 9; x.f = 1; x.code = h.code; x.s[0].set(1400 * (1 + .03f * G()), .7f, sr); x.s[1] = x.s[0]; panTo(.15f * G()); break; }
       case S_SIREN: x.gate = int(1.8f * sr); env(.04f, 9, 1, .1f); x.f = 620 * (1 + .02f * G()); x.s[0].set(2800, .7f, sr); x.s[1] = x.s[0]; break;
@@ -100,16 +112,16 @@ public:
   }
   // atraso em amostras até uma nota do tipo "reverse" começar (ela termina na virada)
   float startDelay(const Tone& h) const { return h.syn == S_REV ? std::max(0.f, h.dur - std::min(h.dur, 60 / bpm * 4)) : 0; }
-  void tick(int n) { lfo += TAU * float(n) * bpm / 60 / 4 / 7.3f / sr; if (lfo > 1e4f) lfo -= TAU * 1591; }
+  void tick(int n) { now += n; lfo += TAU * float(n) * bpm / 60 / 4 / 7.3f / sr; if (lfo > 1e4f) lfo -= TAU * 1591; }
   // devolve o que vai para o eco em el/er
   void render(int lane, float* L, float* R, float* eL, float* eR, int n) { for (auto& x : v) if (x.on && x.lane == lane) voice(x, L, R, eL, eR, n); }
 private:
   void control(SynVoice& x) { // a cada 16 amostras: filtros, afinação e deriva
     float t = float(x.t) / sr, vb = 0; if (x.vib > 0) { x.vp += TAU * x.vr * 16 / sr; if (x.vp > TAU) x.vp -= TAU; vb = x.vib * std::sin(x.vp) * clampf((t - .25f) / .6f, 0, 1); }
     for (int i = 0; i < 3; ++i) { x.dp[i] += x.dr[i] * 16; if (x.dp[i] > 1) x.dp[i] -= 1; x.inc[i] = x.f * x.bend * cents(x.det[i] + vb + (x.lane == PAD ? 4.f : 1.2f) * std::sin(TAU * x.dp[i])) / sr; }
-    x.bend = 1 + (x.bend - 1) * std::exp(-16 / (.022f * sr)); if (x.syn == S_SUPER) x.inc[3] = x.f * cents(x.det[3]) / sr; float c = 1000;
+    x.bend = 1 + (x.bend - 1) * std::exp(-16 / (x.gtau * sr)); if (x.syn == S_SUPER) x.inc[3] = x.f * cents(x.det[3]) / sr; float c = 1000;
     switch (x.syn) {
-      case S_SAWB: case S_PLKB: case S_DUB: case S_PLUCK: case S_LPLUCK: case S_MOOG: case S_SUPER: case S_ACID: case S_ACIDT: c = x.cut1 * std::pow(x.cut0 / x.cut1, std::exp(-t / x.tau)); x.s[0].set(c, x.q, sr); x.s[1].set(c, x.q, sr); if (x.syn == S_MOOG) x.s[2].set(c * 1.2f, .6f, sr); if (x.syn == S_ACID || x.syn == S_ACIDT) { x.s[0].set(c, x.q, sr); x.s[1].set(c * 1.01f, .75f, sr); } break;
+      case S_SAWB: case S_PLKB: case S_DUB: case S_PLUCK: case S_LPLUCK: case S_MOOG: case S_SUPER: case S_ACID: case S_ACIDT: c = x.cut1 * std::pow(x.cut0 / x.cut1, std::exp(-t / x.tau)); x.s[0].set(c, x.q, sr); x.s[1].set(c, x.q, sr); if (x.syn == S_MOOG) x.s[2].set(c * 1.2f, .6f, sr); if (x.syn == S_ACID || x.syn == S_ACIDT) { float g = std::tan(PI * clampf(c, 20.f, sr * .45f) / sr); x.lg = g / (1 + g); } break;
       case S_JUNO: c = x.cut0 * (1 + .18f * std::sin(TAU * x.dp[1])); x.s[0].set(c, x.q, sr); x.s[1].set(c, x.q, sr); x.s[2].set(130, .7f, sr); x.s[3].set(130, .7f, sr); break;
       case S_STR: c = x.cut0 * (1 + .14f * std::sin(TAU * x.dp[0])); x.s[0].set(c, x.q, sr); x.s[1].set(c, x.q, sr); x.s[2].set(150, .7f, sr); x.s[3].set(150, .7f, sr); break;
       case S_WARM: c = x.cut0 + (x.cut1 - x.cut0) * std::min(1.f, t / (x.len * .7f)); c *= 1 + .12f * std::sin(TAU * x.dp[1]); x.s[0].set(c, x.q, sr); x.s[1].set(c, x.q, sr); break;
@@ -136,7 +148,10 @@ private:
         case S_SOUL: { adv(x, 0); adv(x, 1); float tri = 1 - 4 * std::fabs(x.ph[0] - .5f), y = tri + .35f * saw(x.ph[1], x.inc[1]) + .04f * x.rng.bi(); x.s[0].run(std::tanh(y * 1.3f)); l = r = x.s[0].lp * x.e; break; }
         case S_JUNO: { adv(x, 0); adv(x, 1); float pw = .5f + .32f * std::sin(TAU * x.dp[2]), q = x.ph[0] + pw; if (q >= 1) q -= 1; float pu = saw(x.ph[0], x.inc[0]) - saw(q, x.inc[0]), sw2 = saw(x.ph[1], x.inc[1]); x.s[0].run(pu + .5f * sw2); x.s[1].run(.6f * pu + .9f * sw2); x.s[2].run(x.s[0].lp); x.s[3].run(x.s[1].lp); l = x.s[2].hp * x.e; r = x.s[3].hp * x.e; break; }
         case S_ORGL: { x.ph[0] += w; if (x.ph[0] >= 1) x.ph[0] -= 1; float a = TAU * x.ph[0], rot = std::sin(TAU * 6.1f * float(x.t) / sr), y = std::sin(a + .05f * rot) + .7f * std::sin(2 * a) + .55f * std::sin(3 * a) + (x.f * 4 < 16000 ? .4f * std::sin(4 * a) : 0) * x.d1.next() + (x.f * 8 < 16000 ? .18f * std::sin(8 * a) : 0); x.s[1].run(x.rng.bi()); x.s[0].run(y * .6f + x.s[1].bp * x.d2.next() * 8); float z = std::tanh(x.s[0].lp * 1.1f) * x.e; l = z * (1 + .18f * rot); r = z * (1 - .18f * rot); break; }
-        case S_ACID: case S_ACIDT: { x.ph[0] += x.f * x.bend / sr; if (x.ph[0] >= 1) x.ph[0] -= 1; float y = saw(x.ph[0], x.f * x.bend / sr); x.s[0].run(y - .2f * std::tanh(x.s[1].lp * 1.5f)); x.s[1].run(x.s[0].lp); float z = x.s[1].lp; z = x.syn == S_ACIDT ? std::tanh(z * 2.6f) * .8f : std::tanh(z * 1.4f); l = r = z * x.e; break; }
+        case S_ACID: case S_ACIDT: { const float fw = x.f * x.bend / sr; x.ph[0] += fw; if (x.ph[0] >= 1) x.ph[0] -= 1; float y = saw(x.ph[0], fw), G1 = x.lg, B1 = 1 - G1, k = x.q;
+          float S = B1 * (G1 * G1 * G1 * x.ld[0] + G1 * G1 * x.ld[1] + G1 * x.ld[2] + x.ld[3]), u = std::tanh((y - k * S) / (1 + k * G1 * G1 * G1 * G1));
+          for (int j = 0; j < 4; ++j) { float vv = (u - x.ld[j]) * G1, o = vv + x.ld[j]; x.ld[j] = o + vv; u = o; }
+          x.s[2].run(u); float z = x.syn == S_ACIDT ? std::tanh(x.s[2].hp * 7.f) * .45f : std::tanh(x.s[2].hp * 4.5f) * .5f; /* corte do grave antes e saturação por último: segura os picos da ressonância em cada volta da onda (o Acid Techno, mais sujo) */ l = r = z * x.e; break; } /* como no original, o grave cai quando a ressonância sobe; e um corte abaixo de ~105 Hz deixa o fundo para o Sub e o bumbo */
         case S_HORN: { float t = float(x.t) / sr, ln = float(x.gate) / sr, bend = x.code ? 1.02f - .08f * std::min(1.f, t / ln) : 1.02f - .02f * std::min(1.f, t / ln); static const float FR[3] = { 415, 554, 698 }; float y = 0; for (int k = 0; k < 3; ++k) { x.ph[k] += FR[k] * bend * cents(x.det[k]) / sr; if (x.ph[k] >= 1) x.ph[k] -= 1; y += saw(x.ph[k], FR[k] / sr); } x.s[0].run(std::tanh(y * 1.6f)); x.s[1].run(std::tanh(y * 1.5f + .05f)); l = x.s[0].bp * x.e * 1.4f; r = x.s[1].bp * x.e * 1.4f; break; }
         case S_SIREN: { float t = float(x.t) / sr, rate = 2.5f + 4.5f * t / 1.8f; x.vp += TAU * rate / sr; if (x.vp > TAU) x.vp -= TAU; float tri = 2 / PI * std::asin(std::sin(x.vp)), f = x.f + 320 * tri; x.ph[0] += f / sr; if (x.ph[0] >= 1) x.ph[0] -= 1; float y = sqr(x.ph[0], f / sr); x.s[0].run(y); x.s[1].run(y); l = x.s[0].lp * x.e * .45f; r = x.s[1].lp * x.e * .45f; break; }
         case S_LASER: { float t = float(x.t) / sr, f = x.f * std::pow(120 / x.f, std::min(1.f, t / .22f)); x.ph[0] += f / sr; if (x.ph[0] >= 1) x.ph[0] -= 1; l = r = saw(x.ph[0], f / sr) * x.e * .5f; break; }

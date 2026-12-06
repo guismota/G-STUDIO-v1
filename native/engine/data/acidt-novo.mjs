@@ -105,7 +105,7 @@ const hipM = [
 const cenas = m => [m[0].lanes, m[2].lanes, m[4].lanes, m[6].lanes]; // as 4 cenas prontas: começo, groove, break e pico
 const DIR = {
   fabrica: { p: fab, swing: 0, sc: .5, kit: 6, musica: fabM, snd: { bass: { type: 'acidt' }, chord: { type: 'dub' }, pad: { type: 'juno' }, arp: { type: 'acidt' }, lead: { type: 'super' } }, mix: { kick: -2.5, clap: .1, snare: -3.6, hat: 5.6, ohat: 5.2, tom: -4.2, perc: 6.6, bass: -.4, sub: 0, chord: 6.9, pad: 1.1, arp: 9.8, lead: 6.9, fx: -6.2 } },
-  hipnose: { p: hip, swing: 0, sc: .55, kit: 6, musica: hipM, snd: { bass: { type: 'acidt' }, chord: { type: 'dub' }, pad: { type: 'juno' }, arp: { type: 'acidt' }, lead: { type: 'vchop' } }, mix: { kick: -2.4, clap: 3, snare: -2.2, hat: 8.5, ohat: 5.9, tom: -4.3, perc: 8.5, bass: -.5, sub: -2.4, chord: 11.3, pad: -.5, arp: 10, lead: 4.3, fx: -6.2 } },
+  hipnose: { p: hip, swing: 0, sc: .55, kit: 6, musica: hipM, snd: { bass: { type: 'acidt' }, chord: { type: 'dub' }, pad: { type: 'juno' }, arp: { type: 'acidt' }, lead: { type: 'vchop' } }, mix: { kick: -2.6, clap: 3.1, snare: -2.2, hat: 8.5, ohat: 5.9, tom: -4.3, perc: 8.5, bass: 3.6, sub: -2.4, chord: 11.4, pad: -.5, arp: 8, lead: 2.9, fx: -6.2 } },
 };
 export async function novo(id) {
   const d = DIR[id], g = await genreJson('acidtechno'); g.genre = 'acidt-' + id; g.kit = d.kit; g.musica = d.musica; g.mix = d.mix;
