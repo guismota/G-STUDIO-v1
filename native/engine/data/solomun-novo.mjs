@@ -104,12 +104,13 @@ const pisM = [
 const cenas = m => [m[0].lanes, m[2].lanes, m[4].lanes, m[6].lanes]; // as 4 cenas prontas: começo, groove, break e pico
 const DIR = {
   amanhecer: { p: am, bpm: 122, swing: .05, sc: .45, kit: 1, musica: amM, snd: { bass: { type: 'moog' }, chord: { type: 'keys' }, pad: { type: 'juno' }, arp: { type: 'bell' }, lead: { type: 'soul' } }, mix: { kick: -2.7, clap: 1.7, snare: -.1, hat: 12, ohat: 9.5, tom: 4.7, perc: 10.1, bass: 1.4, sub: -1.4, chord: 9.2, pad: 1.3, arp: 9.8, lead: 2.2, fx: -6 } },
-  pista: { p: pis, bpm: 124, swing: .05, sc: .5, kit: 4, musica: pisM, snd: { bass: { type: 'saw' }, chord: { type: 'dub' }, pad: { type: 'juno' }, arp: { type: 'pluck' }, lead: { type: 'fm' } }, mix: { kick: -1.7, clap: 2.4, snare: -1.1, hat: 11.8, ohat: 8.3, tom: 3.9, perc: 8.1, bass: -4.5, sub: -.1, chord: 8.7, pad: .8, arp: 9.9, lead: 7.9, fx: -5.8 } },
+  pista: { p: pis, rolo: true, bpm: 124, swing: .05, sc: .5, kit: 4, musica: pisM, snd: { bass: { type: 'rolo' }, chord: { type: 'dub' }, pad: { type: 'juno' }, arp: { type: 'pluck' }, lead: { type: 'fm' } }, mix: { kick: -1.7, clap: 2.4, snare: -1.1, hat: 11.8, ohat: 8.3, tom: 3.9, perc: 8.1, bass: .1, sub: -.1, chord: 8.7, pad: .8, arp: 9.9, lead: 7.9, fx: -5.8 } },
 };
 export async function novo(id) {
   const d = DIR[id], g = await genreJson('solomun'); g.genre = 'solomun-' + id; g.kit = d.kit; g.musica = d.musica; g.mix = d.mix;
   Object.assign(g.style, { bpm: d.bpm, swing: d.swing, p: d.p, scenes: cenas(d.musica) }); g.style.snd.sc = d.sc; g.style.snd.tom = Object.assign({}, g.style.snd.tom, { smp: 1 });
   Object.assign(g.style.snd, d.snd); // timbre de um loop novo, criado do zero no editor
+  if (d.rolo) for (const q of d.p.bass) q.syn = 'rolo'; // baixo macio (escolha do dono: o anterior era áspero demais)
   for (const l in d.p) for (const q of d.p[l]) if (q.syn === undefined) delete q.syn;
   return g;
 }

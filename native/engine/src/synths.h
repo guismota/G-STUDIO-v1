@@ -4,11 +4,13 @@
 #include "drums.h"
 namespace gs {
 enum SynId { S_ORGB, S_SAWB, S_PLKB, S_SUB, S_M1, S_PIANO, S_DUB, S_KEYS, S_STR, S_WARM, S_CHOIR, S_SWELL, S_PLUCK, S_BELL, S_VCHOP, S_LPLUCK, S_FM, S_GO, S_RISER, S_IMPACT, S_DOWN, S_REV, S_MOOG, S_DONK, S_SUPER, S_SOUL, S_JUNO, S_ORGL, S_HORN, S_SIREN, S_LASER, S_REWIND, S_SAMPLE, S_ACID, S_ACIDT, S_ROLO, NSYN };
-// versões em teste (rodada 3): 0 = som atual; 1 a 3 = versões novas do sino, do pluck da linha Arp, do bleep (fm) e do baixo macio (S_ROLO)
-struct SynVer { int bell = 0, pluck = 0, fm = 0, bass = 0; };
+// versões dos timbres (rodada 3): 0 = som antigo; 1 a 3 = versões novas. Escolhidas (2026-12-06, pelo dono pedir menos agudo e menos robô):
+// sino 1 (vidro), pluck da linha Arp 3 (analógico abafado), bleep fm 2 (metal macio), baixo macio S_ROLO 2 (abafado). As outras ficam para comparar (GS_VER).
+struct SynVer { int bell = 1, pluck = 3, fm = 2, bass = 2; };
 inline SynVer& synVer() { static SynVer v; return v; }
+constexpr float BELL1_DB = 1.4f, PLUCK3_DB = 2.0f, FM2_DB = 1.8f; // acerto das versões escolhidas para ficarem no volume das antigas
 // volume de cada timbre, em dB, para ficar no do motor atual (achado com "motor calibra")
-inline std::array<float, NSYN>& synTrim() { static std::array<float, NSYN> t { { 0.9f, 4.3f, -1.1f, -2.3f, -10.9f, -28.4f, -19.4f, -20.1f, -24.4f, -26.3f, -34.0f, -25.2f, -16.1f, -18.7f, 6.1f, -15.5f, -15.0f, 10.2f, -11.1f, 5.2f, -12.3f, 2.4f, 0, 0, -14, -8, -22, -12, 0, 0, 0, 0, 0, 3.5f, 3.5f, 0 } }; return t; }
+inline std::array<float, NSYN>& synTrim() { static std::array<float, NSYN> t { { 0.9f, 4.3f, -1.1f, -2.3f, -10.9f, -28.4f, -19.4f, -20.1f, -24.4f, -26.3f, -34.0f, -25.2f, -16.1f, -18.7f, 6.1f, -15.5f, -15.0f, 10.2f, -11.1f, 5.2f, -12.3f, 2.4f, 0, 0, -14, -8, -22, -12, 0, 0, 0, 0, 0, 3.5f, 3.5f, 4 } }; return t; }
 inline float m2f(float m) { return 440.f * std::pow(2.f, (m - 69) / 12); }
 inline float cents(float c) { return std::pow(2.f, c / 1200); }
 inline float blep(float p, float d) { if (p < d) { p /= d; return p + p - p * p - 1; } if (p > 1 - d) { p = (p - 1) / d; return p * p + p + p + 1; } return 0; }
@@ -110,7 +112,7 @@ public:
         if (pv == 1) { env(.004f, (h.dur + .18f) / 4.5f, 0, .07f); x.cut0 = (1500 + 900 * x.hard * x.hard) * (1 + .2f * std::sin(lfo) + .06f * G()); x.cut1 = 300; x.tau = (.12f + h.dur * .4f) / 2.6f; x.q = .75f; } /* macio: triângulo, filtro sem ressonância */
         else if (pv == 2) { env(.001f, (h.dur + .2f) / 5, 0, .06f); x.cut0 = x.cut1 = 5200; x.tau = 1; x.q = .7f; x.d1.set(.55f * x.hard, .09f, sr); x.d2.set(.22f * x.hard, .035f, sr); x.d3.set(.5f * x.hard, .005f, sr); x.s[2].set(2600 * (1 + .1f * G()), 1.4f, sr); x.ph[0] = x.ph[1] = 0; } /* madeira: batida de baqueta */
         else { env(.003f, (h.dur + .2f) / 4.2f, 0, .08f); x.cut0 = (1100 + 1300 * x.hard * x.hard) * (1 + .15f * std::sin(lfo) + .06f * G()); x.cut1 = 220; x.tau = (.16f + h.dur * .4f) / 2.2f; x.q = 1.05f; } /* analógico abafado */
-        break; }
+        x.amp *= db(pv == 3 ? PLUCK3_DB : 0.f); break; }
         gateMin(.05f); env(.002f, (h.dur + .14f) / 5.2f, 0, .05f); x.det[0] = -5 + G(); x.det[1] = 5 + G(); x.cut0 = (3300 + 2300 * x.hard * x.hard) * (1 + .28f * std::sin(lfo) + .07f * G()); x.cut1 = 380; x.tau = (.1f + h.dur * .35f) / 2.6f; x.q = 1.7f; panTo(.28f * std::sin(lfo * 2.3f + 1) + .12f * G()); break;
       case S_BELL: case S_FM: { float dd = h.syn == S_BELL ? .2f : std::max(h.dur, .4f); x.gate = int((dd + .9f) * sr); env(.003f, (dd + .8f) / 6.5f, 0, .1f); x.d1.set(1.9f * (.6f + .4f * x.hard) * (1 + .12f * G()), .85f, sr); x.d2.set(.25f, .18f, sr); x.ph[0] = x.ph[1] = x.ph[2] = 0; panTo((h.syn == S_BELL ? .4f : .2f) * rng.bi()); const int bv = h.syn == S_BELL ? synVer().bell : synVer().fm; x.code = bv;
         if (bv && h.syn == S_BELL) { x.s[0].set(bv == 2 ? 6000.f : 8000.f, .7f, sr); x.s[2].set(5000 * (1 + .1f * G()), 1.5f, sr);
@@ -121,6 +123,7 @@ public:
           if (bv == 1) { x.d1.set(.04f, .025f, sr); x.d2.set(.15f * x.hard, .15f, sr); } /* bleep puro */
           else if (bv == 2) x.d1.set(1.4f * (.6f + .4f * x.hard) * (1 + .1f * G()), .12f, sr); /* metal macio */
           else x.d1.set(.7f * (.6f + .4f * x.hard) * (1 + .1f * G()), .5f, sr); } /* vidro */
+        if (bv) x.amp *= db(h.syn == S_BELL ? (bv == 1 ? BELL1_DB : 0.f) : (bv == 2 ? FM2_DB : 0.f)); /* versão nova no volume da antiga */
         break; }
       case S_LPLUCK: gateMin(.1f); env(.003f, (h.dur + .12f) / 5, 0, .05f); x.det[0] = -4 + G(); x.det[1] = 4 + G(); x.cut0 = 3600 * (.7f + .35f * x.hard) * (1 + .08f * G()); x.cut1 = 650; x.tau = .065f; x.q = 1.1f; panTo(.08f * G()); break;
       case S_VCHOP: case S_GO: {

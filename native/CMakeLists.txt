@@ -67,7 +67,7 @@ if(NOT EXISTS "${GS_WEB}/index.html")
   message(FATAL_ERROR "Falta o build do site (${GS_WEB}). Rode antes: npm run build:desktop (ou GS_EDITION=desktop npx vite build --mode test, para a versão de teste)")
 endif()
 # roda em toda montagem (mesmo quando só as telas mudaram e o código nativo não)
-# motor em C++ (B4 e C3): só a versão de teste leva os dados dos gêneros já escolhidos pelo dono (House: Club; Deep: Noite; Ocean Drive: Neon; Acid House: 87; Acid Techno: Hipnose)
+# motor em C++ (B4 e C3): só a versão de teste leva os dados dos gêneros já escolhidos pelo dono (House: Club; Deep: Noite; Ocean Drive: Neon; Acid House: 87; Acid Techno: Hipnose; Techno: Túnel; Afterparty: Pista)
 if(GS_AUTOTESTE)
   set(GS_MOTOR_DADOS
     COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor"
@@ -75,7 +75,9 @@ if(GS_AUTOTESTE)
     COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/deep-novo.mjs" noite > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/deep.json"
     COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/vice-novo.mjs" neon > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/vice.json"
     COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/acid-novo.mjs" 87 > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/acid.json"
-    COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/acidt-novo.mjs" hipnose > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/acidtechno.json")
+    COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/acidt-novo.mjs" hipnose > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/acidtechno.json"
+    COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/techno-novo.mjs" tunel > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/techno.json"
+    COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/solomun-novo.mjs" pista > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/solomun.json")
 endif()
 add_custom_target(GStudioWeb ALL
   COMMAND ${CMAKE_COMMAND} -E rm -rf "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web"

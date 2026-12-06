@@ -101,13 +101,14 @@ const fumM = [
 ];
 const cenas = m => [m[0].lanes, m[2].lanes, m[4].lanes, m[6].lanes]; // as 4 cenas prontas: começo, groove, break e pico
 const DIR = {
-  tunel: { p: tunel, bpm: 132, swing: 0, sc: .5, kit: 6, musica: tunelM, snd: { bass: { type: 'pluck' }, chord: { type: 'dub' }, pad: { type: 'juno' }, arp: { type: 'pluck' }, lead: { type: 'pluck' } }, mix: { kick: -1.7, clap: 2.7, snare: -5.5, hat: 6.9, ohat: 6.3, tom: -3.1, perc: 8.9, bass: 1.5, sub: -2.2, chord: 10.4, pad: 1.8, arp: 9.7, lead: 2.7, fx: -5.9 } },
+  tunel: { p: tunel, rolo: true, bpm: 132, swing: 0, sc: .5, kit: 6, musica: tunelM, snd: { bass: { type: 'rolo' }, chord: { type: 'dub' }, pad: { type: 'juno' }, arp: { type: 'pluck' }, lead: { type: 'pluck' } }, mix: { kick: -1.7, clap: 2.7, snare: -5.5, hat: 6.9, ohat: 6.3, tom: -3.1, perc: 8.9, bass: .2, sub: -2.2, chord: 10.4, pad: 1.8, arp: 9.7, lead: 2.7, fx: -5.9 } },
   fumaca: { p: fum, bpm: 124, swing: .08, sc: .45, kit: 2, musica: fumM, snd: { bass: { type: 'moog' }, chord: { type: 'dub' }, pad: { type: 'warm' }, arp: { type: 'bell' }, lead: { type: 'soul' } }, mix: { kick: -2.3, clap: 3.2, snare: .1, hat: 11.9, ohat: 9.5, tom: -2.4, perc: 12.9, bass: .5, sub: -4.2, chord: 10.6, pad: 2.4, arp: 10.9, lead: .4, fx: -5.8 } },
 };
 export async function novo(id) {
   const d = DIR[id], g = await genreJson('techno'); g.genre = 'techno-' + id; g.kit = d.kit; g.musica = d.musica; g.mix = d.mix;
   Object.assign(g.style, { bpm: d.bpm, swing: d.swing, p: d.p, scenes: cenas(d.musica) }); g.style.snd.sc = d.sc;
   Object.assign(g.style.snd, d.snd); // timbre de um loop novo, criado do zero no editor
+  if (d.rolo) for (const q of d.p.bass) q.syn = 'rolo'; // baixo macio (escolha do dono: o anterior era áspero demais)
   for (const l in d.p) for (const q of d.p[l]) if (q.syn === undefined) delete q.syn;
   return g;
 }
