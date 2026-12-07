@@ -12,6 +12,7 @@ O app é feito de duas partes que só conversam por mensagens: as **telas** (HTM
 | `src/app/` | `all.js` (índice de todos os módulos, na ordem de carregamento), `late.js` (ponte para atribuições entre arquivos, da transição) e `core/` (utilidades e estado compartilhado). |
 | `src/engine/` | O motor: `protocol.ts` (o contrato), `index.ts` (a porta de entrada), contexto de áudio, limpeza de vozes, relógio, sintetizadores, amostras, efeitos, Remix FX, One Shots, prévia, gravação, microfone, notas, estado próprio (`state.js`), linhas (`lanes.js`) e laço de quadros (posição e medidores). |
 | `src/genres/` | Um arquivo por gênero (`house.js`, `cumbia.js`...): andamento, tom, cenas, sons, loops, card, paleta, capa e símbolo. `notation.js` é a "linguagem" para escrever os loops; `styles.js` só monta a lista. |
+| `src/apps/` | Telas próprias de cada app (caminho B, 2026-12-07): `ipad/` e `mac/` (Mac e, depois, Windows). Começam vazias; veja "Telas por app". |
 | `src/ui/` | As telas: início, capas, sessão, cenas, editores, piano roll, efeitos, Remix FX, One Shots, Ajustes, Explorar, Criar novo, termos, boas-vindas, tour. |
 | `src/input/` | Entrada de controles: `actions.js` (as ações do usuário), atalhos de teclado, Musical Typing e `midi.js` (MIDI do app nativo: notas no piano roll, Start/Stop e o MIDI Learn). |
 | `src/platform/` | `native.js`: diz se a página está dentro do app nativo e faz o que o WebView não faz sozinho (salvar arquivos pela janela do sistema). `motor-nativo.js` (C4d): no app de Mac, liga as telas ao motor em C++ e cala o de JavaScript. |
@@ -63,6 +64,15 @@ O app é feito de duas partes que só conversam por mensagens: as **telas** (HTM
 - O `<html>` recebe `data-edition`, para o CSS mudar alguma coisa só numa edição (`[data-edition="desktop"] ...`).
 - O app de Mac (`npm run app:mac`) usa a edição Mac/PC (`dist-desktop/`); a versão de teste do app, `dist-test-desktop/`.
 - Regras: motor, gêneros, sons, MIDI, traduções e formato dos projetos são sempre os mesmos; um projeto de uma edição abre na outra (se usar algo que a outra não tem, avisa em vez de quebrar); o número de versão é um só.
+
+## Telas por app (caminho B, S1 de 2026-12-07)
+
+- Decisão do dono (2026-12-07): separar os apps de iPad e de Mac pelo caminho B, para poder fazer no Mac coisas que não servem no iPad e vice-versa. Base comum: motor, gêneros, sons, MIDI, traduções, dados salvos e formato do `.gstudio`. Cada app tem a sua pasta de telas; tela que não mudou continua comum; tela que mudar ganha uma versão só do Mac ou só do iPad. Projeto feito num app abre no outro (se usar algo que o outro não tem, avisa em vez de quebrar; parte S3 do plano).
+- Pastas: `src/apps/ipad/` (edição `ipad`) e `src/apps/mac/` (edição `desktop`). O site (`web`) ainda não segue nenhum app e usa só as telas comuns (pergunta aberta ao dono: seguir o iPad). A correspondência fica em `APP_DA_EDICAO`, em `tools/telas-por-app.mjs`.
+- Como funciona (`tools/telas-por-app.mjs`, plugin ligado em `vite.config.js`): ao montar um app, cada `src/ui/<arquivo>.js` é trocado por `src/apps/<app>/ui/<arquivo>.js` se ele existir. O arquivo do app escreve os imports como se estivesse no lugar do original (`'../app/all.js'`) e oferece os mesmos nomes. `src/apps/<app>/styles/app.css` entra depois de todo o CSS comum. `src/apps/<app>/html/<parte>.html` substitui o pedaço do `index.html` entre `<!--gs:parte parte-->` e `<!--/gs:parte parte-->` (as marcas somem da página montada; hoje não há nenhuma marca).
+- O build reprova: arquivo de um app fora de `ui/`, `styles/app.css`, `html/` e `LEIA-ME.md` (motor, gêneros, dados etc. nunca são de um app só); tela de um app sem a comum correspondente; pedaço de HTML sem marca no `index.html`.
+- Diferença pequena (mostrar ou esconder uma linha) continua na ficha da edição (`hasFeature`). Tela de cara diferente vai para a pasta do app. Antes de copiar uma tela grande, separá-la em pedaços em `src/ui/` e copiar só o pedaço que muda: cada cópia faz uma correção precisar ser feita duas vezes.
+- Conferido na S1: com as pastas vazias, as 6 montagens (site, iPad e Mac, final e de teste) saíram idênticas byte a byte às de antes; uma prova temporária (tela, estilo e pedaço da página só do Mac) apareceu só no build do Mac, e o do site e o do iPad continuaram idênticos.
 
 ## App nativo (native/)
 

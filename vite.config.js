@@ -6,6 +6,7 @@
 import { defineConfig } from 'vite';
 import fs from 'node:fs';
 import path from 'node:path';
+import { telasPorApp } from './tools/telas-por-app.mjs';
 
 // a versão fica num lugar só: package.json, campo appVersion (formato x.y.z.w)
 const PKG = JSON.parse(fs.readFileSync('package.json', 'utf8'));
@@ -60,7 +61,7 @@ function gstudio(mode) {
 export default defineConfig(({ mode }) => ({
   base: './', // caminhos relativos: o site fica em /G-STUDIO-v1/, não na raiz do domínio
   define: { __APP_VERSION__: JSON.stringify(VERSION), __I18N_READY__: JSON.stringify(I18N_READY || mode !== 'production'), __GS_EDITION__: JSON.stringify(EDITION) },
-  plugins: [gstudio(mode)],
+  plugins: [telasPorApp(EDITION), gstudio(mode)], // telas por app: src/apps/<app>/ (tools/telas-por-app.mjs)
   build: {
     outDir: (mode === 'test' ? 'dist-test' : 'dist') + (EDITION === 'web' ? '' : '-' + EDITION),
     emptyOutDir: true,
