@@ -50,8 +50,28 @@ if(GS_IOS) # só iPad, deitado (as duas posições), tela cheia sem barra de sta
   set(GS_PLAT TARGETED_DEVICE_FAMILY 2 IPAD_SCREEN_ORIENTATIONS UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
       STATUS_BAR_HIDDEN TRUE REQUIRES_FULL_SCREEN TRUE
       BACKGROUND_AUDIO_ENABLED TRUE) # C5b (dono, 2026-12-07): continua tocando com a tela bloqueada ou com outro app na frente
+  # C5c: o .gstudio vira um tipo de arquivo do app (o app Arquivos e o AirDrop oferecem "abrir no G-STUDIO"); o iPad entrega
+  # uma cópia (sem abrir no lugar) e o Main.cpp a manda para a página, igual aos dois cliques no Finder
+  set(GS_DOCS "<plist><dict>
+    <key>UTExportedTypeDeclarations</key><array><dict>
+      <key>UTTypeIdentifier</key><string>io.github.guismota.gstudio.projeto</string>
+      <key>UTTypeDescription</key><string>Projeto do G-STUDIO</string>
+      <key>UTTypeConformsTo</key><array><string>public.data</string><string>public.content</string></array>
+      <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>gstudio</string></array></dict>
+    </dict></array>
+    <key>CFBundleDocumentTypes</key><array><dict>
+      <key>CFBundleTypeName</key><string>Projeto do G-STUDIO</string>
+      <key>CFBundleTypeRole</key><string>Editor</string>
+      <key>LSHandlerRank</key><string>Owner</string>
+      <key>LSItemContentTypes</key><array><string>io.github.guismota.gstudio.projeto</string></array>
+    </dict></array>
+    <key>LSSupportsOpeningDocumentsInPlace</key><true/>
+  </dict></plist>")
+  list(APPEND GS_PLAT PLIST_TO_MERGE "${GS_DOCS}")
+  set(GS_DOCEXT "")
 else()
   set(GS_PLAT "")
+  set(GS_DOCEXT DOCUMENT_EXTENSIONS gstudio) # projetos .gstudio abrem no app com dois cliques (1.7.10)
 endif()
 
 juce_add_gui_app(GStudio
@@ -62,7 +82,7 @@ juce_add_gui_app(GStudio
   ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/../public/logo-512.png"
   MICROPHONE_PERMISSION_ENABLED TRUE
   MICROPHONE_PERMISSION_TEXT "O G-STUDIO usa o microfone só quando você grava um som no Explorar."
-  DOCUMENT_EXTENSIONS gstudio # projetos .gstudio abrem no app com dois cliques (1.7.10)
+  ${GS_DOCEXT}
   ${GS_PLAT})
 
 target_sources(GStudio PRIVATE Source/Main.cpp)

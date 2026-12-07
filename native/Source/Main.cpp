@@ -11,6 +11,38 @@
 #if JUCE_IOS
  #import <WebKit/WebKit.h>
  #import <AVFoundation/AVFoundation.h>
+ #include <objc/runtime.h>
+
+// C5c: janela de escolher arquivo da página (abrir projeto, restaurar backup, importar som). No iPadOS 18.4 em diante o
+// JUCE troca a janela do sistema pela dele, que entrega à página um caminho que ela não consegue ler (nada acontece
+// depois de escolher). Aqui volta a ser como no Safari: o arquivo escolhido é copiado para dentro do app e entregue à página.
+@interface GSSeletorArquivos : NSObject <UIDocumentPickerDelegate>
+@property (nonatomic, copy) void (^fim) (NSArray<NSURL*>*);
+@end
+@implementation GSSeletorArquivos
+- (void) terminar: (NSArray<NSURL*>*) urls { if (auto f = self.fim) { [f retain]; self.fim = nil; f (urls); [f release]; } }
+- (void) documentPicker: (UIDocumentPickerViewController*) p didPickDocumentsAtURLs: (NSArray<NSURL*>*) urls { [self terminar: urls]; }
+- (void) documentPickerWasCancelled: (UIDocumentPickerViewController*) p { [self terminar: nil]; }
+- (void) dealloc { [self terminar: nil]; [_fim release]; [super dealloc]; }
+@end
+static char gsChaveSeletor;
+static void gsEscolherArquivos (id, SEL, WKWebView* w, WKOpenPanelParameters* p, WKFrameInfo*, void (^fim) (NSArray<NSURL*>*))
+{
+    UIViewController* raiz = w.window.rootViewController, *vc = raiz;
+    while (vc.presentedViewController != nil) vc = vc.presentedViewController;
+    if (vc == nil) { fim (nil); return; }
+    JUCE_BEGIN_IGNORE_DEPRECATION_WARNINGS
+    auto* pk = [[UIDocumentPickerViewController alloc] initWithDocumentTypes: @[ @"public.item" ] inMode: UIDocumentPickerModeImport];
+    JUCE_END_IGNORE_DEPRECATION_WARNINGS
+    auto* d = [[GSSeletorArquivos alloc] init];
+    d.fim = ^(NSArray<NSURL*>* urls) { fim (urls); [raiz setNeedsStatusBarAppearanceUpdate]; }; // a barra de status volta a sumir
+    pk.delegate = d;
+    pk.allowsMultipleSelection = p.allowsMultipleSelection;
+    objc_setAssociatedObject (pk, &gsChaveSeletor, d, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [d release];
+    [vc presentViewController: pk animated: YES completion: nil];
+    [pk release];
+}
 #endif
 
 using namespace juce;
@@ -109,6 +141,10 @@ static const char* autotesteScript = R"JS(
   }); } catch (e) {}
   document.addEventListener('DOMContentLoaded', function(){ send({ tipo: 'pagina', titulo: document.title }); });
   window.addEventListener('error', function(e){ send({ tipo: 'erro', msg: String(e.message), arq: String(e.filename), linha: e.lineno }); });
+  window.addEventListener('unhandledrejection', function(e){ send({ tipo: 'erro', msg: 'promessa: ' + String(e.reason) }); });
+  // arquivo escolhido na janela de arquivos de dentro do app (abrir projeto, restaurar backup, importar som)
+  document.addEventListener('change', function(e){ var t = e.target; if (!t || t.type !== 'file') return;
+    var f = t.files && t.files[0]; send({ tipo: 'escolha', campo: t.id, quantos: t.files ? t.files.length : -1, nome: f && f.name, bytes: f && f.size, mime: f && f.type }); }, true);
   // ambiente, 4 s depois de abrir
   window.addEventListener('load', function(){ setTimeout(function(){
     var ls = false; try { localStorage.setItem('gs_t', '1'); ls = localStorage.getItem('gs_t') === '1'; localStorage.removeItem('gs_t'); } catch (e) {}
@@ -179,6 +215,10 @@ static void ajustarWebView (UIView* v)
             w.scrollView.bounces = NO;
             w.scrollView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
             w.allowsLinkPreview = NO;
+            // escolher arquivo (veja gsEscolherArquivos no começo do arquivo)
+            if (id del = w.UIDelegate)
+                if (Method m = class_getInstanceMethod (object_getClass (del), @selector (webView:runOpenPanelWithParameters:initiatedByFrame:completionHandler:)))
+                    method_setImplementation (m, (IMP) gsEscolherArquivos);
         }
         ajustarWebView (s);
     }
@@ -471,6 +511,8 @@ public:
     void suspended() override                        { if (window != nullptr) window->content->segundoPlano (true); }
     void resumed() override                          { if (window != nullptr) window->content->segundoPlano (false); }
     void systemRequestedQuit() override              { quit(); }
+    // arquivo entregue pelo sistema fora da linha de comando (no iPad, "abrir no G-STUDIO" pelo app Arquivos ou AirDrop)
+    void abrir (const File& f) { if (window != nullptr) window->content->openDocument (f); else pending.add (f); }
 
 private:
     void openFiles (const String& cl)
@@ -487,5 +529,39 @@ private:
     Array<File> pending;
 };
 } // namespace gstudio
+
+#if JUCE_IOS
+// C5c: .gstudio aberto pelo app Arquivos, AirDrop ou "abrir em" no iPad. O JUCE usa cenas (UIScene) e a cena dele não trata
+// arquivos: aqui ela ganha esse pedaço (scene:openURLContexts: com o app aberto; com o app fechado o arquivo vem no
+// willConnectToSession). O arquivo é copiado para a pasta temporária do app e segue pelo mesmo caminho dos dois cliques no Finder.
+static void gsAbrirURLs (NSSet* contextos)
+{
+    for (UIOpenURLContext* c in contextos)
+    {
+        NSURL* url = c.URL; if (url == nil || ! url.isFileURL) continue;
+        const bool acesso = [url startAccessingSecurityScopedResource];
+        const File origem (String::fromUTF8 (url.path.UTF8String));
+        const auto copia = File::getSpecialLocation (File::tempDirectory).getChildFile ("abrir").getChildFile (origem.getFileName());
+        copia.getParentDirectory().createDirectory(); copia.deleteFile();
+        const bool ok = origem.copyFileTo (copia);
+        if (acesso) [url stopAccessingSecurityScopedResource];
+        if (ok) if (auto* app = dynamic_cast<gstudio::Application*> (JUCEApplication::getInstance())) app->abrir (copia);
+    }
+}
+static IMP gsConectarOriginal = nullptr;
+static void gsConectar (id self, SEL sel, UIScene* cena, UISceneSession* sessao, UISceneConnectionOptions* opcoes)
+{
+    if (gsConectarOriginal != nullptr) ((void (*) (id, SEL, UIScene*, UISceneSession*, UISceneConnectionOptions*)) gsConectarOriginal) (self, sel, cena, sessao, opcoes);
+    gsAbrirURLs (opcoes.URLContexts);
+}
+static void gsAbrirContextos (id, SEL, UIScene*, NSSet* contextos) { gsAbrirURLs (contextos); }
+static const bool gsArquivosInstalados = []
+{
+    Class c = NSClassFromString (@"JuceAppSceneDelegate"); if (c == nil) return false;
+    if (Method m = class_getInstanceMethod (c, @selector (scene:willConnectToSession:options:))) gsConectarOriginal = method_setImplementation (m, (IMP) gsConectar);
+    class_addMethod (c, @selector (scene:openURLContexts:), (IMP) gsAbrirContextos, "v@:@@");
+    return true;
+}();
+#endif
 
 START_JUCE_APPLICATION (gstudio::Application)
