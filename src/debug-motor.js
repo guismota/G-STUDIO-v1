@@ -46,7 +46,8 @@ const cmd=c=>B().emitEvent('gsEngine',Object.assign({ts:now()},c));
 async function teste(){
   const g=window.__gs,rep=o=>window.gsReport&&window.gsReport(o),ok={},st=()=>g.state();
   enterGenre('house');await espera(3500);
-  const serie=async(n,mk,depois,gap)=>{const a=[];for(let i=0;i<n;i++){const p=resposta(1500);mk();const e=await p;a.push(e);if(depois)depois();await espera(gap+Math.random()*40)}return {total:stat(a.map(e=>e&&e.total)),js_nativo:stat(a.map(e=>e&&e.js_nativo)),nativo_som:stat(a.map(e=>e&&e.nativo_som)),placa:a[0]&&+a[0].placa.toFixed(1),perdidas:a.filter(e=>!e).length}};
+  rep({tipo:'motor-comeca'}); // marcas de progresso: se o teste parar, o relatório mostra onde
+  const serie=async(n,mk,depois,gap)=>{const a=[];for(let i=0;i<n;i++){if(i%20===0)rep({tipo:'motor-progresso',n:i,de:n});const p=resposta(1500);mk();const e=await p;a.push(e);if(depois)depois();await espera(gap+Math.random()*40)}return {total:stat(a.map(e=>e&&e.total)),js_nativo:stat(a.map(e=>e&&e.js_nativo)),nativo_som:stat(a.map(e=>e&&e.nativo_som)),placa:a[0]&&+a[0].placa.toFixed(1),perdidas:a.filter(e=>!e).length}};
   // toque ao som: audição (som na hora) e pad com tudo parado (o som começa no toque)
   ok.audicao=await serie(60,()=>cmd({type:'drum.play',lane:'clap'}),null,1500);
   ok.pad=await serie(40,()=>cmd({type:'clip.tap',lane:'kick',slot:0}),()=>cmd2({type:'transport.stop'}),1600);
