@@ -78,7 +78,8 @@ if(GS_AUTOTESTE)
     COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/acidt-novo.mjs" hipnose > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/acidtechno.json"
     COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/techno-novo.mjs" tunel > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/techno.json"
     COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/solomun-novo.mjs" pista > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/solomun.json"
-    COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/afro-novo.mjs" brasa > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/afro.json")
+    COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/afro-novo.mjs" brasa > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/afro.json"
+    COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/dnb-novo.mjs" pesada > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/dnb.json")
 endif()
 add_custom_target(GStudioWeb ALL
   COMMAND ${CMAKE_COMMAND} -E rm -rf "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web"
