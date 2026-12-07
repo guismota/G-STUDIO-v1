@@ -113,7 +113,7 @@ public:
 private:
   struct Ins { bool used = false; Svf tl, tr, fl, fr; Sat s0, s1; float hold[2] {}, ph = 0; void coef(const Effects& e) { tl.set(e.dToneHz, .7f, e.sr); tr = tl; fl.set(e.fHz, e.fQ, e.sr); fr.set(e.fHz, e.fQ, e.sr); } };
   std::array<Ins, MAXL + 1> ins {}; Verb verb; Line dl, dr, el, er; Smooth dDt, eDt; std::array<Smooth, 3> ret; std::array<int64_t, 3> tail {}; std::array<bool, 3> run {};
-  float dFb = 0, eFb = 0, lfo = 0, wow = 0, fHz = 1000, fQ = .7f, dPre = 1, dToneHz = 6000; Svf dTone, dTone2, eHp, eHp2, eLp, eLp2; Sat dSat, eSat, eSat2;
+  float dFb = 0, eFb = 0, lfo = 0, wow = 0, fHz = 1000, fQ = .7f, dPre = 1, dToneHz = 6000; Svf dTone, dTone2, eHp, eHp2, eLp, eLp2; Sat dSat, dSat2, eSat, eSat2;
   float dlyBeats() const { static const float B[3] = { .75f, .5f, 1 }; const auto& s = st[F_DLY]; return s.xb > 0 ? s.xb : B[s.style]; }
   float echBeats() const { static const float B[6] = { .125f, .25f, .5f, .75f, 1, 2 }; return B[int(std::lround(st[F_ECH].p[P_BEAT] * 5))]; }
   // distorção: Drive arredonda, Fuzz corta torto, Crush reduz bits e amostras
@@ -126,7 +126,7 @@ private:
   }
   void delay(int i, float& L, float& R) {
     const auto& D = st[F_DLY]; float t = dDt.next(); if (D.style == 2) { wow += TAU * .7f / sr; if (wow > TAU) wow -= TAU; t *= 1 + .0025f * std::sin(wow); }
-    float a = dl.at(t), b = dr.at(t), g = ret[F_DLY].next(); dTone.run(a); dTone2.run(b); float fa = dTone.lp, fb = dTone2.lp; if (D.style == 2) { fa = dSat.run(fa * 1.2f) / 1.2f; fb = eSat2.run(fb * 1.2f) / 1.2f; }
+    float a = dl.at(t), b = dr.at(t), g = ret[F_DLY].next(); dTone.run(a); dTone2.run(b); float fa = dTone.lp, fb = dTone2.lp; if (D.style == 2) { fa = dSat.run(fa * 1.2f) / 1.2f; fb = dSat2.run(fb * 1.2f) / 1.2f; }
     if (D.style == 1) { dl.put(dL[i] * .5f + dR[i] * .5f + fb * dFb); dr.put(fa); L += a * g * .9f; R += fb * g * .9f; } // ping-pong: um lado de cada vez
     else { dl.put(dL[i] + fa * dFb); dr.put(dR[i] + fb * dFb); L += fa * g; R += fb * g; }
   }

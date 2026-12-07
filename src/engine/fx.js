@@ -1,4 +1,4 @@
-import { DLYST, ECHB, EL, ES, REVST, ctx, emit, ensureGain, laneOf, mix, softCurve } from '../app/all.js';
+import { DLYST, ECHB, EL, ES, REVST, ctx, emit, ensureGain, laneOf, mix } from '../app/all.js';
 // ---------- Efeitos (plugins) ----------
 // efeito ativo: ligado no botão ou segurado no X-Pad
 const fxActive=k=>FXE[k].on||FXE[k].xt;
@@ -55,10 +55,13 @@ function buildFxAudio(){
   buildDelayInner();updDly();
   buildEcho();
 }
+// filtros dentro da repetição do Delay e do Echo: Q de -3,1 dB (0,7, sem reforço no corte, igual ao motor em C++). Com o
+// Q padrão (1 dB) o filtro reforça perto do corte e, com o Feedback no máximo, cada volta saía mais forte e o som crescia sem fim
+const LOOPQ=-3.1;
 // echo de DJ: repetições no tempo que vão escurecendo
 function buildEcho(){
   const E=FXA.ech;
-  E.in=ctx.createGain();E.d=ctx.createDelay(4);E.hp=ctx.createBiquadFilter();E.hp.type='highpass';E.lp=ctx.createBiquadFilter();E.lp.type='lowpass';
+  E.in=ctx.createGain();E.d=ctx.createDelay(4);E.hp=ctx.createBiquadFilter();E.hp.type='highpass';E.lp=ctx.createBiquadFilter();E.lp.type='lowpass';E.hp.Q.value=LOOPQ;E.lp.Q.value=LOOPQ;
   E.sat=ctx.createWaveShaper();E.fb=ctx.createGain();E.fb.gain.value=0;E.out=ctx.createGain();E.ret=ctx.createGain();E.ret.gain.value=0;
   E.wob=ctx.createOscillator();E.wg=ctx.createGain();E.wg.gain.value=0;E.wob.frequency.value=.55;E.wob.connect(E.wg);E.wg.connect(E.d.delayTime);E.wob.start();
   E.sp=ctx.createConvolver();E.sp.buffer=makeIR(1.4,.3);E.spg=ctx.createGain();E.spg.gain.value=0;
@@ -88,11 +91,15 @@ function retGate(k,ret,lvl,off){
 }
 // projeto aberto ou desfazer: os rabos em andamento acabam na hora
 function tailReset(){Object.keys(TAIL).forEach(k=>{if(TAIL[k]){clearTimeout(TAIL[k]);TAIL[k]=null;emit({type:'fx.tail',fx:k,sec:0})}if(FXA[k])FXA[k].live=!!(FXE[k]&&fxActive(k))})}
+// saturação do Dub: tanh(2x)/2, que no volume baixo não muda nada (ganho 1). A softCurve(2) quase dobrava o som a cada
+// volta da repetição e o eco crescia sozinho até saturar (cerca de +14 dB); igual ao motor em C++ (fx.h, echo)
+let DUBC=null;
+function dubCurve(){if(DUBC)return DUBC;const n=1024,c=new Float32Array(n);for(let i=0;i<n;i++){const x=i/(n-1)*2-1;c[i]=Math.tanh(2*x)/2}return DUBC=c}
 function updEch(){
   const E=FXA.ech,F=FXE.ech;if(!ctx||!E.d)return;const t=ctx.currentTime,st=F.style;
   E.d.delayTime.setTargetAtTime(echTime(),t,.03);
   E.hp.frequency.setTargetAtTime(st===1?380:140,t,.02);E.lp.frequency.setTargetAtTime(st===1?2300:st===2?4200:6500,t,.02);
-  E.sat.curve=st===1?softCurve(2):null;E.wg.gain.setTargetAtTime(st===1?.0018:0,t,.05);E.spg.gain.setTargetAtTime(st===2?.6:0,t,.05);
+  E.sat.curve=st===1?dubCurve():null;E.wg.gain.setTargetAtTime(st===1?.0018:0,t,.05);E.spg.gain.setTargetAtTime(st===2?.6:0,t,.05);
   E.fb.gain.setTargetAtTime(Math.min(.93,F.p.fb*.97),t,.02);
   retGate('ech',E.ret,F.p.mix*1.25,.9);
 }
@@ -150,7 +157,7 @@ function buildDelayInner(){
   D.nodes.forEach(n=>{try{if(n.stop)n.stop()}catch(e){}try{n.disconnect()}catch(e){}});
   try{D.in.disconnect()}catch(e){}
   const add=n=>{N.push(n);return n};
-  const lp=add(ctx.createBiquadFilter());lp.type='lowpass';
+  const lp=add(ctx.createBiquadFilter());lp.type='lowpass';lp.Q.value=LOOPQ;
   const fb=add(ctx.createGain());fb.gain.value=0;
   if(st.pp){
     const dL=add(ctx.createDelay(2)),dR=add(ctx.createDelay(2)),pL=add(panNode(-.9)),pR=add(panNode(.9));
