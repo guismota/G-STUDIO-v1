@@ -1,6 +1,6 @@
 # Telas só do app de iPad
 
-Pasta do app de iPad (edição `ipad`). Começa vazia: enquanto uma tela não existir aqui, o app usa a comum, em `src/`.
+Pasta do app de iPad (edição `ipad`) e também do site (`web`), que segue o iPad. Começa vazia: enquanto uma tela não existir aqui, o app usa a comum, em `src/`.
 
 - `ui/<arquivo>.js`: substitui `src/ui/<arquivo>.js` só neste app. Copie o comum, mantenha os imports como estão
   (`'../app/all.js'`) e os mesmos nomes oferecidos (exports), e mude o que precisar.

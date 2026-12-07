@@ -16,9 +16,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-// edição do build -> pasta de telas. O site ('web') ainda não segue nenhum app: usa só as telas comuns
-// (pergunta aberta ao dono: o site segue o app de iPad?).
-export const APP_DA_EDICAO = { web: null, ipad: 'ipad', desktop: 'mac' };
+// edição do build -> pasta de telas. O site ('web', dos testadores) segue o app de iPad (decisão do dono, 2026-12-07):
+// uma tela só do iPad também vale no site; uma só do Mac, não. A ficha da edição (hasFeature) continua separada.
+export const APP_DA_EDICAO = { web: 'ipad', ipad: 'ipad', desktop: 'mac' };
 
 const SRC = path.resolve('src');
 const PERMITIDO = [/^ui\/[\w.-]+\.js$/, /^styles\/app\.css$/, /^html\/[\w-]+\.html$/, /^LEIA-ME\.md$/];
