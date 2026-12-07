@@ -1,0 +1,33 @@
+G-STUDIO, medicao do motor em silencio. Deixe esta tela aberta ate aparecer FIM.
+aparelho arm64, calor -
+abrir dados e amostras 0.02 s, preparar o motor 0.20 s
+custo sem a placa (14 linhas, loops 1 a 4): 2.9% 3.0% 2.3% 4.0%
+custo sem a placa por genero (14 linhas, loop 1): house 3.0% acid 2.9% acidtechno 2.6% afro 2.4% cumbia 2.8% deep 3.3% dnb 3.0% funk 2.4% solomun 3.2% techno 2.8% vice 3.1%
+64 vozes juntas: cordas 5.0% (64) coro 5.2% (64) piano 4.8% (64) stab 3.0% (64) pad 5.6% (64)
+abrir a placa de som 0.06 s
+minuto 1: blocos 20985, ATRASADOS 0, pior 11% do prazo, media 5.0%, memoria 33.9 MB, loops guardados 7, calor -
+genero acid (126 BPM, bateria A) aos 82 s, troca em 202 ms; ate aqui ATRASADOS 0, SILENCIOS 0, pior 11% do prazo
+minuto 2: blocos 41668, ATRASADOS 0, pior 11% do prazo, media 5.4%, memoria 33.8 MB, loops guardados 13, calor -
+genero acidtechno (138 BPM, bateria G) aos 165 s, troca em 193 ms; ate aqui ATRASADOS 0, SILENCIOS 0, pior 11% do prazo
+minuto 3: blocos 62355, ATRASADOS 0, pior 11% do prazo, media 5.5%, memoria 33.9 MB, loops guardados 20, calor -
+minuto 4: blocos 83100, ATRASADOS 0, pior 11% do prazo, media 5.5%, memoria 33.9 MB, loops guardados 25, calor -
+genero afro (120 BPM, bateria B) aos 246 s, troca em 194 ms; ate aqui ATRASADOS 0, SILENCIOS 0, pior 11% do prazo
+minuto 5: blocos 103778, ATRASADOS 0, pior 11% do prazo, media 5.4%, memoria 33.9 MB, loops guardados 28, calor -
+genero cumbia (102 BPM, bateria C) aos 328 s, troca em 198 ms; ate aqui ATRASADOS 0, SILENCIOS 0, pior 11% do prazo
+minuto 6: blocos 124459, ATRASADOS 0, pior 11% do prazo, media 5.3%, memoria 33.8 MB, loops guardados 32, calor -
+genero deep (120 BPM, bateria B) aos 409 s, troca em 184 ms; ate aqui ATRASADOS 0, SILENCIOS 0, pior 11% do prazo
+minuto 7: blocos 145137, ATRASADOS 0, pior 11% do prazo, media 5.2%, memoria 33.9 MB, loops guardados 37, calor -
+minuto 8: blocos 165880, ATRASADOS 0, pior 11% do prazo, media 5.2%, memoria 33.8 MB, loops guardados 41, calor -
+genero dnb (174 BPM, bateria G) aos 492 s, troca em 190 ms; ate aqui ATRASADOS 0, SILENCIOS 0, pior 11% do prazo
+minuto 9: blocos 186562, ATRASADOS 0, pior 11% do prazo, media 5.1%, memoria 33.9 MB, loops guardados 46, calor -
+genero funk (130 BPM, bateria H) aos 573 s, troca em 195 ms; ate aqui ATRASADOS 0, SILENCIOS 0, pior 11% do prazo
+minuto 10: blocos 207249, ATRASADOS 0, pior 11% do prazo, media 5.0%, memoria 33.9 MB, loops guardados 47, calor -
+genero solomun (124 BPM, bateria E) aos 655 s, troca em 194 ms; ate aqui ATRASADOS 0, SILENCIOS 0, pior 11% do prazo
+minuto 11: blocos 227935, ATRASADOS 0, pior 11% do prazo, media 5.1%, memoria 32.8 MB, loops guardados 48, calor -
+minuto 12: blocos 248682, ATRASADOS 0, pior 11% do prazo, media 5.1%, memoria 32.8 MB, loops guardados 47, calor -
+genero techno (132 BPM, bateria G) aos 737 s, troca em 198 ms; ate aqui ATRASADOS 0, SILENCIOS 0, pior 11% do prazo
+minuto 13: blocos 269365, ATRASADOS 0, pior 11% do prazo, media 5.2%, memoria 32.8 MB, loops guardados 48, calor -
+genero vice (128 BPM, bateria A) aos 819 s, troca em 188 ms; ate aqui ATRASADOS 0, SILENCIOS 0, pior 11% do prazo
+minuto 14: blocos 290053, ATRASADOS 0, pior 11% do prazo, media 5.2%, memoria 32.8 MB, loops guardados 51, calor -
+bloco pedido 128, usado 128 (JBL Quantum 360, 44100 Hz, saida informada 152.2 ms), 900 s: som pedido pela placa 898.1 s (tem que ser igual ao tempo), maior intervalo 3 ms, blocos 309420, ATRASADOS 0, acima de metade do prazo 0, falhas do sistema 0, SILENCIOS 0, perdidos 0, media 5.2%, pior bloco 11% do prazo, memoria 34.0 a 32.8 MB, calor -, trocas de genero 10 (a mais lenta 202 ms)
+FIM
