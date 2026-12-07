@@ -1,5 +1,5 @@
 import { LATE } from '../app/late.js';
-import { $, CC0, GENRES, LANECAT, LIBM, NOVO, NOVO_STY, NV, STYLES, TYPES, XCATN, XS, buildSession, engine, fmtNum, guessHit, nm, novoLane, novoLoadDraft, openNovoSession, playing, previewPlay, refreshPads, saveNovo, saveUser, screen, sortByKind, stopPreview, syncLanes, tr, undoReset, userPats, xRender, xToast } from '../app/all.js';
+import { $, CC0, GENRES, LANECAT, LIBM, LIMITE_LINHAS, NOVO, NOVO_STY, NV, STYLES, TYPES, XCATN, XS, buildSession, engine, fmtNum, guessHit, linhasCheias, nm, novoLane, novoLoadDraft, openNovoSession, playing, previewPlay, refreshPads, saveNovo, saveUser, screen, sortByKind, stopPreview, syncLanes, tr, undoReset, userPats, xRender, xToast } from '../app/all.js';
 // ---------- IndexedDB ----------
 var IDBP=null;
 function idb(){if(IDBP)return IDBP;IDBP=new Promise((res,rej)=>{try{const r=indexedDB.open('gstudio',1);r.onupgradeneeded=()=>{r.result.createObjectStore('files')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});return IDBP}
@@ -103,6 +103,7 @@ engine.on('sample.auditionEnded',e=>{if(XS.aud&&XS.aud.token===e.token)xStopAud(
 
 // ---------- adicionar à página em branco ----------
 function novoAdd(it){
+  if(linhasCheias()){xToast(tr('free.full',{n:LIMITE_LINHAS}));return}
   NV.n++;const key=(NV.ctx&&NV.ctx!=='draft'?NV.ctx+'_x':'n')+NV.n;
   let o;
   if(it.kind==='inst')o={key,type:it.t,name:it.name+' · '+genreName(it.g).replace(' House','').replace('Acid Techno','Acid T.'),src:it.g};

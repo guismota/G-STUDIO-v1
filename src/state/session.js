@@ -1,4 +1,4 @@
-import { late } from '../app/late.js';
+import { LATE, late } from '../app/late.js';
 import { DEF_SCENES, LANE_T, NOVO, NV, STYLES, engine, nm, novoPat, saveNovo } from '../app/all.js';
 late({get HW(){return HW},set HW(v){HW=v},get SW(){return SW},set SW(v){SW=v},get cols(){return cols},set cols(v){cols=v},get draft(){return draft},set draft(v){draft=v},get editMode(){return editMode},set editMode(v){editMode=v},get editing(){return editing},set editing(v){editing=v},get freeN(){return freeN},set freeN(v){freeN=v},get saveFree(){return saveFree},set saveFree(v){saveFree=v},get saveScenes(){return saveScenes},set saveScenes(v){saveScenes=v},get saveUser(){return saveUser},set saveUser(v){saveUser=v},get sceneOn(){return sceneOn},set sceneOn(v){sceneOn=v},get scenes(){return scenes},set scenes(v){scenes=v},get screen(){return screen},set screen(v){screen=v},get style(){return style},set style(v){style=v},get userVer(){return userVer},set userVer(v){userVer=v}});
 let style='house';
@@ -48,6 +48,9 @@ function patDefs(){const u=Object.assign({},userPats);ALL().forEach(l=>{if(l.upa
 // avisa o motor de tudo sobre as linhas: quem muda a lista, o tom, o volume de várias de uma vez etc. chama isto no fim
 function syncLanes(){engine.send({type:'lanes.sync',lanes:laneDefs()});engine.send({type:'patterns.set',user:patDefs()});engine.send({type:'lanes.view',screen,lanes:cols.map(c=>c.key)})}
 const ALL=()=>MAIN.concat(FREE,(typeof NOVO!=='undefined'&&NOVO)||[]);
+// no app de Mac (motor em C++), a Livre e o Criar novo dividem 50 linhas do motor: a 51ª não entra (ficaria muda)
+const LIMITE_LINHAS=50;
+const linhasCheias=()=>!!LATE.motorNativo&&FREE.length+((typeof NOVO!=='undefined'&&NOVO)||[]).length>=LIMITE_LINHAS;
 let screen='main',cols=MAIN;
 function sortByKind(a){const d=a.filter(l=>l.kind==='drum'),n=a.filter(l=>l.kind!=='drum');a.length=0;a.push(...d,...n)}
 
@@ -102,4 +105,4 @@ loadScenes();
 let scenes=SC.main,sceneOn=-1,editMode=false,editing=-1,draft={};
 function saveScenes(){try{localStorage.setItem('gstudio_scenes',JSON.stringify(SC))}catch(e){}if(typeof NV!=='undefined'&&NV&&screen==='novo')saveNovo()}
 
-export { ALL, FREE, HW, LAY, MAIN, SC, SW, TYPES, cols, draft, editMode, editing, freeN, getPat, laneDef, laneDefs, makeLane, patDefs, saveFree, saveLay, saveScenes, saveUser, sceneOn, scenes, screen, sortByKind, style, syncLanes, userPats, userVer };
+export { ALL, FREE, HW, LAY, LIMITE_LINHAS, MAIN, SC, SW, TYPES, cols, draft, editMode, editing, freeN, getPat, laneDef, laneDefs, linhasCheias, makeLane, patDefs, saveFree, saveLay, saveScenes, saveUser, sceneOn, scenes, screen, sortByKind, style, syncLanes, userPats, userVer };

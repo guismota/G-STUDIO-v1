@@ -177,7 +177,7 @@ private:
                      .withBackend (WebBrowserComponent::Options::Backend::defaultBackend)
                      .withNativeIntegrationEnabled()
                      .withKeepPageLoadedWhenBrowserIsHidden()
-                     .withResourceProvider ([] (const String& url) { return provide (url); })
+                     .withResourceProvider ([this] (const String& url) { return url.contains ("gsarq/") ? doMotor (url) : provide (url); })
                      .withEventListener ("gsSaveFile", [this] (const var& v) { saveFile (v); })
                      .withEventListener ("gsMidiHello", [this] (const var&) { sendMidiDevices(); })
                      .withEventListener ("gsFileHello", [this] (const var&) { pageReady = true; sendPendingFile(); })
@@ -194,6 +194,14 @@ private:
         return o;
     }
 
+    // arquivo entregue pelo motor (gravação, microfone): a página busca em gsarq/<n>, sem passar por base64
+    std::optional<WebBrowserComponent::Resource> doMotor (const String& url)
+    {
+        if (motor == nullptr) return std::nullopt;
+        auto a = motor->arquivo (url.upToFirstOccurrenceOf ("?", false, false)); if (! a) return std::nullopt;
+        WebBrowserComponent::Resource r; r.data.resize (a->first.getSize()); std::memcpy (r.data.data(), a->first.getData(), a->first.getSize()); r.mimeType = a->second; return r;
+    }
+
     // salvar arquivo (backup, gravação): a página manda {id, name, mime, data em base64}; abre a janela "Salvar"
     // do sistema e responde {id, ok} pelo evento gsSaveFileDone (src/platform/native.js)
     void saveFile (const var& v)
@@ -203,13 +211,14 @@ private:
         Base64::convertFromBase64 (*bytes, v.getProperty ("data", "").toString());
         Base64::convertFromBase64 (*icon, v.getProperty ("icon", "").toString()); // prévia do projeto .gstudio (1.7.10)
         const auto name = File::createLegalFileName (v.getProperty ("name", "G-STUDIO").toString());
+        const auto src = v.getProperty ("arquivo", "").toString() == "rec" && motor != nullptr ? motor->gravacao() : File(); // a gravação já está no disco
 
         chooser = std::make_unique<FileChooser> ("Salvar", File::getSpecialLocation (File::userHomeDirectory).getChildFile ("Downloads").getChildFile (name));
         chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::canSelectFiles | FileBrowserComponent::warnAboutOverwriting,
-                              [this, id, bytes, icon] (const FileChooser& fc)
+                              [this, id, bytes, icon, src] (const FileChooser& fc)
                               {
                                   const auto f = fc.getResult();
-                                  const bool ok = f != File() && f.replaceWithData (bytes->getData(), bytes->getDataSize());
+                                  const bool ok = f != File() && (src != File() ? src.existsAsFile() && src.copyFileTo (f) : f.replaceWithData (bytes->getData(), bytes->getDataSize()));
                                  #if JUCE_MAC
                                   if (ok && icon->getDataSize() > 0)
                                       setFileIcon (f, icon->getData(), icon->getDataSize()); // o ícone do arquivo no Finder vira a prévia

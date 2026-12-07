@@ -90,6 +90,21 @@ struct App : JUCEApplication, Timer
           e.prepare(gs::kit(e.kitId), 48000); for (int l = 0; l < gs::MAXL; ++l) e.push({ gs::Cmd::SetClip, l, (l / gs::NLANES) % 4 }); e.push({ gs::Cmd::Play }); e.process(a.data(), b.data(), 128);
           double t = cpuS(); for (int i = 0; i < 3000; ++i) e.process(a.data(), b.data(), 128); say("64 linhas juntas (14 do genero e 50 novas), sem a placa: " + String(100 * (cpuS() - t) / 8., 1) + "% (perdidos " + String((int) e.dropped.load()) + ")");
           for (int sl = gs::NLANES; sl < gs::MAXL; ++sl) e.push({ gs::Cmd::Lane, sl, -1 }); e.push({ gs::Cmd::Stop }); e.process(a.data(), b.data(), 128); while (auto* p = e.takeOld()) for (auto it = owned.begin(); it != owned.end(); ++it) if (it->get() == p) { owned.erase(it); break; } }
+        if (gens.size() > 1) { // C4c: 50 linhas trazidas de outros gêneros (bateria, pratos, timbres e volumes de cada um), com as 14 do gênero, todas tocando
+          std::vector<gs::Json> js; for (auto& g : gens) js.push_back(gs::Json::parse(g.loadFileAsString().toStdString()));
+          e.load(js[0]); e.prepare(gs::kit(e.kitId), 48000); std::vector<std::unique_ptr<gs::Snd>> snds;
+          for (int sl = gs::NLANES; sl < gs::MAXL; ++sl) {
+            const int n = sl - gs::NLANES, t = n % gs::NLANES; const auto& j = js[size_t(1 + (n / gs::NLANES + n) % (js.size() - 1))]; const auto& S = j["style"];
+            const int kid = std::max(0, std::min(gs::NKITS - 1, int(j["kit"].num(4)))); const auto& K = gs::kit(kid);
+            auto sn = std::make_unique<gs::Snd>(); sn->kit = e.drums.kitSnd(kid); sn->tom = S["snd"]["tom"]["smp"].num() != 0 ? 1 : 0;
+            for (int q = 0; q < gs::NLANES; ++q) { const float m = gs::db(float(j["mix"][gs::laneName(q)].num(0))); sn->g[size_t(q)] = q < gs::NDRUM ? (q == gs::PERC ? 1 : gs::db(K.trim[size_t(q)])) * m : m; }
+            e.reserveLane(sl, t); e.push({ gs::Cmd::Lane, sl, t }); e.push({ gs::Cmd::Snd, sl, 0, 0, 0, nullptr, 0, nullptr, sn.get() }); snds.push_back(std::move(sn));
+            const auto& L = S["p"][gs::laneName(t)].a; for (size_t i = 0; i < std::min<size_t>(4, L.size()); ++i) { owned.push_back(std::make_unique<gs::Pattern>(e.parseWith(L[i], t, S))); e.push({ gs::Cmd::Pat, sl, int(i), 0, 0, owned.back().get() }); } }
+          for (int l = 0; l < gs::MAXL; ++l) e.push({ gs::Cmd::SetClip, l, (l / gs::NLANES) % 4 }); e.push({ gs::Cmd::Play }); e.process(a.data(), b.data(), 128);
+          double t = cpuS(); for (int i = 0; i < 3000; ++i) e.process(a.data(), b.data(), 128); say("64 linhas juntas (14 do genero e 50 de outros generos), sem a placa: " + String(100 * (cpuS() - t) / 8., 1) + "% (perdidos " + String((int) e.dropped.load()) + ")");
+          for (int sl = gs::NLANES; sl < gs::MAXL; ++sl) { e.push({ gs::Cmd::Snd, sl, 0, 0, 0, nullptr, 0, nullptr, nullptr }); e.push({ gs::Cmd::Lane, sl, -1 }); } e.push({ gs::Cmd::Stop }); e.process(a.data(), b.data(), 128);
+          while (auto* p = e.takeOld()) for (auto it = owned.begin(); it != owned.end(); ++it) if (it->get() == p) { owned.erase(it); break; }
+          e.load(js[0]); gi = 0; }
         o = "64 vozes juntas:"; const std::pair<int, const char*> Z[] = { { gs::S_STR, "cordas" }, { gs::S_CHOIR, "coro" }, { gs::S_PIANO, "piano" }, { gs::S_SUPER, "stab" }, { gs::S_JUNO, "pad" } };
         for (auto& z : Z) { e.prepare(gs::kit(e.kitId), 48000); const int ln = z.first == gs::S_STR || z.first == gs::S_CHOIR || z.first == gs::S_JUNO ? gs::PAD : gs::CHORD; for (int i = 0; i < 64; ++i) e.push({ gs::Cmd::HitNow, ln, z.first, 48.f + float(i % 24) }); e.process(a.data(), b.data(), 128); int nv = e.syn.voices(); double t = cpuS(); for (int i = 0; i < 150; ++i) e.process(a.data(), b.data(), 128); o << " " << z.second << " " << String(100 * (cpuS() - t) / .4, 1) << "% (" << nv << ")"; }
         say(o);

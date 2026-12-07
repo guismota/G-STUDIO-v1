@@ -1,7 +1,8 @@
 import { LATE } from '../app/late.js';
-import { $, FREE, FX, FXKEYS, MAIN, NOVO, SC, TYPES, buildSession, cols, engine, flash, freeN, fxSyncAll, makeLane, playing, refreshSlots, saveFree, saveFx, saveNovo, saveScenes, saveUser, screen, sortByKind, syncLanes, tr, userPats } from '../app/all.js';
+import { $, FREE, FX, FXKEYS, LIMITE_LINHAS, MAIN, NOVO, SC, TYPES, buildSession, cols, engine, flash, freeN, fxSyncAll, linhasCheias, makeLane, playing, refreshSlots, saveFree, saveFx, saveNovo, saveScenes, saveUser, screen, sortByKind, syncLanes, tr, userPats } from '../app/all.js';
 // ---------- Tela livre ----------
 function addLane(type){
+  if(linhasCheias()){flash(tr('free.full',{n:LIMITE_LINHAS}),true);return}
   LATE.freeN++;const same=FREE.filter(l=>l.type===type).length;
   const l=makeLane(type,'f'+freeN,TYPES[type].name+(same?' '+(same+1):''));
   FREE.push(l);sortByKind(FREE);userPats[l.key]=[null,null,null,null];

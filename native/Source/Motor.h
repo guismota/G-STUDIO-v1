@@ -16,6 +16,9 @@
 #include "../engine/src/engine.h"
 #include <chrono>
 #include <set>
+#include <map>
+#include <mutex>
+#include <optional>
 #include <mach/mach.h>
 #if JUCE_MAC
  #include <CoreAudio/CoreAudio.h>
@@ -44,6 +47,7 @@ public:
     juce::String start()
     {
         if (on) return {};
+        sonsNoDisco(); // a página fica sabendo quais sons do usuário já estão no disco (não precisam vir de novo)
         eng.load (gs::Json::parse (dir.getChildFile ("motor/house.json").loadFileAsString().toStdString())); genre = "house"; swingG = eng.swing;
         for (auto n : { "clap909", "palma", "hat_c", "hat_o", "ride", "crash", "letsgo", "conga_hi", "conga_mid", "conga_lo", "bongo_hi", "bongo_lo", "logdrum" })
         {
@@ -231,21 +235,55 @@ private:
         if (! recOn) return; recW = nullptr; juce::Thread::sleep (30); recWriter.reset(); recOn = false; const bool counting = recCount > 0; recCount = 0;
         if (cancel || counting) { recFile.deleteFile(); recState (false, 0, 0); notice ("rec.cancelled"); return; }
         recState (false, 0, 0); juce::MemoryBlock mb; recFile.loadFileAsData (mb); const double secs = (double) recLen.load() / sr;
-        auto* f = obj ("motor.arquivo"); f->setProperty ("id", "rec:wav"); f->setProperty ("mime", "audio/wav"); f->setProperty ("data", mb.getSize() > 44 ? juce::Base64::toBase64 (mb.getData(), mb.getSize()) : juce::String()); send1 (f);
-        auto* o = obj ("rec.done"); o->setProperty ("seconds", secs); o->setProperty ("mime", "audio/wav"); if (mb.getSize() > 44) { auto* w = new juce::DynamicObject(); w->setProperty ("id", "rec:wav"); w->setProperty ("size", (juce::int64) mb.getSize()); o->setProperty ("wav", juce::var (w)); } else o->setProperty ("wav", juce::var()); o->setProperty ("m4a", juce::var()); send1 (o);
+        auto* f = obj ("motor.arquivo"); f->setProperty ("id", "rec:wav"); f->setProperty ("mime", "audio/wav"); const auto tam = (juce::int64) mb.getSize(); if (tam > 44) f->setProperty ("url", entrega (std::move (mb), "audio/wav")); else f->setProperty ("data", juce::String()); send1 (f);
+        auto* o = obj ("rec.done"); o->setProperty ("seconds", secs); o->setProperty ("mime", "audio/wav"); if (tam > 44) { auto* w = new juce::DynamicObject(); w->setProperty ("id", "rec:wav"); w->setProperty ("size", tam); o->setProperty ("wav", juce::var (w)); } else o->setProperty ("wav", juce::var()); o->setProperty ("m4a", juce::var()); send1 (o);
     }
     // ---- sons do usuário: o arquivo chega das telas (gsEngineFile) e é aberto aqui; os do app já estão no motor ----
     std::map<juce::String, std::unique_ptr<gs::Audio>> samples;
 public:
     void file (const juce::var& v)
     {
-        const auto id = v.getProperty ("id", "").toString(); juce::MemoryOutputStream mo; if (id.isEmpty() || ! juce::Base64::convertFromBase64 (mo, v.getProperty ("data", "").toString())) return;
+        const auto lim = v.getProperty ("limpar", {}); if (const auto* fora = lim.getArray()) { for (auto& x : *fora) apaga (x.toString()); return; } // sons apagados nas telas
+        const auto id = v.getProperty ("id", "").toString(); juce::MemoryOutputStream mo; if (id.isEmpty()) return;
+        const auto sig = v.getProperty ("sig", "").toString().retainCharacters ("0123456789abcdefghijklmnopqrstuvwxyz-");
+        if ((bool) v.getProperty ("disco", false))
+        {
+            juce::MemoryBlock mb; if (sig.isEmpty() || ! sonsDir().getChildFile (nomeSom (id, sig)).loadFileAsData (mb) || mb.isEmpty()) { auto* o = obj ("motor.semArquivo"); o->setProperty ("id", id); send1 (o); return; } // a página manda de novo
+            mo.write (mb.getData(), mb.getSize());
+        }
+        else { if (! juce::Base64::convertFromBase64 (mo, v.getProperty ("data", "").toString())) return; if (sig.isNotEmpty()) guarda (id, sig, mo.getMemoryBlock()); }
         juce::AudioFormatManager fm; fm.registerBasicFormats(); std::unique_ptr<juce::AudioFormatReader> rd (fm.createReaderFor (std::make_unique<juce::MemoryInputStream> (mo.getMemoryBlock(), true)));
         if (! rd || rd->lengthInSamples <= 0 || rd->lengthInSamples > (juce::int64) rd->sampleRate * 600) return;
         auto a = std::make_unique<gs::Audio>(); const int n = (int) rd->lengthInSamples; juce::AudioBuffer<float> b ((int) std::max (1u, std::min (2u, rd->numChannels)), n); rd->read (&b, 0, n, 0, true, true);
         a->sr = rd->sampleRate; a->L.assign (b.getReadPointer (0), b.getReadPointer (0) + n); a->R.assign (b.getReadPointer (b.getNumChannels() - 1), b.getReadPointer (b.getNumChannels() - 1) + n); keep (id, std::move (a)); smpSync (id);
     }
+    juce::File gravacao() const { return recFile; } // a última gravação (salvar copia daqui)
+    // arquivos que o motor entrega às telas (gravação, microfone): a página busca em gsarq/<n> (Main.cpp), sem base64; cada um sai uma vez
+    std::optional<std::pair<juce::MemoryBlock, juce::String>> arquivo (const juce::String& path)
+    {
+        const std::lock_guard<std::mutex> g (arqMx); auto it = arq.find (path.fromFirstOccurrenceOf ("gsarq/", false, false).getIntValue()); if (it == arq.end()) return std::nullopt;
+        auto r = std::move (it->second); arq.erase (it); return r;
+    }
 private:
+    std::mutex arqMx; std::map<int, std::pair<juce::MemoryBlock, juce::String>> arq; int arqN = 0;
+    juce::String entrega (juce::MemoryBlock mb, const juce::String& mime) { const std::lock_guard<std::mutex> g (arqMx); arq[++arqN] = { std::move (mb), mime }; while (arq.size() > 4) arq.erase (arq.begin()); return "gsarq/" + juce::String (arqN); }
+    // sons do usuário guardados no disco (~/Library/Application Support/<app>/sons): cada som passa pela ponte só uma vez.
+    // Nome: o id em hexadecimal, a assinatura do conteúdo (tamanho e resumo, feita pelas telas) e .som
+    static juce::File sonsDir() { auto d = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("Application Support").getChildFile (JUCE_APPLICATION_NAME_STRING).getChildFile ("sons"); d.createDirectory(); return d; }
+    static juce::String hexId (const juce::String& id) { return juce::String::toHexString (id.toRawUTF8(), (int) id.getNumBytesAsUTF8(), 0); }
+    static juce::String nomeSom (const juce::String& id, const juce::String& sig) { return hexId (id) + "." + sig + ".som"; }
+    static void apaga (const juce::String& id) { for (const auto& f : sonsDir().findChildFiles (juce::File::findFiles, false, hexId (id) + ".*.som")) f.deleteFile(); }
+    static void guarda (const juce::String& id, const juce::String& sig, const juce::MemoryBlock& mb) { if (mb.getSize() == 0) return; apaga (id); sonsDir().getChildFile (nomeSom (id, sig)).replaceWithData (mb.getData(), mb.getSize()); }
+    void sonsNoDisco()
+    {
+        auto* m = new juce::DynamicObject();
+        for (const auto& f : sonsDir().findChildFiles (juce::File::findFiles, false, "*.som"))
+        {
+            const auto n = f.getFileNameWithoutExtension(); juce::MemoryBlock h; h.loadFromHexString (n.upToFirstOccurrenceOf (".", false, false));
+            const auto id = h.toString(); if (id.isNotEmpty()) m->setProperty (id, n.fromFirstOccurrenceOf (".", false, false));
+        }
+        auto* o = obj ("motor.sons"); o->setProperty ("sons", juce::var (m)); send1 (o);
+    }
     const gs::Audio* buffer (const juce::String& id) { if (id.startsWith ("c:")) return eng.smp.get (id.substring (2).toRawUTF8()); auto it = samples.find (id); return it != samples.end() ? it->second.get() : nullptr; }
     const gs::Audio* audBuf = nullptr; juce::String audTok; int audSeen = 0, audSkip = 0;
     void audition (const gs::Audio* a, bool loop, const juce::String& tok)
@@ -285,7 +323,7 @@ private:
     void micSave (const juce::String& id, const juce::String& tok)
     {
         if (! micAudio || micWav.getSize() < 44) { auto* o = obj ("mic.saved"); o->setProperty ("token", tok); o->setProperty ("ok", false); send1 (o); return; }
-        auto* f = obj ("motor.arquivo"); f->setProperty ("id", id); f->setProperty ("guardar", true); f->setProperty ("token", tok); f->setProperty ("duration", (double) micAudio->size() / sr); f->setProperty ("data", juce::Base64::toBase64 (micWav.getData(), micWav.getSize())); send1 (f);
+        auto* f = obj ("motor.arquivo"); f->setProperty ("id", id); f->setProperty ("guardar", true); f->setProperty ("token", tok); f->setProperty ("duration", (double) micAudio->size() / sr); f->setProperty ("url", entrega (micWav, "audio/wav")); send1 (f);
         keep (id, std::move (micAudio)); smpSync (id);
     }
     // ---- prévia do House na tela inicial: o roteiro (o que toca em cada compasso) e um golpe final ----

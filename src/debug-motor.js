@@ -4,7 +4,7 @@
 // motor antigo só aqui, para comparar; fica guardada e recarrega a página.
 // Som (C2a): a chave Som liga a saída do motor novo no app de teste; desligada por padrão e sempre desligada nos testes
 // automáticos (o motor antigo fica calado sempre que o novo está ligado).
-import { ES, FREE, FX, IS_NATIVE, bkClose, restore, snapshot, tr, MAIN, NOVO, STYLES, TYPES, emit, engine, enterGenre, enterUgen, fxSend, fxSyncAll, novoLoadDraft, openPicker, refreshSlots, removeLane, setScreen, setStyle, syncLanes, ugenList, ugenPreview } from './app/all.js';
+import { ARQ_NATIVO, ES, FREE, FX, IS_NATIVE, LIMITE_LINHAS, linhasCheias, bkClose, restore, snapshot, tr, MAIN, NOVO, STYLES, TYPES, emit, engine, enterGenre, enterUgen, fxSend, fxSyncAll, novoLoadDraft, openPicker, refreshSlots, removeLane, setScreen, setStyle, syncLanes, ugenList, ugenPreview } from './app/all.js';
 import { LATE } from './app/late.js';
 import { MN as M, iniciarMotorNativo } from './platform/motor-nativo.js'; // a ligação com o motor em C++ é a do app (C4d)
 const KEY='gs_teste_motor',SOM='gs_teste_som',B=()=>window.__JUCE__.backend;
@@ -71,6 +71,11 @@ async function teste(){
   engine.send({type:'clips.set',lanes:{kick:0,hat:0}});engine.send({type:'rec.start'});await espera(5200);engine.send({type:'rec.stop'});await espera(2500);engine.send({type:'transport.stop'});
   const wav=engine.file('rec:wav');c4.contagem=rs.join(',');c4.gravou=!!(done&&done.wav&&wav&&wav.size>48000);c4.segundos=done&&+done.seconds.toFixed(2);
   if(wav){await ES.files.put('u:teste-motor',await wav.arrayBuffer());const tk='t'+Date.now();const ld=await new Promise(r=>{const off=engine.on('sample.loaded',e=>{if(e.token===tk){off();r(e)}});engine.send({type:'sample.load',id:'u:teste-motor',token:tk});setTimeout(()=>r(null),5000)});c4.somImportado=!!(ld&&ld.ok&&Math.abs(ld.duration-done.seconds)<.2)}
+  // sons do usuário por arquivo: a gravação veio por endereço (sem base64); o som foi em base64 uma vez e, esquecido, volta da cópia do disco
+  c4.gravouPorEndereco=M.porEndereco>0&&ARQ_NATIVO.get(wav)==='rec';c4.somEmBase64=M.base64>0;
+  if(wav){engine.send({type:'sample.forget',id:'u:teste-motor'});M.sent.delete('u:teste-motor');await espera(200);const d0=M.doDisco,tk2='t2'+Date.now();
+    const ld2=await new Promise(r=>{const off=engine.on('sample.loaded',e=>{if(e.token===tk2){off();r(e)}});engine.send({type:'sample.load',id:'u:teste-motor',token:tk2});setTimeout(()=>r(null),5000)});
+    c4.somDoDisco=M.doDisco===d0+1&&!!(ld2&&ld2.ok&&Math.abs(ld2.duration-done.seconds)<.2)}
   const fim=await new Promise(r=>{const off=engine.on('sample.auditionEnded',e=>{if(e.token==='a1'){off();r(true)}});engine.send({type:'sample.audition',id:'c:conga_hi',kind:'one',token:'a1'});setTimeout(()=>r(false),3000)});c4.audicaoTermina=fim;
   om=0;engine.send({type:'sample.audition',id:'u:teste-motor',kind:'loop',token:'a2'});await espera(800);c4.audicaoUsuario=om>.01;engine.send({type:'sample.stopAudition'});await espera(300);om=0;await espera(500);c4.audicaoPara=om<.01;
   engine.send({type:'sample.forget',id:'u:teste-motor'});await ES.files.put('u:teste-motor',new ArrayBuffer(0));
@@ -107,6 +112,9 @@ async function teste(){
   engine.send({type:'transport.stop'});await espera(500);enterGenre('house');await espera(2500);setScreen('main');await espera(500);
   zp();engine.send({type:'clips.set',lanes:{kick:0,bass:0}});engine.send({type:'transport.play'});await espera(2500);c6.principalVolta=st().screen==='main'&&soa(['kick','bass'])&&cala(NK);
   engine.send({type:'transport.stop'});await espera(400);
+  // limite: a Livre e o Criar novo juntos ficam em 50 linhas; a 51ª não entra e todas as 50 estão no motor
+  openPicker();const bk=document.querySelectorAll('#pkGrid button')[tipos.indexOf('kick')];let gir=0;while(!linhasCheias()&&gir++<60)bk.click();const n50=FREE.length+NOVO.length;bk.click();bk.click();
+  document.querySelector('#pkDone').click();await espera(800);rr=await rel();c6.limite50=n50===LIMITE_LINHAS&&FREE.length+NOVO.length===LIMITE_LINHAS&&rr.linhas_livres===LIMITE_LINHAS;c6.limiteConta=[n50,FREE.length+NOVO.length,rr.linhas_livres].join('/');
   FREE.filter(l=>!ant.has(l.key)).forEach(l=>removeLane(l));syncLanes();await espera(800);rr=await rel();c6.limpou=rr.linhas_livres===r0.linhas_livres&&FREE.every(l=>ant.has(l.key));c6.loopsGuardados=[r0.loops_guardados,rr.loops_guardados].join('>');
   offP();rep({tipo:'motor-c4b',...c6});
   // C4c: Criar novo e gênero do usuário no motor novo, com um gênero do usuário de teste (o rascunho e os gêneros do dono não mudam)

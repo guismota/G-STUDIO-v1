@@ -49,6 +49,7 @@ const TX_SESSION={
  'free.picker':{pt:'Quem entra na festa?',en:'Who joins the party?'},
  'free.count1':{pt:'1 instrumento',en:'1 instrument'},
  'free.countN':{pt:'{n} instrumentos',en:'{n} instruments'},
+ 'free.full':{pt:'Limite de {n} instrumentos (Livre e Criar novo juntos)',en:'Limit of {n} instruments (Free and Create new together)'},
  'free.joined':{pt:'{name} entrou na festa',en:'{name} joined the party'},
  'free.left':{pt:'{name} saiu da pista',en:'{name} left the floor'},
  // cenas
