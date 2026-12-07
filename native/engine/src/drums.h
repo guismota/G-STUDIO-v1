@@ -5,6 +5,7 @@
 #include "kits.h"
 #include "wav.h"
 #include <map>
+#include <memory>
 #include <string>
 namespace gs {
 struct Samples { std::map<std::string, Audio> m; const Audio* get(const char* n) const { auto i = m.find(n); return i == m.end() || !i->second.size() ? nullptr : &i->second; } };
@@ -41,6 +42,8 @@ struct Reader { // toca um trecho gravado em qualquer velocidade
   void start(const Audio* x, float rate, float sr, double at = 0) { a = x; p = at; r = x ? rate * x->sr / sr : 1; }
   void next(float& l, float& q) { if (done()) { l = q = 0; return; } size_t i = size_t(p); float f = float(p - double(i)); l = a->L[i] + f * (a->L[i + 1] - a->L[i]); q = a->R[i] + f * (a->R[i + 1] - a->R[i]); p += r; }
 };
+// a bateria de outro gênero (Criar novo: linha trazida de outro gênero), com os seus pratos calculados uma vez
+struct KitSnd { Kit k; Metal hat, ride, jing; void make(const Kit& kk, float sr) { k = kk; hat.make(sr, 1.1f, k.hat.fc, k.hat.bw, k.hat.tHi, k.hat.noise, k.hat.width, 300, 0x1234u + uint32_t(k.id[0])); ride.make(sr, 2.4f, k.perc.rideFc, 1.5f, .8f, .7f, k.hat.width * .8f, 300, 0x4321u + uint32_t(k.id[0])); jing.make(sr, .25f, 6800, .9f, .5f, .5f, .6f, 120, 0x777u + uint32_t(k.id[0])); } };
 struct Hit { int lane = 0; float vel = 1, freq = 0; int syn = 0, pos = 0, slot = -1; }; // lane: o tipo (KICK...); slot: a linha do motor (-1 = a do gênero)
 enum Syn { RIDE, SHAKER, TAMB, RIM, CONGA_HI, CONGA_MID, CONGA_LO, BONGO_HI, BONGO_LO, CONGA_MUTE, LOGDRUM, GUIRO, CAMPANA, TIMBAL_HI, TIMBAL_LO, NPERC }; // LOGDRUM: tambor de madeira gravado (Afrohouse); GUIRO a TIMBAL_LO: sintetizados (Cumbia)
 inline bool gravada(int s) { return s >= CONGA_HI && s <= LOGDRUM; }
@@ -56,6 +59,10 @@ public:
   static constexpr int NV = 5; // vozes por linha
   Kit k; float sr = 48000; Samples* smp = nullptr; bool tomSmp = false; Metal hat, ride, jing; float snare0 = 1;
   DrumVoice v[MAXL][NV]; Rng rng; std::array<float, MAXL> drift {}; std::array<int, MAXL> last {}; // vozes e deriva por linha do motor
+  // Criar novo: linhas com a bateria de outro gênero (nullptr = a do gênero carregado) e toms por congas (-1 = como o gênero)
+  std::array<const KitSnd*, MAXL> ks {}; std::array<int, MAXL> tomOf = [] { std::array<int, MAXL> t {}; t.fill(-1); return t; }(); std::array<std::unique_ptr<KitSnd>, NKITS> extra;
+  const KitSnd* kitSnd(int id) { id = std::max(0, std::min(NKITS - 1, id)); auto& e = extra[size_t(id)]; if (!e) { auto n = std::make_unique<KitSnd>(); n->make(kit(id), sr); e = std::move(n); } return e.get(); } // fora do áudio
+  const Kit& kitOf(int slot) const { const KitSnd* x = ks[size_t(slot)]; return x ? x->k : k; }
   void init(const Kit& kk, float s, Samples* sm, uint32_t seed) {
     k = kk; sr = s; smp = sm; rng = { seed | 1 }; drift.fill(0); last.fill(0); for (auto& l : v) for (auto& x : l) x = DrumVoice();
     hat.make(sr, 1.1f, k.hat.fc, k.hat.bw, k.hat.tHi, k.hat.noise, k.hat.width, 300, 0x1234u + uint32_t(k.id[0]));
@@ -64,7 +71,7 @@ public:
   }
   bool sounding() const { for (auto& l : v) for (auto& x : l) if (x.on) return true; return false; }
   int voices() const { int n = 0; for (auto& l : v) for (auto& x : l) n += x.on; return n; }
-  float dr(int slot) { auto& d = drift[size_t(slot)]; d += -.2f * d + .35f * rng.gauss(); return d * k.human.drift; } // deriva lenta, como um aparelho analógico
+  float dr(int slot) { auto& d = drift[size_t(slot)]; d += -.2f * d + .35f * rng.gauss(); return d * kitOf(slot).human.drift; } // deriva lenta, como um aparelho analógico
   DrumVoice& take(int lane, int slot) {
     DrumVoice* b = &v[slot][0]; for (auto& x : v[slot]) { if (!x.on) { b = &x; break; } if (x.t > b->t) b = &x; }
     *b = DrumVoice(); b->on = true; b->lane = lane; b->slot = slot; b->rng.s = rng.next() | 1; return *b;
@@ -74,7 +81,8 @@ public:
   void chokeOpen() { for (auto& x : v[OHAT]) if (x.t > int(.012f * sr)) x.cut(.035f, sr); }
   void pan(DrumVoice& x, float p) { p = clampf(p, -1, 1); x.pl = std::sqrt(.5f * (1 - p)) * 1.41421f; x.pr = std::sqrt(.5f * (1 + p)) * 1.41421f; }
   void trigger(const Hit& h) {
-    const int sl = h.slot < 0 ? h.lane : h.slot; auto& x = take(h.lane, sl); float d = dr(sl), vel = h.vel, g = [this] { return rng.gauss(); }(); auto G = [this] { return rng.gauss(); };
+    const int sl = h.slot < 0 ? h.lane : h.slot; const KitSnd* X = ks[size_t(sl)]; const Kit& k = X ? X->k : this->k; const Metal& hat = X ? X->hat : this->hat; const bool tomSmp = tomOf[size_t(sl)] < 0 ? this->tomSmp : tomOf[size_t(sl)] != 0;
+    auto& x = take(h.lane, sl); float d = dr(sl), vel = h.vel, g = [this] { return rng.gauss(); }(); auto G = [this] { return rng.gauss(); };
     x.amp = vel * (1 + k.human.vel * .35f * G() * (h.lane == KICK ? .3f : 1)); x.end = int(3 * sr); pan(x, k.mix.pan[size_t(h.lane)] + .03f * G());
     (void) g; float hard = clampf(vel, .3f, 1.25f);
     switch (h.lane) {
@@ -104,8 +112,9 @@ public:
   }
   void render(int slot, float* L, float* R, int n) { for (auto& x : v[slot]) if (x.on) voice(x, L, R, n); }
 private:
-  void pickTwo(DrumVoice& x, Metal& m, float rate, float d) { int a = rng.upto(Metal::NV), b = (a + 1 + rng.upto(Metal::NV - 1)) % Metal::NV; float rt = rate * (1 + .012f * rng.gauss() + .008f * d); x.ra.start(&m.v[size_t(a)], rt, sr); x.rb.start(&m.v[size_t(b)], rt * (1 + .004f * rng.gauss()), sr); x.mix = .15f + .7f * rng.uni(); }
+  void pickTwo(DrumVoice& x, const Metal& m, float rate, float d) { int a = rng.upto(Metal::NV), b = (a + 1 + rng.upto(Metal::NV - 1)) % Metal::NV; float rt = rate * (1 + .012f * rng.gauss() + .008f * d); x.ra.start(&m.v[size_t(a)], rt, sr); x.rb.start(&m.v[size_t(b)], rt * (1 + .004f * rng.gauss()), sr); x.mix = .15f + .7f * rng.uni(); }
   void perc(DrumVoice& x, const Hit& h, float hard, float d) {
+    const KitSnd* X = ks[size_t(x.slot)]; const Kit& k = X ? X->k : this->k; const Metal& ride = X ? X->ride : this->ride; const Metal& jing = X ? X->jing : this->jing;
     auto G = [this] { return rng.gauss(); };
     if (x.syn == RIDE) { for (auto& o : v[x.slot]) if (&o != &x && o.syn == RIDE) o.cut(.5f, sr); pickTwo(x, ride, 1, d * .5f); x.e1.set(1, k.perc.rideDec * (1 + .08f * G()), sr); x.f = 4100 * (1 + .01f * G()); x.e2.set(k.perc.ping * hard * (1 + .15f * G()), .30f, sr); x.s1.set(9000 + 5000 * (hard - .7f) + 600 * G(), .7f, sr); x.s2.set(9000 + 5000 * (hard - .7f), .7f, sr); if (k.perc.rideSmp > 0) x.rc.start(smp->get("ride"), 1 + .02f * G(), sr); x.end = int(k.perc.rideDec * 1.1f * sr); }
     else if (x.syn == GUIRO) { const bool lon = hard > .95f; x.f = (lon ? 62.f : 85.f) * (1 + .06f * G()); x.x1 = (lon ? .15f : .045f) * (1 + .08f * G()) * sr; x.ph = rng.uni() * TAU; x.e1.set(1, .02f, sr); x.s1.set(3300 * (1 + .06f * G()), 1.6f, sr); x.s2.set(6800, .9f, sr); pan(x, -.2f + .05f * G()); x.end = int(x.x1 + .08f * sr); }
@@ -120,6 +129,7 @@ private:
     (void) h;
   }
   void voice(DrumVoice& x, float* L, float* R, int n) {
+    const Kit& k = kitOf(x.slot);
     const float w = TAU / sr, satC = std::tanh(k.kick.drive);
     for (int i = 0; i < n; ++i) {
       float l = 0, r = 0;

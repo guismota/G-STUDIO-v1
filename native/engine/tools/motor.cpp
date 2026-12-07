@@ -181,6 +181,44 @@ int main(int c, char** v) try {
       snprintf(s, 256, "baixo novo %.1f dB, com distorção %.1f dB (só nele: %s), com as 14 do gênero %.1f dB, em solo %.1f dB", f0, f1, lk ? "sim" : "não", all, so); ok(lk && std::fabs(f1 - f0) > .5 && std::fabs(so - f0) < 1.5 && all - so > 3, "efeito e solo numa linha nova", s);
       ok(!nan, "números", nan ? "QUEBRADO" : "certos");
     }
+    { // Criar novo (C4c): linha trazida de outro gênero (bateria, timbres e volumes dele), linha de som e linha de loop gravado
+      printf("--- Criar novo (linhas de outros gêneros, de som e de loop gravado)\n"); std::vector<float> a(128), b(128); std::vector<std::unique_ptr<Pattern>> own; float pk = 0; bool nan = false;
+      auto lvl = [&](Engine& e, double sec) { double q = 0; size_t nn = 0; pk = 0; for (int i = 0; i < int(sec * 48000 / 128); ++i) { e.process(a.data(), b.data(), 128); for (int z = 0; z < 128; ++z) { q += double(a[size_t(z)]) * a[size_t(z)] + double(b[size_t(z)]) * b[size_t(z)]; pk = std::max(pk, std::max(std::fabs(a[size_t(z)]), std::fabs(b[size_t(z)]))); nan |= !std::isfinite(a[size_t(z)]); } nn += 256; } return 10 * std::log10(q / double(nn) + 1e-20); };
+      auto pat = [&](Engine& e, const char* js, int t) { own.push_back(std::make_unique<Pattern>(e.parse(Json::parse(js), t))); return own.back().get(); };
+      // o gênero tocando a sua linha, contra um motor com outra bateria e sem os acertos de volume do gênero, tocando a linha trazida dele (sem a mesa, que é a do gênero em uso)
+      Engine g; g.load(J); loadSmp(g, v[3]); g.opt.bus = false; Engine e; e.load(J); loadSmp(e, v[3]); e.opt.bus = false; const int outro = (g.kitId + 3) % NKITS; e.mixDb.fill(0); e.prepare(kit(outro), 48000);
+      Snd sn; sn.kit = e.drums.kitSnd(g.kitId); sn.tom = g.drums.tomSmp ? 1 : 0; for (int t = 0; t < NLANES; ++t) sn.g[size_t(t)] = t < NDRUM ? (t == PERC ? 1 : db(kit(g.kitId).trim[size_t(t)])) * db(g.mixDb[size_t(t)]) : db(g.mixDb[size_t(t)]);
+      const double bar = 240 / g.bpm; std::string o; double worst = 0; int cnt = 0;
+      for (int t = 0; t < NLANES; ++t) {
+        const auto& L = g.st["p"][laneName(t)].a; if (L.empty()) continue; const int sl = NLANES + t;
+        g.prepare(kit(g.kitId), 48000, 9); g.push({ Cmd::SetClip, t, 0 }); g.push({ Cmd::Play }); const double d0 = lvl(g, bar * 4);
+        e.prepare(kit(outro), 48000, 9); e.reserveLane(sl, t); e.push({ Cmd::Lane, sl, t }); e.push({ Cmd::Snd, sl, 0, 0, 0, nullptr, 0, nullptr, &sn }); own.push_back(std::make_unique<Pattern>(e.parseWith(L[0], t, g.st))); e.push({ Cmd::Pat, sl, 0, 0, 0, own.back().get() });
+        e.push({ Cmd::Volume, sl, 0, g.lane[size_t(t)].vol }); e.push({ Cmd::SetClip, sl, 0 }); e.push({ Cmd::Play }); const double d1 = lvl(e, bar * 4);
+        if (d0 < -80) continue; ++cnt; worst = std::max(worst, std::fabs(d1 - d0)); if (std::fabs(d1 - d0) > .5) { char z[64]; snprintf(z, 64, " %s %+.1f", laneName(t), d1 - d0); o += z; }
+      }
+      snprintf(s, 256, "%d tipos, maior diferença %.2f dB%s (outra bateria no motor: %s)", cnt, worst, o.c_str(), kit(outro).id); ok(worst <= .5 && cnt >= 10, "linha de outro gênero soa como no gênero dela", s);
+      // linha de som: o som do app como está, a 0,9 da força (como no motor antigo); batidas seguidas cortam a anterior em poucos ms
+      Audio cg; readWav(std::string(v[3]) + "/conga_hi.wav", cg); float cpk = 1e-6f; for (float x : cg.L) cpk = std::max(cpk, std::fabs(x)); const int S1 = NLANES + 20, S2 = NLANES + 21;
+      e.opt.bus = true; e.prepare(kit(outro), 48000, 5); e.push({ Cmd::Lane, S1, T_SMP }); e.push({ Cmd::Smp, S1, 1, 0, 0, nullptr, 0, &cg }); e.push({ Cmd::Pat, S1, 0, 0, 0, pat(e, "{\"len\":16,\"data\":[0,4,8,12]}", T_SMP) }); e.push({ Cmd::Pat, S1, 1, 0, 0, pat(e, "{\"len\":16,\"data\":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]}", T_SMP) });
+      e.push({ Cmd::Volume, S1, 0, 1 }); e.push({ Cmd::SetClip, S1, 0 }); e.push({ Cmd::Play }); long al = gAlloc; lvl(e, bar * 2); const float want = .9f * .8f * cpk, got = pk;
+      e.push({ Cmd::SetClip, S1, 1 }); int vmax = 0; for (int i = 0; i < int(bar * 2 * 48000 / 128); ++i) { e.process(a.data(), b.data(), 128); int nv = 0; for (auto& x : e.smpl[size_t(S1)].v) nv += x.a != nullptr; vmax = std::max(vmax, nv); }
+      e.push({ Cmd::Lane, S1, -1 }); e.process(a.data(), b.data(), 128); int vz = 0; for (auto& x : e.smpl[size_t(S1)].v) vz += x.a != nullptr;
+      snprintf(s, 256, "pico %.3f (esperado %.3f), vozes juntas até %d, depois de tirar a linha %d, memória %ld", double(got), double(want), vmax, vz, long(gAlloc) - al); ok(std::fabs(20 * std::log10(got / want)) < 1 && vmax <= 2 && vz == 0 && gAlloc == al, "linha de som", s);
+      // loop gravado (1 compasso a 120 BPM, com um estalo em cada tempo) tocando a 150 e a 100 BPM: os estalos caem nos tempos do andamento novo e o loop recomeça a cada compasso
+      Audio lp; lp.sr = 44100; const size_t N = size_t(2.0 * 44100); lp.L.assign(N, 0); for (size_t k = 0; k < 4; ++k) for (size_t i = 0; i < 220; ++i) lp.L[k * N / 4 + i] = (i < 110 ? .8f : -.8f) * (1 - float(i) / 220.f); lp.R = lp.L;
+      const Pattern* lpat = pat(e, "{\"len\":16,\"data\":\"loop\"}", T_LOOP); std::string lo; lo.reserve(512); bool lok = lpat->loop; long allocL = 0;
+      for (double bpm : { 150.0, 100.0 }) {
+        e.prepare(kit(outro), 48000, 5); e.push({ Cmd::Bpm, 0, 0, float(bpm) }); e.push({ Cmd::Lane, S2, T_LOOP }); e.push({ Cmd::Smp, S2, 1, 120, 0, nullptr, 0, &lp }); e.push({ Cmd::Pat, S2, 0, 0, 0, lpat }); e.push({ Cmd::Volume, S2, 0, 1 }); lvl(e, .1); /* a linha nova sobe do zero em 6 ms */ e.push({ Cmd::SetClip, S2, 0 }); e.push({ Cmd::Play });
+        std::vector<int64_t> on; on.reserve(64); const long a0 = gAlloc; int64_t t = 0, quiet = 99999; const double bs = 240 / bpm * 48000; for (int i = 0; i < int(bs * 3 / 128); ++i) { e.process(a.data(), b.data(), 128); for (int z = 0; z < 128; ++z, ++t) { if (std::fabs(a[size_t(z)]) > .15f) { if (quiet > 2400) on.push_back(t); quiet = 0; } else ++quiet; } }
+        allocL += gAlloc - a0; double md = 0; for (size_t k = 1; k < on.size(); ++k) md = std::max(md, std::fabs(double(on[k] - on[k - 1]) - bs / 4)); const double bd = on.size() >= 9 ? std::fabs(double(on[8] - on[0]) - 2 * bs) : 1e9;
+        char z[128]; snprintf(z, 128, "%s%.0f BPM: %zu estalos, maior desvio %.1f ms, recomeço %.1f ms", lo.empty() ? "" : "; ", bpm, on.size(), md / 48, bd / 48); lo += z; lok &= on.size() == 12 && md < 48 && bd < 48;
+        if (bpm == 100.0) { // desligado no meio do compasso: toca até o fim dele e para; com a música parada, some logo
+          const long a1 = gAlloc; e.push({ Cmd::SetClip, S2, -1 }); const double r0 = lvl(e, bar * .4); lvl(e, 240 / bpm * .6 + .1); const double r1 = lvl(e, .3); e.push({ Cmd::SetClip, S2, 0 }); lvl(e, 240 / bpm * 1.2); e.push({ Cmd::Stop }); lvl(e, .1); const double r2 = lvl(e, .2); allocL += gAlloc - a1;
+          snprintf(z, 128, "; desligado: %.0f dB até o fim do compasso, %.0f dB depois; parado: %.0f dB", r0, r1, r2); lo += z; lok &= r0 > -45 && r1 < -80 && r2 < -80; }
+      }
+      lo += allocL ? "; reservou memória tocando" : ""; ok(lok && allocL == 0, "loop gravado segue o andamento", lo);
+      ok(!nan, "números", nan ? "QUEBRADO" : "certos");
+    }
     printf(bad ? "%d FALHAS\n" : "tudo certo\n", bad); return bad ? 1 : 0;
   }
   puts("uso: motor gera|mede|monta|confere ..."); return 2;

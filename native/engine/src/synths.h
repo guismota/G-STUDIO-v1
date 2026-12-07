@@ -30,7 +30,7 @@ struct Echo { // eco no tempo da música, que vai escurecendo e cruza os lados
   }
 };
 struct Chorus { // conjunto: duas cópias atrasadas que oscilam devagar
-  std::array<float, 2048> b {}; int p = 0; float ph = 0; void init() { b.fill(0); p = 0; }
+  std::array<float, 2048> b {}; int p = 0; float ph = 0; void init() { b.fill(0); p = 0; ph = 0; } // ph também volta ao começo: o mesmo pedaço soa igual depois de recomeçar
   float at(float d) const { float q = float(p) - d + 2048; int i = int(q); float f = q - float(i); return b[size_t(i & 2047)] * (1 - f) + b[size_t((i + 1) & 2047)] * f; }
   void run(float& l, float& r, float sr, float mix) { b[size_t(p)] = (l + r) * .5f; ph += TAU * .53f / sr; if (ph > TAU) ph -= TAU; float s = std::sin(ph), c = std::cos(ph); l += mix * at(.0105f * sr * (1 + .16f * s)); r += mix * at(.0132f * sr * (1 + .16f * c)); p = (p + 1) & 2047; }
 };

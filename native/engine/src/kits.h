@@ -4,6 +4,7 @@
 namespace gs {
 enum Lane { KICK, CLAP, SNARE, HAT, OHAT, TOM, PERC, BASS, SUB, CHORD, PAD, ARP, LEAD, FX, NLANES };
 constexpr int NDRUM = 7;
+constexpr int T_SMP = NLANES, T_LOOP = NLANES + 1; // tipos só das linhas do Criar novo: som curto (gravado, importado ou do app) e loop gravado
 constexpr int MAXL = 64; // linhas no motor: as 14 do gênero (o tipo é o número da linha) e até 50 criadas pelas telas (Livre, Criar novo), cada uma de um tipo; MAXL também é a dos One Shots
 inline const char* laneName(int i) { static const char* n[] = { "kick", "clap", "snare", "hat", "ohat", "tom", "perc", "bass", "sub", "chord", "pad", "arp", "lead", "fx" }; return n[i]; }
 struct Kit {
