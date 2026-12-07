@@ -1,5 +1,7 @@
-// GSFirmeza: mede o motor na placa de som, entregando SEMPRE silêncio. Mac (sem janela): <club.json> <pasta smp>
-// <relatorio.txt> <segundos> <bloco>. iPad: roda sozinho uma sequência de fases e mostra o relatório na tela.
+// GSFirmeza: mede o motor na placa de som, entregando SEMPRE silêncio. Mac (sem janela): <club.json ou pasta de gêneros> <pasta smp>
+// <relatorio.txt> <segundos> <bloco> [tudo]. iPad: roda sozinho uma sequência de fases e mostra o relatório na tela.
+// Com uma pasta de gêneros (no iPad, dados/generos, montada por preparar-ipad.sh), cada gênero toca uma parte igual da fase, como alguém
+// trocando de gênero no app; cada troca para o motor um instante, carrega o gênero e volta (igual ao app).
 // A cada segundo loops trocam por comando, como alguém tocando nos pads. Mede atrasos, silêncios, memória e custo.
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_audio_devices/juce_audio_devices.h>
@@ -50,19 +52,20 @@ struct App : JUCEApplication, Timer
 {
     const String getApplicationName() override { return "GSFirmeza"; }
     const String getApplicationVersion() override { return "1"; }
-    gs::Engine e; Probe p { e }; AudioDeviceManager dm; std::vector<Phase> phases; size_t ph = 0; double t0 = 0; int k = 0, x0 = 0; double m0 = -1; Random rnd { 7 }; File rep; String json, smp, text; std::unique_ptr<View> view;
+    gs::Engine e; Probe p { e }; AudioDeviceManager dm; std::vector<Phase> phases; size_t ph = 0; Array<File> gens; int gi = 0, nTrocas = 0; double trocaMax = 0; double t0 = 0; int k = 0, x0 = 0; double m0 = -1; Random rnd { 7 }; File rep; String json, smp, text; std::unique_ptr<View> view;
     void say(const String& s) { text << s << "\n"; rep.appendText(s + "\n"); Logger::writeToLog(s); if (view) { view->fit(); view->t = text; view->repaint(); } }
     void initialise(const String&) override
     {
         auto a = getCommandLineParameterArray();
        #if JUCE_IOS
-        const auto d = File::getSpecialLocation(File::currentApplicationFile).getChildFile("dados"); json = d.getChildFile("club.json").getFullPathName(); smp = d.getFullPathName(); rep = File::getSpecialLocation(File::userDocumentsDirectory).getChildFile("relatorio.txt");
+        const auto d = File::getSpecialLocation(File::currentApplicationFile).getChildFile("dados"); json = d.getChildFile(d.getChildFile("generos").isDirectory() ? "generos" : "club.json").getFullPathName(); smp = d.getFullPathName(); rep = File::getSpecialLocation(File::userDocumentsDirectory).getChildFile("relatorio.txt");
         phases = { { 900, 128, true } }; Desktop::setScreenSaverEnabled(false);
         view = std::make_unique<View>(); view->addToDesktop(0); view->setBounds(Desktop::getInstance().getDisplays().getPrimaryDisplay()->totalArea); view->setVisible(true);
        #else
         if (a.size() < 5) { setApplicationReturnValue(2); quit(); return; }
         json = a[0]; smp = a[1]; rep = File(a[2]); phases = { { a[3].getIntValue(), a[4].getIntValue(), a.size() > 5 && a[5] == "tudo" } };
        #endif
+        if (File(json).isDirectory()) { gens = File(json).findChildFiles(File::findFiles, false, "*.json"); gens.sort(); for (int i = 0; i < gens.size(); ++i) if (gens[i].getFileNameWithoutExtension() == "house") gens.move(i, 0); if (gens.isEmpty()) { setApplicationReturnValue(2); quit(); return; } json = gens[0].getFullPathName(); }
         rep.deleteFile(); say("G-STUDIO, medicao do motor em silencio. Deixe esta tela aberta ate aparecer FIM."); say("aparelho " + model() + ", calor " + thermal());
         Timer::callAfterDelay(500, [this] { begin(); });
     }
@@ -78,9 +81,21 @@ struct App : JUCEApplication, Timer
     {
         std::vector<float> a(128), b(128); String o = "custo sem a placa (14 linhas, loops 1 a 4):";
         for (int q = 0; q < 4; ++q) { e.prepare(gs::kit(e.kitId), 48000); for (int l = 0; l < gs::NLANES; ++l) e.push({ gs::Cmd::SetClip, l, q }); e.push({ gs::Cmd::Play }); double t = cpuS(); for (int i = 0; i < 3000; ++i) e.process(a.data(), b.data(), 128); o << " " << String(100 * (cpuS() - t) / 8., 1) << "%"; }
-        say(o); o = "64 vozes juntas:"; const std::pair<int, const char*> Z[] = { { gs::S_STR, "cordas" }, { gs::S_CHOIR, "coro" }, { gs::S_PIANO, "piano" }, { gs::S_SUPER, "stab" }, { gs::S_JUNO, "pad" } };
+        say(o);
+        if (gens.size() > 1) { o = "custo sem a placa por genero (14 linhas, loop 1):"; for (auto& g : gens) { e.load(gs::Json::parse(g.loadFileAsString().toStdString())); e.prepare(gs::kit(e.kitId), 48000); for (int l = 0; l < gs::NLANES; ++l) e.push({ gs::Cmd::SetClip, l, 0 }); e.push({ gs::Cmd::Play }); double t = cpuS(); for (int i = 0; i < 3000; ++i) e.process(a.data(), b.data(), 128); o << " " << g.getFileNameWithoutExtension() << " " << String(100 * (cpuS() - t) / 8., 1) << "%"; }
+          say(o); e.load(gs::Json::parse(gens[0].loadFileAsString().toStdString())); gi = 0; }
+        o = "64 vozes juntas:"; const std::pair<int, const char*> Z[] = { { gs::S_STR, "cordas" }, { gs::S_CHOIR, "coro" }, { gs::S_PIANO, "piano" }, { gs::S_SUPER, "stab" }, { gs::S_JUNO, "pad" } };
         for (auto& z : Z) { e.prepare(gs::kit(e.kitId), 48000); const int ln = z.first == gs::S_STR || z.first == gs::S_CHOIR || z.first == gs::S_JUNO ? gs::PAD : gs::CHORD; for (int i = 0; i < 64; ++i) e.push({ gs::Cmd::HitNow, ln, z.first, 48.f + float(i % 24) }); e.process(a.data(), b.data(), 128); int nv = e.syn.voices(); double t = cpuS(); for (int i = 0; i < 150; ++i) e.process(a.data(), b.data(), 128); o << " " << z.second << " " << String(100 * (cpuS() - t) / .4, 1) << "% (" << nv << ")"; }
         say(o);
+    }
+    // troca de gênero com a música tocando: o motor para um instante, carrega o próximo e volta (como switchGenre no app de teste)
+    void troca()
+    {
+        gi = (gi + 1) % gens.size(); const auto& g = gens.getReference(gi); const double i0 = nowS();
+        dm.removeAudioCallback(&p); e.load(gs::Json::parse(g.loadFileAsString().toStdString())); e.prepare(gs::kit(e.kitId), (float) dm.getCurrentAudioDevice()->getCurrentSampleRate());
+        for (int l = 0; l < gs::NLANES; ++l) e.push({ gs::Cmd::SetClip, l, 0 }); e.push({ gs::Cmd::Play }); if (phases[ph].tudo) e.push({ gs::Cmd::Rx, 1, 6 });
+        p.last = 0; p.quiet = 0; dm.addAudioCallback(&p); const double ms = 1000 * (nowS() - i0); trocaMax = jmax(trocaMax, ms); ++nTrocas;
+        say("genero " + g.getFileNameWithoutExtension() + " (" + String(roundToInt(e.bpm)) + " BPM, bateria " + String::charToString(juce_wchar('A' + e.kitId)) + ") aos " + String(roundToInt(nowS() - t0)) + " s, troca em " + String(roundToInt(ms)) + " ms; ate aqui ATRASADOS " + String((int64) p.late.load()) + ", SILENCIOS " + String((int64) p.mute.load()) + ", pior " + String(roundToInt(100 * p.worst)) + "% do prazo");
     }
     void start()
     {
@@ -110,9 +125,11 @@ struct App : JUCEApplication, Timer
         if (++k == 5) m0 = footprintMB();
         for (int i = 0; i < 2; ++i) e.push({ gs::Cmd::SetClip, rnd.nextInt(gs::NLANES), rnd.nextInt(4) });
         e.push({ gs::Cmd::SetClip, gs::KICK, rnd.nextInt(2) }); if (k % 10 == 0) { e.push({ gs::Cmd::Mute, gs::HAT, (k / 10) % 2 }); e.push({ gs::Cmd::Volume, gs::PAD, 0, .3f + .2f * rnd.nextFloat() }); }
+        if (gens.size() > 1 && nTrocas < gens.size() - 1 && nowS() - t0 >= (nTrocas + 1) * double(phases[ph].sec) / gens.size()) troca(); // cada gênero toca uma parte igual da fase
         if (nowS() - t0 < phases[ph].sec) return;
         stopTimer(); dm.removeAudioCallback(&p); auto* d = dm.getCurrentAudioDevice(); String o;
         o << "bloco pedido " << phases[ph].block << ", usado " << p.size.load() << " (" << d->getName() << ", " << String(roundToInt(p.sr)) << " Hz, saida informada " << String(1000. * d->getOutputLatencyInSamples() / p.sr, 1) << " ms), " << String(roundToInt(nowS() - t0)) << " s: som pedido pela placa " << String(p.audio.load(), 1) << " s (tem que ser igual ao tempo), maior intervalo " << String(roundToInt(1000 * p.gap)) << " ms, blocos " << String((int64) p.calls.load()) << ", ATRASADOS " << String((int64) p.late.load()) << ", acima de metade do prazo " << String((int64) p.over50.load()) << ", falhas do sistema " << (dm.getXRunCount() - x0) << ", SILENCIOS " << String((int64) p.mute.load()) << ", perdidos " << String((int) e.dropped.load()) << ", media " << String(100 * p.total / jmax(.001, p.audio.load()), 1) << "%, pior bloco " << String(roundToInt(100 * p.worst)) << "% do prazo, memoria " << String(m0, 1) << " a " << String(footprintMB(), 1) << " MB, calor " << thermal();
+        if (nTrocas) o << ", trocas de genero " << nTrocas << " (a mais lenta " << String(roundToInt(trocaMax)) << " ms)";
         say(o); if (++ph < phases.size()) { start(); return; }
         dm.closeAudioDevice(); say("FIM"); finish();
     }
