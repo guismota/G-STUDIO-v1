@@ -1,4 +1,4 @@
-// As versões da bateria do House (parada 1): A clássica, B quente, C moderna, D (A com B), E e F (D com o Kick mais limpo), G (pesada, Acid Techno). Só números; o som é feito em drums.h.
+// As versões da bateria do House (parada 1): A clássica, B quente, C moderna, D (A com B), E e F (D com o Kick mais limpo), G (pesada, Acid Techno), H (funk, MPEB). Só números; o som é feito em drums.h.
 #pragma once
 #include <array>
 namespace gs {
@@ -17,7 +17,7 @@ struct Kit {
   struct { std::array<float, NDRUM> send, pan; float rt, size, damp, pre, room, thr, ratio, atk, rel, make, drive; } mix;
   std::array<float, NDRUM + 3> trim; // dB, para cada som ficar no volume do motor atual (6 a 9: condução, chocalho, pandeiro, aro)
 };
-constexpr int NKITS = 7;
+constexpr int NKITS = 8;
 inline const Kit& kit(int i) {
   static const Kit K[NKITS] = {
     { "A", "Classica",
@@ -82,6 +82,15 @@ inline const Kit& kit(int i) {
       { .6f, .25f, .14f, .25f, 2.2f }, { 9200, 1.2f, .13f, 0, 8000, 1.3f, 2.6f },
       { 1.2f, .05f, .6f, .35f, 0, true },
       { { { 0, .3f, .2f, .05f, .1f, .2f, .14f } }, { { 0, 0, 0, .15f, -.15f, 0, -.2f } }, .3f, .6f, 9000, .010f, .55f, -20, 3.0f, .008f, .09f, 2.2f, 1.4f },
+      { { 3.1f, -1.4f, 2.5f, -0.1f, -2.2f, -4.6f, -8.1f, -9.5f, -18.0f, -8.5f } } },
+    { "H", "Funk", // MPEB (rodada 6): bumbo 808 longo e estourado (é o grave do funk), palma de mão de verdade, caixa curta tipo "tcha", chimbal seco, sala quase sem eco
+      { 43.65f, 170, 72, .05f, .006f, .08f, 1.05f, 3.4f, .12f, .28f, 2200, .55f },
+      { 8200, 1.1f, .6f, 1.4f, 7200, 13000, 5000, .028f, .20f, .30f, 0, .6f },
+      { 1300, 1.0f, 2400, .30f, 3, .011f, .002f, .15f, .2f, 1.0f, .5f, 1.6f },
+      { 205, 340, .5f, .085f, .09f, 2300, 12000, .45f, 1.2f, 2.3f },
+      { .6f, .25f, .14f, .25f, 2.2f }, { 9200, 1.2f, .13f, 0, 8000, 1.3f, 2.6f },
+      { 1.0f, .05f, .6f, .3f, 0, true },
+      { { { 0, .08f, .05f, .02f, .03f, .08f, .05f } }, { { 0, 0, 0, .15f, -.15f, 0, -.2f } }, .3f, .5f, 9000, .008f, .4f, -18, 2.5f, .008f, .09f, 1.8f, 1.3f },
       { { 3.1f, -1.4f, 2.5f, -0.1f, -2.2f, -4.6f, -8.1f, -9.5f, -18.0f, -8.5f } } },
   };
   return K[i];
