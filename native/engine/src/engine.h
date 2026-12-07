@@ -76,6 +76,7 @@ public:
     room.init(sr, k.mix.rt, k.mix.size, k.mix.damp, k.mix.pre); glue.init(sr, k.mix.thr, k.mix.ratio, k.mix.atk, k.mix.rel, k.mix.make); lim.init(sr, .965f); lim.minGain = 1; satL = satR = Sat(); mv.time(.02f, sr); mv.snap(opt.master); dk = dt = 1; duckUntil = 0; dcL = dcR = {}; dcL.set(22, .7f, sr); dcR.set(22, .7f, sr);
   }
   bool push(Cmd c) { uint32_t w = cw.load(std::memory_order_relaxed), n = (w + 1) % CN; if (n == cr.load(std::memory_order_acquire)) { dropped++; return false; } cq[w] = c; cw.store(n, std::memory_order_release); return true; }
+  uint32_t cmdRoom() const { return (cr.load(std::memory_order_acquire) + CN - cw.load(std::memory_order_relaxed) - 1) % CN; } // lugares livres na fila de comandos (as telas esperam quando enche)
   bool audible(int l) const { const auto& x = lane[size_t(l)]; bool any = false; for (auto& y : lane) any |= y.solo; return !x.mute && (!any || x.solo); }
   struct { float l = 0, r = 0; } meter;
   void process(float* L, float* R, int n) { while (n > 0) { int m = std::min(n, 256); block(L, R, m); L += m; R += m; n -= m; } }

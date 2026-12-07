@@ -3,17 +3,18 @@
 //   antigo = motor em JavaScript, como sempre;  novo = no House (tela Principal) os comandos do protocolo vão para o motor
 //   em C++ e os eventos voltam dele, e os pads mostram os loops novos (House: Club; Deep House: Noite; Ocean Drive: Neon;
 //   Acid House: 87; Acid Techno: Hipnose; Techno: Túnel; Afterparty: Pista; o andamento também vem do motor novo);
-//   nos outros gêneros e telas, o motor antigo toca.
+//   nos outros gêneros e telas, o motor antigo toca. C4b: a tela Livre também toca no motor novo (cada linha dela numa
+//   das linhas livres do motor); o Criar novo e os gêneros do usuário continuam no antigo.
 // Som (C2a): a chave Som liga a saída dos dois motores no app de teste; desligada por padrão e sempre desligada nos testes
 // automáticos. O site e o app normal não mudam em nada.
-import { ES, FX, IS_NATIVE, STYLES, emit, engine, enterGenre, fxSend, fxSyncAll, refreshSlots, setStyle, syncLanes } from './app/all.js';
+import { ES, FREE, FX, IS_NATIVE, MAIN, STYLES, TYPES, emit, engine, enterGenre, fxSend, fxSyncAll, openPicker, refreshSlots, removeLane, setScreen, setStyle, syncLanes } from './app/all.js';
 const KEY='gs_teste_motor',SOM='gs_teste_som',B=()=>window.__JUCE__.backend,M={on:false,out:0,outTypes:{},last:null};
 // vai para os dois: a cópia do motor antigo continua certa, mas ele fica sem áudio
 const BOTH=new Set(['lanes.sync','lanes.view','lane.remove','mixer.volume','mixer.mute','mixer.solo','master.volume','master.pump','master.filter','transport.bpm','settings.set','genre.set','patterns.set','clip.clear']);
 const ONLY=new Set(['oneshot.fire','oneshot.volume','rec.start','rec.stop','rec.cancel','rec.discard','sample.load','sample.forget','sample.audition','sample.stopAudition','mic.start','mic.stop','mic.clear','mic.save','mic.play','mic.stopPlay','remix.open','remix.close','remix.reset','remix.filter','remix.gate','remix.pitch','remix.echo','remix.tape','fx.sync','fx.set','transport.play','transport.stop','transport.metronome','clip.tap','clip.stopAll','clips.set','clip.preview','scene.launch','drum.play','note.play','note.on','note.off']);
-// o motor novo só tem o House na tela Principal; fora dele, tudo vai para o motor antigo
+// o motor novo toca os gêneros prontos nas telas Principal e Livre; fora deles, tudo vai para o motor antigo
 const NATIVOS=['house','deep','vice','acid','acidtechno','techno','solomun','afro','dnb','funk','cumbia'];
-const V={genre:'house',screen:'main'};const nat=()=>NATIVOS.includes(V.genre)&&V.screen==='main';
+const V={genre:'house',screen:'main'};const nat=()=>NATIVOS.includes(V.genre)&&(V.screen==='main'||V.screen==='free');
 const now=()=>performance.timeOrigin+performance.now();
 async function ligar(){
   // gêneros que já existem no motor novo (escolhidos pelo dono): os pads mostram os loops novos
@@ -113,6 +114,33 @@ async function teste(){
   const pv2=await new Promise(r=>{const off=engine.on('preview.state',e=>{if(e.id==='pv2'){off();r(true)}});engine.send({type:'preview.start',id:'pv2',genre:'vice',bars:2});setTimeout(()=>r(false),12000)});c5.previaOcean=pv2;
   enterGenre('house');await espera(3000);m5=0;engine.send({type:'scene.launch',index:1,lanes:STYLES.house.scenes[1]});await espera(3000);c5.houseVolta=st().playing&&m5>.05;engine.send({type:'transport.stop'});await espera(500);
   off5();rep({tipo:'motor-c3',...c5});
+  // C4b: tela Livre no motor novo; as linhas criadas pelo teste saem no fim (as do dono ficam como estavam)
+  const c6={},pk={};const offP=engine.on('meters',e=>{for(const k in e.lanes)pk[k]=Math.max(pk[k]||0,e.lanes[k]);pk._out=Math.max(pk._out||0,e.l,e.r)});const zp=()=>{for(const k in pk)delete pk[k]};
+  const rel=async()=>{const p=resposta(2000);B().emitEvent('gsEngine',{type:'motor.report'});return await p};const ant=new Set(FREE.map(l=>l.key)),r0=await rel();
+  const PRIN=MAIN.map(l=>l.key),cala=ks=>ks.every(k=>(pk[k]||0)<.001),soa=ks=>ks.every(k=>(pk[k]||0)>.01),act=k=>{const l=st().lanes.find(x=>x.key===k);return l?l.active:null};
+  enterGenre('house');await espera(2500);setScreen('free');await espera(500);c6.telaLivre=st().screen==='free';
+  const tipos=Object.keys(TYPES).filter(t=>!TYPES[t].hidden);openPicker();for(const t of ['kick','hat','bass','chord','pad','lead'])document.querySelectorAll('#pkGrid button')[tipos.indexOf(t)].click();document.querySelector('#pkDone').click();await espera(600);
+  const nov=FREE.filter(l=>!ant.has(l.key)),K=t=>nov.find(l=>l.type===t).key,NK=nov.map(l=>l.key);let rr=await rel();c6.linhasCriadas=nov.length;c6.linhasNoMotor=rr.linhas_livres-r0.linhas_livres;
+  zp();engine.send({type:'clips.set',lanes:Object.fromEntries(NK.map(k=>[k,0]))});engine.send({type:'transport.play'});await espera(3500);
+  c6.livresTocam=soa(NK);c6.picos=NK.map(k=>(pk[k]||0).toFixed(3)).join();c6.principalCalada=cala(PRIN);c6.telaMostra=NK.every(k=>act(k)===0);
+  engine.send({type:'mixer.mute',lane:K('hat'),on:true});await espera(400);zp();await espera(1500);c6.mudoCala=cala([K('hat')])&&soa([K('kick')]);engine.send({type:'mixer.mute',lane:K('hat'),on:false});
+  engine.send({type:'mixer.solo',lane:K('bass'),on:true});await espera(400);zp();await espera(2000);c6.soloSo=soa([K('bass')])&&cala(NK.filter(k=>k!==K('bass')));engine.send({type:'mixer.solo',lane:K('bass'),on:false});
+  FX.dst.on=true;FX.dst.links=[K('lead'),K('chord')];FX.dst.master=false;fxSend('dst','power');FX.rev.on=true;FX.rev.links=[K('pad')];FX.rev.master=false;fxSend('rev','power');await espera(400);zp();await espera(1500);
+  c6.efeitosNaLivre=soa([K('lead'),K('chord'),K('pad')])&&pk._out<1;FX.dst.on=false;FX.rev.on=false;fxSend('dst','power');fxSend('rev','power');
+  engine.send({type:'transport.stop'});await espera(500);zp();engine.send({type:'scene.launch',index:0,lanes:{[K('kick')]:1,[K('bass')]:2}});await espera(2000);
+  c6.cenaLivre=st().playing&&act(K('kick'))===1&&act(K('bass'))===2&&act(K('hat'))===-1&&soa([K('kick'),K('bass')])&&cala([K('hat')])&&cala(PRIN);
+  g.setUserPat(K('kick'),0,{len:16,data:[0,4,8,12]});g.setUserPat(K('lead'),1,{len:16,data:[[0,72,2],[8,75,2]]});syncLanes();await espera(300);
+  engine.send({type:'clip.tap',lane:K('kick'),slot:4});engine.send({type:'clip.tap',lane:K('lead'),slot:5});zp();await espera(5000);c6.loopDoUsuario=act(K('kick'))===4&&act(K('lead'))===5&&soa([K('kick'),K('lead')]);
+  engine.send({type:'transport.stop'});await espera(800);zp();engine.send({type:'drum.play',lane:K('hat')});engine.send({type:'note.play',lane:K('chord'),note:60});await espera(700);c6.audicaoLivre=soa([K('hat'),K('chord')]);
+  enterGenre('techno');await espera(3000);c6.generoMantemLivre=st().screen==='free'&&NK.every(k=>st().lanes.some(l=>l.key===k));
+  zp();engine.send({type:'clips.set',lanes:Object.fromEntries(NK.map(k=>[k,0]))});engine.send({type:'transport.play'});await espera(3000);c6.livresNoTechno=soa(NK)&&cala(PRIN);
+  const padL=nov.find(l=>l.type==='pad');removeLane(padL);await espera(600);rr=await rel();zp();await espera(1500);
+  c6.tirouTocando=rr.linhas_livres-r0.linhas_livres===nov.length-1&&cala([padL.key])&&soa(NK.filter(k=>k!==padL.key))&&st().playing;
+  engine.send({type:'transport.stop'});await espera(500);enterGenre('house');await espera(2500);setScreen('main');await espera(500);
+  zp();engine.send({type:'clips.set',lanes:{kick:0,bass:0}});engine.send({type:'transport.play'});await espera(2500);c6.principalVolta=st().screen==='main'&&soa(['kick','bass'])&&cala(NK);
+  engine.send({type:'transport.stop'});await espera(400);
+  FREE.filter(l=>!ant.has(l.key)).forEach(l=>removeLane(l));syncLanes();await espera(800);rr=await rel();c6.limpou=rr.linhas_livres===r0.linhas_livres&&FREE.every(l=>ant.has(l.key));c6.loopsGuardados=[r0.loops_guardados,rr.loops_guardados].join('>');
+  offP();rep({tipo:'motor-c4b',...c6});
   // 60 s com as quatro cenas, trocando pads
   for(let i=0;i<30;i++){engine.send({type:'scene.launch',index:i%4,lanes:STYLES.house.scenes[i%4]});await espera(1000);engine.send({type:'clip.tap',lane:['hat','perc','bass','chord','arp','lead'][i%6],slot:i%4});await espera(1000)}
   const p=resposta(2000);B().emitEvent('gsEngine',{type:'motor.report'});const r=await p;engine.send({type:'transport.stop'});

@@ -3,12 +3,14 @@
 // C2a: loops do usuário (M1 a M4), editor, piano roll com gravação, metrônomo, contagem e audição. C2b: efeitos da barra e
 // Remix FX. C2c: One Shots, gravação da saída (WAV), sons importados e audição, microfone e prévias do House. Os arquivos
 // passam entre as telas e o motor em base64 (só no app de teste). Som: só se o dono ligar a chave.
+// C4b: a tela Livre também toca aqui; cada linha dela ganha uma das 50 linhas livres do motor (as 14 primeiras são as do gênero).
 #pragma once
 #include <juce_audio_devices/juce_audio_devices.h>
 #include <juce_gui_extra/juce_gui_extra.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 #include "../engine/src/engine.h"
 #include <chrono>
+#include <set>
 #include <mach/mach.h>
 
 namespace gstudio
@@ -17,7 +19,11 @@ class MotorTeste final : private juce::AudioIODeviceCallback, private juce::Time
 {
 public:
     using Emit = std::function<void (const juce::var&)>;
-    MotorTeste (juce::File web, Emit e) : emit (std::move (e)), dir (std::move (web)) {}
+    MotorTeste (juce::File web, Emit e) : emit (std::move (e)), dir (std::move (web))
+    {
+        for (int i = 0; i < gs::MAXL; ++i) { const auto u = (size_t) i; tyOf[u] = i < gs::NLANES ? i : -1; mx[u].view = i < gs::NLANES; if (i < gs::NLANES) { keyOf[u] = gs::laneName (i); slotOf[keyOf[u]] = i; viewKeys.insert (keyOf[u]); } }
+        sVol.fill (-1); sMute.fill (-1); sSolo.fill (-1);
+    }
     ~MotorTeste() override { stopTimer(); dm.removeAudioCallback (this); dm.closeAudioDevice(); recW = nullptr; recWriter.reset(); recThread.stopThread (2000); } // os loops montados (owned) somem depois do áudio parar
 
     static double wallMs() { return (double) std::chrono::duration_cast<std::chrono::microseconds> (std::chrono::system_clock::now().time_since_epoch()).count() * .001; }
@@ -43,40 +49,42 @@ public:
         const auto t = c.getProperty ("type", "").toString(); const double ts = c.getProperty ("ts", 0.0);
         if (ts > 0) { tJs = ts; tRecv = wallMs(); found = 0; wantPlay = t == "transport.play" || t == "clip.tap"; armed = true; } // medição do toque ao som
         const int ln = lane (c.getProperty ("lane", "").toString()); using C = gs::Cmd; const float val = (float) (double) c.getProperty ("value", 0.0); const bool isOn = (bool) c.getProperty ("on", false);
-        if (t == "transport.play") { eng.push ({ C::Play, 0, (bool) c.getProperty ("countIn", false) ? 1 : 0 }); want (true); }
-        else if (t == "transport.metronome") eng.push ({ C::Met, 0, isOn ? 1 : 0 });
+        if (t == "transport.play") { put ({ C::Play, 0, (bool) c.getProperty ("countIn", false) ? 1 : 0 }); want (true); }
+        else if (t == "transport.metronome") put ({ C::Met, 0, isOn ? 1 : 0 });
         else if (t == "patterns.set") patterns (c.getProperty ("user", {}));
         else if (t == "clip.preview" && ln >= 0) setPat (ln, 8, c.getProperty ("pattern", {}));
-        else if (t == "clip.clear" && ln >= 0) { const int sl = c.getProperty ("slot", -1); if (eng.snap.active[(size_t) ln] == sl) eng.push ({ C::SetClip, ln, -1 }); }
+        else if (t == "clip.clear" && ln >= 0) { const int sl = c.getProperty ("slot", -1); if (eng.snap.active[(size_t) ln] == sl) put ({ C::SetClip, ln, -1 }); }
         else if (t == "note.off") noteOff (c);
         else if (t == "fx.sync") { if (auto* d = c.getProperty ("fx", {}).getDynamicObject()) for (auto& p : d->getProperties()) fxState (p.name.toString(), p.value); }
         else if (t == "fx.set") fxState (c.getProperty ("fx", "").toString(), c.getProperty ("state", {}));
         else if (t.startsWith ("remix.")) remix (t.fromFirstOccurrenceOf ("remix.", false, false), c);
-        else if (t == "oneshot.fire") { const int i = c.getProperty ("index", 0); const bool q = c.getProperty ("quantize", false); eng.push ({ C::ShotVol, 0, 0, (float) (double) c.getProperty ("volume", .8) }); eng.push ({ C::Shot, i, q ? 1 : 0 }); auto* o = obj ("oneshot.hit"); o->setProperty ("index", i); o->setProperty ("inMs", q && eng.snap.playing ? std::max (0., (double) (eng.snap.next - eng.snap.now) / sr * 1000) : 0.); send1 (o); }
-        else if (t == "oneshot.volume") eng.push ({ C::ShotVol, 0, 0, val });
+        else if (t == "oneshot.fire") { const int i = c.getProperty ("index", 0); const bool q = c.getProperty ("quantize", false); put ({ C::ShotVol, 0, 0, (float) (double) c.getProperty ("volume", .8) }); put ({ C::Shot, i, q ? 1 : 0 }); auto* o = obj ("oneshot.hit"); o->setProperty ("index", i); o->setProperty ("inMs", q && eng.snap.playing ? std::max (0., (double) (eng.snap.next - eng.snap.now) / sr * 1000) : 0.); send1 (o); }
+        else if (t == "oneshot.volume") put ({ C::ShotVol, 0, 0, val });
         else if (t == "rec.start") recCountIn(); else if (t == "rec.stop") recStop (false); else if (t == "rec.cancel") recStop (true); else if (t == "rec.discard") recFile.deleteFile();
         else if (t == "sample.load") { const auto id = c.getProperty ("id", "").toString(); auto* a = buffer (id); auto* o = obj ("sample.loaded"); o->setProperty ("token", c.getProperty ("token", "")); o->setProperty ("id", id); o->setProperty ("ok", a != nullptr); o->setProperty ("duration", a ? (double) a->size() / a->sr : 0.); send1 (o); }
         else if (t == "sample.forget") { const auto id = c.getProperty ("id", "").toString(); if (! (audBuf != nullptr && samples.count (id) && samples[id].get() == audBuf)) samples.erase (id); }
         else if (t == "sample.audition") audition (buffer (c.getProperty ("id", "").toString()), c.getProperty ("kind", "").toString() == "loop", c.getProperty ("token", "").toString());
-        else if (t == "sample.stopAudition" || t == "mic.stopPlay") { if (audBuf) { audSkip++; eng.push ({ C::AudStop }); audBuf = nullptr; } }
+        else if (t == "sample.stopAudition" || t == "mic.stopPlay") { if (audBuf) { audSkip++; put ({ C::AudStop }); audBuf = nullptr; } }
         else if (t == "mic.start") micStart(); else if (t == "mic.stop") micStop(); else if (t == "mic.clear") micAudio.reset();
         else if (t == "mic.play") { if (micAudio) audition (micAudio.get(), false, "rec"); }
         else if (t == "mic.save") micSave (c.getProperty ("id", "").toString(), c.getProperty ("token", "").toString());
-        else if (t == "preview.start") pvStart (c); else if (t == "preview.stop") pvStop (false); else if (t == "preview.volume") { pvVol = val; if (pv.on) eng.push ({ C::Master, 0, 0, pvBase * pvVol }); }
-        else if (t == "transport.stop") { const bool keep = (bool) c.getProperty ("keep", false); eng.push ({ keep ? C::Pause : C::Stop }); if (! keep) scene = -1; }
+        else if (t == "preview.start") pvStart (c); else if (t == "preview.stop") pvStop (false); else if (t == "preview.volume") { pvVol = val; if (pv.on) put ({ C::Master, 0, 0, pvBase * pvVol }); }
+        else if (t == "transport.stop") { const bool keep = (bool) c.getProperty ("keep", false); put ({ keep ? C::Pause : C::Stop }); if (! keep) scene = -1; }
         else if (t == "genre.set") switchGenre (c.getProperty ("genre", "").toString());
-        else if (t == "transport.bpm") { bpmNow = (double) c.getProperty ("bpm", 124.0); eng.push ({ C::Bpm, 0, 0, (float) bpmNow }); }
-        else if (t == "clip.tap" && ln >= 0) { scene = -1; eng.push ({ C::Tap, ln, (int) c.getProperty ("slot", 0) }); }
-        else if (t == "clip.stopAll") { scene = -1; eng.push ({ C::StopAll }); }
-        else if (t == "clips.set") each (c.getProperty ("lanes", {}), [this] (int i, int v) { eng.push ({ C::SetClip, i, v }); });
-        else if (t == "scene.launch") { scene = c.getProperty ("index", -1); const auto o = c.getProperty ("lanes", {}); for (int i = 0; i < gs::NLANES; ++i) eng.push ({ C::Queue, i, (int) o.getProperty (gs::laneName (i), -1) }); eng.push ({ C::Scene }); sceneWait = true; }
-        else if (t == "mixer.volume" && ln >= 0) eng.push ({ C::Volume, ln, 0, val });
-        else if (t == "mixer.mute" && ln >= 0) eng.push ({ C::Mute, ln, isOn });
-        else if (t == "mixer.solo" && ln >= 0) eng.push ({ C::Solo, ln, isOn });
-        else if (t == "master.volume") { master0 = val; if (! pv.on) eng.push ({ C::Master, 0, 0, val }); }
-        else if (t == "master.pump") eng.push ({ C::Pump, 0, 0, val });
-        else if (t == "settings.set") { const auto g = c.getProperty ("cfg", {}); const auto q = g.getProperty ("launch", "bar").toString(); eng.push ({ C::Launch, 0, q == "beat" ? 2 : q == "2bar" ? 1 : 0 }); eng.push ({ C::Swing, 0, 0, (bool) g.getProperty ("swing", true) ? swing : 0.f }); }
-        else if (t == "lanes.sync") { if (auto* a = c.getProperty ("lanes", {}).getArray()) for (auto& x : *a) { const int i = lane (x.getProperty ("key", "").toString()); if (i < 0) continue; rows[(size_t) i].clear(); if (auto* rr = x.getProperty ("rows", {}).getArray()) for (auto& r0 : *rr) rows[(size_t) i].push_back ((float) (double) r0.getProperty ("f", 0.0)); eng.push ({ C::Volume, i, 0, (float) (double) x.getProperty ("vol", .5) }); eng.push ({ C::Mute, i, (bool) x.getProperty ("muted", false) }); eng.push ({ C::Solo, i, (bool) x.getProperty ("solo", false) }); } }
+        else if (t == "transport.bpm") { bpmNow = (double) c.getProperty ("bpm", 124.0); put ({ C::Bpm, 0, 0, (float) bpmNow }); }
+        else if (t == "clip.tap" && ln >= 0) { scene = -1; put ({ C::Tap, ln, (int) c.getProperty ("slot", 0) }); }
+        else if (t == "clip.stopAll") { scene = -1; put ({ C::StopAll }); }
+        else if (t == "clips.set") each (c.getProperty ("lanes", {}), [this] (int i, int v) { put ({ C::SetClip, i, v }); });
+        else if (t == "scene.launch") { scene = c.getProperty ("index", -1); const auto o = c.getProperty ("lanes", {}); for (int i = 0; i < gs::MAXL; ++i) if (keyOf[(size_t) i].isNotEmpty() && mx[(size_t) i].view) put ({ C::Queue, i, (int) o.getProperty (keyOf[(size_t) i], -1) }); put ({ C::Scene }); sceneWait = true; } // só as linhas da tela, como no motor antigo
+        else if (t == "mixer.volume" && ln >= 0) { mx[(size_t) ln].vol = val; mix (ln); }
+        else if (t == "mixer.mute" && ln >= 0) { mx[(size_t) ln].mute = isOn; mix (ln); }
+        else if (t == "mixer.solo" && ln >= 0) { mx[(size_t) ln].solo = isOn; mix (ln); }
+        else if (t == "master.volume") { master0 = val; if (! pv.on) put ({ C::Master, 0, 0, val }); }
+        else if (t == "master.pump") put ({ C::Pump, 0, 0, val });
+        else if (t == "settings.set") { const auto g = c.getProperty ("cfg", {}); const auto q = g.getProperty ("launch", "bar").toString(); put ({ C::Launch, 0, q == "beat" ? 2 : q == "2bar" ? 1 : 0 }); put ({ C::Swing, 0, 0, (bool) g.getProperty ("swing", true) ? swing : 0.f }); }
+        else if (t == "lanes.sync") sync (c.getProperty ("lanes", {}));
+        else if (t == "lanes.view") view (c);
+        else if (t == "lane.remove") { if (ln >= gs::NLANES) drop (ln); }
         else if ((t == "drum.play" || t == "note.play" || t == "note.on") && ln >= 0) audition (t, ln, c);
         else if (t == "motor.report") emit (report());
     }
@@ -89,7 +97,12 @@ private:
     {
         const auto f = dir.getChildFile ("motor/" + g + ".json"); if (g == genre || g.isEmpty() || ! f.existsAsFile()) return false;
         dm.removeAudioCallback (this); eng.load (gs::Json::parse (f.loadFileAsString().toStdString())); eng.prepare (gs::kit (eng.kitId), (float) sr); genre = g;
-        eng.push ({ gs::Cmd::Master, 0, 0, master0 }); bpmNow = eng.bpm; dm.addAudioCallback (this); return true;
+        put ({ gs::Cmd::Master, 0, 0, master0 }); bpmNow = eng.bpm; dm.addAudioCallback (this);
+        // o load trocou o volume das 14 linhas pelo do gênero: vale o da tela, como no motor antigo
+        for (int i = 0; i < gs::NLANES; ++i) if (mx[(size_t) i].known) { sVol[(size_t) i] = -1; mix (i); }
+        // os loops já montados foram lidos com o gênero anterior: refeitos com o novo (o timbre padrão de cada linha é o do gênero)
+        const auto old = cache; for (const auto& [k, js] : old) { const int sl = k / 16, i = k % 16; if (keyOf[(size_t) sl].isEmpty()) continue; if (js.startsWith ("\x01")) genrePat (sl, i); else if (js.isNotEmpty()) { cache.erase (k); setPat (sl, i, juce::JSON::parse (js)); } }
+        return true;
     }
     // ---- loops do usuário e do editor: montados aqui, fora do áudio, e entregues prontos ao motor ----
     static gs::Json toJson (const juce::var& v) { return gs::Json::parse (juce::JSON::toString (v, true).toStdString()); }
@@ -97,25 +110,35 @@ private:
     {
         const auto key = ln * 16 + slot; const auto js = v.isObject() ? juce::JSON::toString (v, true) : juce::String();
         if (cache[key] == js && cache.count (key)) return; cache[key] = js;
-        const gs::Pattern* p = nullptr; if (js.isNotEmpty()) { owned.push_back (std::make_unique<gs::Pattern> (eng.parse (toJson (v), ln))); p = owned.back().get(); }
-        mine[key] = p; eng.push ({ gs::Cmd::Pat, ln, slot, 0, 0, p });
+        const int tp = tyOf[(size_t) ln]; if (tp < 0) return;
+        const gs::Pattern* p = nullptr; if (js.isNotEmpty()) { owned.push_back (std::make_unique<gs::Pattern> (eng.parse (toJson (v), tp))); p = owned.back().get(); }
+        mine[key] = p; put ({ gs::Cmd::Pat, ln, slot, 0, 0, p });
     }
-    void patterns (const juce::var& u) { for (int ln = 0; ln < gs::NLANES; ++ln) { const auto a = u.getProperty (gs::laneName (ln), {}); for (int i = 0; i < 4; ++i) setPat (ln, 4 + i, a.isArray() && i < a.size() ? a[i] : juce::var()); } }
+    void patterns (const juce::var& u) { for (int ln = 0; ln < gs::MAXL; ++ln) { if (keyOf[(size_t) ln].isEmpty()) continue; const auto a = u.getProperty (keyOf[(size_t) ln], {}); for (int i = 0; i < 4; ++i) setPat (ln, 4 + i, a.isArray() && i < a.size() ? a[i] : juce::var()); } }
+    // loop i (1 a 4) de uma linha da Livre que segue o gênero: uma cópia do loop do gênero, montada aqui (a marca \x01 + gênero diz qual)
+    void genrePat (int sl, int i)
+    {
+        const auto key = sl * 16 + i; const auto js = juce::String ("\x01") + genre; if (cache.count (key) && cache[key] == js) return; cache[key] = js;
+        const int tp = tyOf[(size_t) sl]; const gs::Pattern* p = nullptr; if (tp < 0) return;
+        const auto& a = eng.st["p"][gs::laneName (tp)].a; if (i < (int) a.size()) { owned.push_back (std::make_unique<gs::Pattern> (eng.parse (a[(size_t) i], tp))); p = owned.back().get(); }
+        mine[key] = p; put ({ gs::Cmd::Pat, sl, i, 0, 0, p });
+    }
     void freeOld() { while (auto* p = eng.takeOld()) for (auto it = owned.begin(); it != owned.end(); ++it) if (it->get() == p) { owned.erase (it); break; } }
     // timbre da linha para a audição: o do loop tocando (do gênero ou do usuário), senão o do 1º loop
     int synFor (int ln)
     {
         const int a = eng.snap.active[(size_t) ln]; const gs::Pattern* p = nullptr;
+        if (ln >= gs::NLANES) { auto m = [&] (int k) -> const gs::Pattern* { auto it = mine.find (ln * 16 + k); return it != mine.end() ? it->second : nullptr; }; if (a >= 0 && a < 8) p = m (a); if (! p) p = m (0); return p ? p->syn : eng.defaultSyn (std::max (0, tyOf[(size_t) ln])); }
         if (a >= 4 && a < 8) { auto it = mine.find (ln * 16 + a); p = it != mine.end() ? it->second : nullptr; } else if (a >= 0 && a < (int) eng.pat[(size_t) ln].size()) p = &eng.pat[(size_t) ln][(size_t) a];
         if (! p && ! eng.pat[(size_t) ln].empty()) p = &eng.pat[(size_t) ln][0];
         return p ? p->syn : eng.defaultSyn (ln);
     }
     void audition (const juce::String& t, int ln, const juce::var& c)
     {
-        const float v = (float) (double) c.getProperty ("velocity", 1.0);
-        if (ln < gs::NDRUM) { const int row = c.getProperty ("row", 0); const float f = ln == gs::TOM && row < (int) rows[(size_t) ln].size() ? eng.tomFreq (rows[(size_t) ln][(size_t) row]) : 0.f; eng.push ({ gs::Cmd::HitNow, ln, ln == gs::PERC ? synFor (ln) : 0, v > 0 ? v : 1.f, f }); return; }
+        const float v = (float) (double) c.getProperty ("velocity", 1.0); const int tp = tyOf[(size_t) ln]; if (tp < 0) return;
+        if (tp < gs::NDRUM) { const int row = c.getProperty ("row", 0); const float f = tp == gs::TOM && row < (int) rows[(size_t) ln].size() ? eng.tomFreq (rows[(size_t) ln][(size_t) row]) : 0.f; put ({ gs::Cmd::HitNow, ln, tp == gs::PERC ? synFor (ln) : 0, v > 0 ? v : 1.f, f }); return; }
         static const float dur[7] = { .3f, .3f, .5f, .8f, .25f, .3f, 1.6f }; const int note = c.getProperty ("note", 60);
-        eng.push ({ gs::Cmd::HitNow, ln, synFor (ln), (float) note, dur[ln - gs::NDRUM] });
+        put ({ gs::Cmd::HitNow, ln, synFor (ln), (float) note, dur[tp - gs::NDRUM] });
         if (t == "note.on") held[c.getProperty ("id", "").toString()] = { note, v > 0 ? v : 1.f, eng.snap.pos.load() - latS };
     }
     // piano roll: soltou a nota gravando; encaixa na grade (1/16) como o motor antigo e avisa a tela
@@ -134,11 +157,12 @@ private:
     {
         static const char* K[5] = { "rev", "dly", "ech", "dst", "flt" }; static const char* P[gs::NP] = { "mix", "decay", "tone", "fb", "beat", "drive", "cut", "res", "lfo" };
         int f = -1; for (int i = 0; i < 5; ++i) if (key == K[i]) f = i; if (f < 0 || ! v.isObject()) return; using C = gs::Cmd;
-        uint32_t mask = 0; int nl = 0; if (auto* a = v.getProperty ("links", {}).getArray()) for (auto& x : *a) { const int i = lane (x.toString()); if (i >= 0) mask |= 1u << i; ++nl; }
+        uint32_t mask = 0; uint64_t ext = 0; int nl = 0; fxLinks[(size_t) f].clear(); if (auto* a = v.getProperty ("links", {}).getArray()) for (auto& x : *a) { const int i = lane (x.toString()); if (i >= 0 && i < gs::NLANES) mask |= 1u << i; else if (i >= gs::NLANES) ext |= uint64_t (1) << i; fxLinks[(size_t) f].add (x.toString()); ++nl; }
+        for (int sl = gs::NLANES; sl < gs::MAXL; ++sl) { const bool w = (ext >> sl) & 1, h = (linkSent[(size_t) f] >> sl) & 1; if (w != h) put ({ C::Fx, f, gs::FF_LINK, (float) sl, w ? 1.f : 0.f }); } linkSent[(size_t) f] = ext;
         const bool xt = v.getProperty ("xt", false), act = (bool) v.getProperty ("on", false) || xt, master = (bool) v.getProperty ("master", false) || (xt && nl == 0); // X-Pad sem linhas: a música toda
-        const auto p = v.getProperty ("p", {}); for (int i = 0; i < gs::NP; ++i) if (p.hasProperty (P[i])) eng.push ({ C::Fx, f, i, (float) (double) p.getProperty (P[i], 0.0) });
-        eng.push ({ C::Fx, f, gs::FF_STYLE, (float) (int) v.getProperty ("style", 0) }); eng.push ({ C::Fx, f, gs::FF_MASK, (float) mask }); eng.push ({ C::Fx, f, gs::FF_MASTER, master ? 1.f : 0.f });
-        eng.push ({ C::Fx, f, gs::FF_XB, v.getProperty ("xb", {}).isVoid() ? 0.f : (float) (double) v.getProperty ("xb", 0.0) }); eng.push ({ C::Fx, f, gs::FF_ACT, act ? 1.f : 0.f });
+        const auto p = v.getProperty ("p", {}); for (int i = 0; i < gs::NP; ++i) if (p.hasProperty (P[i])) put ({ C::Fx, f, i, (float) (double) p.getProperty (P[i], 0.0) });
+        put ({ C::Fx, f, gs::FF_STYLE, (float) (int) v.getProperty ("style", 0) }); put ({ C::Fx, f, gs::FF_MASK, (float) mask }); put ({ C::Fx, f, gs::FF_MASTER, master ? 1.f : 0.f });
+        put ({ C::Fx, f, gs::FF_XB, v.getProperty ("xb", {}).isVoid() ? 0.f : (float) (double) v.getProperty ("xb", 0.0) }); put ({ C::Fx, f, gs::FF_ACT, act ? 1.f : 0.f });
         // rabo de reverb, delay e echo: a tela mostra quanto falta (fx.tail), como no motor antigo
         if (f <= 2) { auto& T = tails[(size_t) f]; if (T.act && ! act && T.until <= 0) { const double sec = tailSec (f, v); T.until = juce::Time::getMillisecondCounterHiRes() + sec * 1000; tailEvent (key, sec); } else if (act && T.until > 0) { T.until = 0; tailEvent (key, 0); } T.act = act; T.key = key; }
     }
@@ -157,10 +181,10 @@ private:
     void remix (const juce::String& a, const juce::var& c)
     {
         using C = gs::Cmd; const int on = (bool) c.getProperty ("on", false) ? 1 : 0; const float x = (float) (double) c.getProperty ("x", .5), y = (float) (double) c.getProperty ("y", 0.0), val = (float) (double) c.getProperty ("value", .5);
-        if (a == "open") eng.push ({ C::Rx, 1, 6 }); else if (a == "close") eng.push ({ C::Rx, 0, 6 }); else if (a == "reset") eng.push ({ C::Rx, 0, 5 });
-        else if (a == "filter") eng.push ({ C::Rx, on, 0, x, y }); else if (a == "gate") eng.push ({ C::Rx, on, 1, val }); else if (a == "pitch") eng.push ({ C::Rx, on, 2, val });
-        else if (a == "echo") eng.push ({ C::Rx, on, (bool) c.getProperty ("first", false) ? 7 : 3, x, y });
-        else if (a == "tape") { const auto k = c.getProperty ("action", "").toString(); eng.push ({ C::Rx, on, 4, k == "rev" ? 1.f : k == "scr" ? 2.f : 3.f }); }
+        if (a == "open") put ({ C::Rx, 1, 6 }); else if (a == "close") put ({ C::Rx, 0, 6 }); else if (a == "reset") put ({ C::Rx, 0, 5 });
+        else if (a == "filter") put ({ C::Rx, on, 0, x, y }); else if (a == "gate") put ({ C::Rx, on, 1, val }); else if (a == "pitch") put ({ C::Rx, on, 2, val });
+        else if (a == "echo") put ({ C::Rx, on, (bool) c.getProperty ("first", false) ? 7 : 3, x, y });
+        else if (a == "tape") { const auto k = c.getProperty ("action", "").toString(); put ({ C::Rx, on, 4, k == "rev" ? 1.f : k == "scr" ? 2.f : 3.f }); }
     }
     void send1 (juce::DynamicObject* o) { juce::Array<juce::var> ev; ev.add (juce::var (o)); emit (juce::var (ev)); }
     void notice (const char* code) { auto* o = obj ("notice"); o->setProperty ("code", code); send1 (o); }
@@ -172,11 +196,11 @@ private:
     {
         if (recOn || recCount) return; const int64_t now = eng.snap.now.load(), beat = (int64_t) (60 / bpmNow * sr); int64_t t0 = now + (int64_t) (.12 * sr);
         if (eng.snap.playing) { const int64_t b0 = now - (int64_t) eng.snap.pos.load(); t0 = b0 + ((now + (int64_t) (.06 * sr) - b0 + beat - 1) / beat) * beat; }
-        const int64_t start = t0 + 3 * beat; for (int i = 0; i < 3; ++i) eng.push ({ gs::Cmd::Click, 0, i == 0 ? 1 : 0, 0, 0, nullptr, t0 + i * beat });
+        const int64_t start = t0 + 3 * beat; for (int i = 0; i < 3; ++i) put ({ gs::Cmd::Click, 0, i == 0 ? 1 : 0, 0, 0, nullptr, t0 + i * beat });
         recFile.deleteFile(); juce::WavAudioFormat wav; std::unique_ptr<juce::OutputStream> os (recFile.createOutputStream());
         if (auto* w = os ? wav.createWriterFor (os, juce::AudioFormatWriterOptions{}.withSampleRate (sr).withNumChannels (2).withBitsPerSample (16)).release() : nullptr)
         { recThread.startThread(); recWriter = std::make_unique<juce::AudioFormatWriter::ThreadedWriter> (w, recThread, 1 << 17); recLen = 0; recFrom = start; recW = recWriter.get(); }
-        if (! eng.snap.playing) eng.push ({ gs::Cmd::Play, 0, 0, 0, 0, nullptr, start }); // o relógio já entra no tempo certo depois dos 3 cliques
+        if (! eng.snap.playing) put ({ gs::Cmd::Play, 0, 0, 0, 0, nullptr, start }); // o relógio já entra no tempo certo depois dos 3 cliques
         recOn = true; recCount = 3; recBeat = t0; recState (true, 3, (double) (start - now) / sr * 1000); notice ("rec.countIn");
     }
     void recTick()
@@ -209,9 +233,9 @@ private:
     const gs::Audio* audBuf = nullptr; juce::String audTok; int audSeen = 0, audSkip = 0;
     void audition (const gs::Audio* a, bool loop, const juce::String& tok)
     {
-        if (audBuf) { audSkip++; eng.push ({ gs::Cmd::AudStop }); }
+        if (audBuf) { audSkip++; put ({ gs::Cmd::AudStop }); }
         if (! a || a->size() < 2) { audBuf = nullptr; auto* o = obj ("sample.audition"); o->setProperty ("token", tok); o->setProperty ("ok", false); send1 (o); return; }
-        const double d = (double) a->size() / a->sr, lim = loop ? std::min (16., std::max (d * 2, 4.)) : std::min (d + .05, 12.); audBuf = a; audTok = tok; eng.push ({ gs::Cmd::Aud, 0, loop ? 1 : 0, (float) lim, 0, nullptr, 0, a });
+        const double d = (double) a->size() / a->sr, lim = loop ? std::min (16., std::max (d * 2, 4.)) : std::min (d + .05, 12.); audBuf = a; audTok = tok; put ({ gs::Cmd::Aud, 0, loop ? 1 : 0, (float) lim, 0, nullptr, 0, a });
     }
     void audTick() { const int e = eng.snap.audEnded.load(); while (audSeen < e) { ++audSeen; if (audSkip > 0) { --audSkip; continue; } if (audBuf) { audBuf = nullptr; auto* o = obj ("sample.auditionEnded"); o->setProperty ("token", audTok); send1 (o); } } }
     // ---- microfone (Explorar > Gravar): até 60 s, cortado e normalizado como no motor antigo ----
@@ -251,27 +275,85 @@ private:
     struct Pv { bool on = false; juce::String id; juce::var plan; int bars = 8, lastBar = -9; bool end = true; double endAt = 0, fadeFrom = 0; float bpm0 = 124, vol0 = .8f; } pv; float pvVol = 1, pvBase = .6f, master0 = .8f;
     void pvStart (const juce::var& c)
     {
-        if (pv.on) pvStop (false); switchGenre (c.getProperty ("genre", "house").toString()); pv = Pv(); pv.on = true; pv.id = c.getProperty ("id", "").toString(); pv.plan = c.getProperty ("plan", {}); pv.bars = c.getProperty ("bars", 8); pv.end = ! c.hasProperty ("end") || (bool) c.getProperty ("end", true); pv.bpm0 = (float) bpmNow;
+        if (pv.on) pvStop (false); switchGenre (c.getProperty ("genre", "house").toString()); pv = Pv(); pv.on = true; mixAll(); pv.id = c.getProperty ("id", "").toString(); pv.plan = c.getProperty ("plan", {}); pv.bars = c.getProperty ("bars", 8); pv.end = ! c.hasProperty ("end") || (bool) c.getProperty ("end", true); pv.bpm0 = (float) bpmNow;
         pvBase = c.hasProperty ("volume") ? (float) (double) c.getProperty ("volume", .6) : .6f; const float bpm = c.hasProperty ("bpm") ? (float) (double) c.getProperty ("bpm", 124.0) : 124.f;
-        eng.push ({ gs::Cmd::Stop }); eng.push ({ gs::Cmd::Bpm, 0, 0, bpm }); eng.push ({ gs::Cmd::Master, 0, 0, pvBase * pvVol }); pvSet (0); eng.push ({ gs::Cmd::Play });
+        put ({ gs::Cmd::Stop }); put ({ gs::Cmd::Bpm, 0, 0, bpm }); put ({ gs::Cmd::Master, 0, 0, pvBase * pvVol }); pvSet (0); put ({ gs::Cmd::Play });
     }
-    void pvSet (int b) { const auto sec = pv.plan[b]; for (int i = 0; i < gs::NLANES; ++i) { const auto v = sec.getProperty (gs::laneName (i), -1); eng.push ({ gs::Cmd::SetClip, i, b < pv.bars ? (int) v : -1 }); } }
+    void pvSet (int b) { const auto sec = pv.plan[b]; for (int i = 0; i < gs::NLANES; ++i) { const auto v = sec.getProperty (gs::laneName (i), -1); put ({ gs::Cmd::SetClip, i, b < pv.bars ? (int) v : -1 }); } }
     void pvTick()
     {
         if (! pv.on) return; const double t = wallMs();
-        if (pv.endAt > 0) { const double k = (t - pv.fadeFrom) / (pv.endAt - pv.fadeFrom); eng.push ({ gs::Cmd::Master, 0, 0, (float) (pvBase * pvVol * std::max (0., 1 - k)) }); if (t >= pv.endAt) pvStop (true); return; }
+        if (pv.endAt > 0) { const double k = (t - pv.fadeFrom) / (pv.endAt - pv.fadeFrom); put ({ gs::Cmd::Master, 0, 0, (float) (pvBase * pvVol * std::max (0., 1 - k)) }); if (t >= pv.endAt) pvStop (true); return; }
         const int bar = eng.snap.bar, step = eng.snap.step; if (! eng.snap.playing) return;
-        if (step >= 12 && bar != pv.lastBar) { pv.lastBar = bar; if (bar + 1 < pv.bars) for (int i = 0; i < gs::NLANES; ++i) { const auto v = pv.plan[bar + 1].getProperty (gs::laneName (i), -1); eng.push ({ gs::Cmd::Queue, i, (int) v }); } }
-        if (bar >= pv.bars) { for (int i = 0; i < gs::NLANES; ++i) eng.push ({ gs::Cmd::SetClip, i, -1 }); if (pv.end) { eng.push ({ gs::Cmd::HitNow, gs::KICK, 0, 1 }); eng.push ({ gs::Cmd::HitNow, gs::FX, gs::S_IMPACT, 60, 2 }); } pv.fadeFrom = t + (pv.end ? 500 : 0); pv.endAt = pv.fadeFrom + (pv.end ? 2100 : 500); }
+        if (step >= 12 && bar != pv.lastBar) { pv.lastBar = bar; if (bar + 1 < pv.bars) for (int i = 0; i < gs::NLANES; ++i) { const auto v = pv.plan[bar + 1].getProperty (gs::laneName (i), -1); put ({ gs::Cmd::Queue, i, (int) v }); } }
+        if (bar >= pv.bars) { for (int i = 0; i < gs::NLANES; ++i) put ({ gs::Cmd::SetClip, i, -1 }); if (pv.end) { put ({ gs::Cmd::HitNow, gs::KICK, 0, 1 }); put ({ gs::Cmd::HitNow, gs::FX, gs::S_IMPACT, 60, 2 }); } pv.fadeFrom = t + (pv.end ? 500 : 0); pv.endAt = pv.fadeFrom + (pv.end ? 2100 : 500); }
     }
     void pvStop (bool natural)
     {
-        if (! pv.on) return; pv.on = false; eng.push ({ gs::Cmd::Stop }); eng.push ({ gs::Cmd::Bpm, 0, 0, pv.bpm0 }); eng.push ({ gs::Cmd::Master, 0, 0, master0 });
+        if (! pv.on) return; pv.on = false; mixAll(); put ({ gs::Cmd::Stop }); put ({ gs::Cmd::Bpm, 0, 0, pv.bpm0 }); put ({ gs::Cmd::Master, 0, 0, master0 });
         if (natural) { auto* o = obj ("preview.state"); o->setProperty ("id", pv.id); o->setProperty ("playing", false); send1 (o); }
     }
     struct Held { int note; float vel; double pos; };
-    std::map<juce::String, Held> held; std::map<int, juce::String> cache; std::map<int, const gs::Pattern*> mine; std::vector<std::unique_ptr<gs::Pattern>> owned; std::array<std::vector<float>, gs::NLANES> rows; double latS = 0;
-    static int lane (const juce::String& k) { for (int i = 0; i < gs::NLANES; ++i) if (k == gs::laneName (i)) return i; return -1; }
+    std::map<juce::String, Held> held; std::map<int, juce::String> cache; std::map<int, const gs::Pattern*> mine; std::vector<std::unique_ptr<gs::Pattern>> owned; std::array<std::vector<float>, gs::MAXL> rows; double latS = 0;
+    // ---- linhas das telas (C4b): a chave de cada linha da tela e a linha do motor que toca por ela ----
+    // as 14 do gênero têm o nome do tipo (kick, bass...); as da Livre (f1, f2...) ganham uma das 50 livres, com o seu tipo
+    std::array<juce::String, gs::MAXL> keyOf; std::map<juce::String, int> slotOf; std::array<int, gs::MAXL> tyOf {}; std::set<juce::String> viewKeys;
+    // o que a tela diz (volume, mudo, solo, se está na tela) e o que já foi mandado ao motor (-1 = ainda não)
+    struct Mix { float vol = .5f; bool mute = false, solo = false, view = false, known = false; }; std::array<Mix, gs::MAXL> mx; std::array<float, gs::MAXL> sVol {}; std::array<int, gs::MAXL> sMute {}, sSolo {};
+    std::array<uint64_t, 5> linkSent {}; std::array<juce::StringArray, 5> fxLinks;
+    int lane (const juce::String& k) const { auto it = slotOf.find (k); return it == slotOf.end() ? -1 : it->second; }
+    static int typeIdx (const juce::String& t) { for (int i = 0; i < gs::NLANES; ++i) if (t == gs::laneName (i)) return i; return -1; }
+    void put (const gs::Cmd& c) { for (int i = 0; i < 500 && on && eng.cmdRoom() == 0; ++i) juce::Thread::sleep (1); eng.push (c); } // fila cheia: espera o áudio esvaziar um pouco
+    // só tocam as linhas da tela (fora dela: mudas), e o solo vale entre elas, como no motor antigo; a prévia da tela inicial usa as 14 do gênero
+    void mix (int sl)
+    {
+        const auto u = (size_t) sl; const auto& m = mx[u]; const bool vis = pv.on ? sl < gs::NLANES : m.view; const int mu = m.mute || ! vis ? 1 : 0, so = m.solo && vis ? 1 : 0; using C = gs::Cmd;
+        if (m.known && sVol[u] != m.vol) { sVol[u] = m.vol; put ({ C::Volume, sl, 0, m.vol }); } if (sMute[u] != mu) { sMute[u] = mu; put ({ C::Mute, sl, mu }); } if (sSolo[u] != so) { sSolo[u] = so; put ({ C::Solo, sl, so }); }
+    }
+    void mixAll() { for (int i = 0; i < gs::MAXL; ++i) if (keyOf[(size_t) i].isNotEmpty()) mix (i); }
+    void view (const juce::var& c)
+    {
+        viewKeys.clear(); if (auto* a = c.getProperty ("lanes", {}).getArray()) for (auto& x : *a) viewKeys.insert (x.toString());
+        const bool reset = c.getProperty ("reset", false); if (reset) scene = -1; // trocou de tela: sem solo e sem cena
+        for (int i = 0; i < gs::MAXL; ++i) { const auto u = (size_t) i; if (keyOf[u].isEmpty()) continue; mx[u].view = viewKeys.count (keyOf[u]) > 0; if (reset) mx[u].solo = false; mix (i); }
+    }
+    // a lista inteira das linhas: as da Livre que chegaram ganham uma linha do motor; as que sumiram são desligadas (o Criar novo fica para a C4c)
+    void sync (const juce::var& v)
+    {
+        auto* a = v.getArray(); if (! a) return; std::set<juce::String> seen;
+        for (auto& x : *a)
+        {
+            const auto key = x.getProperty ("key", "").toString(); const int tp = typeIdx (x.getProperty ("type", "").toString()); int i = lane (key);
+            if (i < 0 || i >= gs::NLANES)
+            {
+                if (x.getProperty ("group", "").toString() != "free" || tp < 0) continue; seen.insert (key);
+                if (i >= 0 && tyOf[(size_t) i] != tp) { drop (i); i = -1; }
+                if (i < 0 && (i = take (key, tp)) < 0) continue; // as 50 já estão em uso: a linha fica muda
+                const auto b = x.getProperty ("base", {}); for (int k = 0; k < 4; ++k) if (b.isArray()) setPat (i, k, k < b.size() ? b[k] : juce::var()); else genrePat (i, k);
+            }
+            const auto u = (size_t) i; rows[u].clear(); if (auto* rr = x.getProperty ("rows", {}).getArray()) for (auto& r0 : *rr) rows[u].push_back ((float) (double) r0.getProperty ("f", 0.0));
+            mx[u].vol = (float) (double) x.getProperty ("vol", .5); mx[u].mute = x.getProperty ("muted", false); mx[u].solo = x.getProperty ("solo", false); mx[u].known = true; mix (i);
+        }
+        for (int i = gs::NLANES; i < gs::MAXL; ++i) if (keyOf[(size_t) i].isNotEmpty() && ! seen.count (keyOf[(size_t) i])) drop (i);
+    }
+    int take (const juce::String& key, int tp)
+    {
+        for (int i = gs::NLANES; i < gs::MAXL; ++i)
+        {
+            const auto u = (size_t) i; if (keyOf[u].isNotEmpty()) continue;
+            keyOf[u] = key; slotOf[key] = i; tyOf[u] = tp; mx[u] = Mix(); mx[u].view = viewKeys.count (key) > 0; sVol[u] = -1; sMute[u] = sSolo[u] = 0; la[u] = lq[u] = -9; // o motor zera a linha: volume .5, sem mudo e sem solo
+            eng.reserveLane (i, tp); put ({ gs::Cmd::Lane, i, tp }); // conjunto e eco reservados antes, fora do áudio
+            for (int f = 0; f < 5; ++f) if (fxLinks[(size_t) f].contains (key)) { put ({ gs::Cmd::Fx, f, gs::FF_LINK, (float) i, 1.f }); linkSent[(size_t) f] |= uint64_t (1) << i; }
+            return i;
+        }
+        return -1;
+    }
+    void drop (int i)
+    {
+        const auto u = (size_t) i; put ({ gs::Cmd::Lane, i, -1 }); slotOf.erase (keyOf[u]); keyOf[u] = {}; tyOf[u] = -1; mx[u] = Mix(); rows[u].clear();
+        for (int k = 0; k < 16; ++k) { cache.erase (i * 16 + k); mine.erase (i * 16 + k); } // o motor devolve os loops desta linha (freeOld apaga)
+        for (int f = 0; f < 5; ++f) if ((linkSent[(size_t) f] >> i) & 1) { put ({ gs::Cmd::Fx, f, gs::FF_LINK, (float) i, 0.f }); linkSent[(size_t) f] &= ~(uint64_t (1) << i); }
+    }
     template <typename F> void each (const juce::var& o, F f) { if (auto* d = o.getDynamicObject()) for (auto& p : d->getProperties()) { const int i = lane (p.name.toString()); if (i >= 0) f (i, (int) p.value); } }
     static juce::DynamicObject* obj (const char* type) { auto* o = new juce::DynamicObject(); o->setProperty ("type", type); return o; }
 
@@ -298,7 +380,7 @@ private:
         if (pl != lastPlay) { lastPlay = pl; auto* o = obj ("transport.state"); o->setProperty ("playing", pl); ev.add (juce::var (o)); }
         if (pl && s.step != lastStep) { lastStep = s.step; auto* o = obj ("transport.step"); o->setProperty ("step", lastStep); o->setProperty ("bar", (int) s.bar); ev.add (juce::var (o)); if (lastStep % 4 == 0) { auto* p = obj ("pulse"); p->setProperty ("value", .6); ev.add (juce::var (p)); } } else if (! pl) lastStep = -1;
         bool ch = scene != lastScene; lastScene = scene; bool anyQ = false; auto* lanes = new juce::DynamicObject(); auto* pk = new juce::DynamicObject();
-        for (int i = 0; i < gs::NLANES; ++i) { const auto u = (size_t) i; const int a = s.active[u], q = s.queued[u]; ch |= a != la[u] || q != lq[u]; la[u] = a; lq[u] = q; anyQ |= q != -2; auto* x = new juce::DynamicObject(); x->setProperty ("active", a); x->setProperty ("queued", q == -2 ? juce::var() : juce::var (q)); lanes->setProperty (gs::laneName (i), juce::var (x)); pk->setProperty (gs::laneName (i), (double) s.peak[u].exchange (0.f)); }
+        for (int i = 0; i < gs::MAXL; ++i) { const auto u = (size_t) i; if (keyOf[u].isEmpty()) continue; const juce::Identifier id (keyOf[u]); const int a = s.active[u], q = s.queued[u]; ch |= a != la[u] || q != lq[u]; la[u] = a; lq[u] = q; anyQ |= q != -2; auto* x = new juce::DynamicObject(); x->setProperty ("active", a); x->setProperty ("queued", q == -2 ? juce::var() : juce::var (q)); lanes->setProperty (id, juce::var (x)); pk->setProperty (id, (double) s.peak[u].exchange (0.f)); }
         juce::var lv (lanes), pv (pk);
         if (this->pv.on) ch = false;
         if (ch) { auto* o = obj ("clips"); o->setProperty ("scene", scene); o->setProperty ("lanes", lv); ev.add (juce::var (o)); }
@@ -310,12 +392,12 @@ private:
     juce::var report()
     {
         auto* o = obj ("motor.relatorio"); o->setProperty ("placa", dm.getCurrentAudioDevice() ? dm.getCurrentAudioDevice()->getName() : juce::String()); o->setProperty ("sr", sr); o->setProperty ("bloco", block); o->setProperty ("latencia_placa_ms", latMs); o->setProperty ("blocos", (juce::int64) calls); o->setProperty ("atrasados", (juce::int64) late);
-        o->setProperty ("pior_ms", worst.load()); o->setProperty ("media_pct", 100. * total.load() / std::max (1., (double) calls * block * 1000. / sr)); o->setProperty ("perdidos", (int) eng.dropped.load()); o->setProperty ("xruns", dm.getXRunCount()); o->setProperty ("loops_guardados", (int) owned.size()); o->setProperty ("som", sound.load());
+        o->setProperty ("pior_ms", worst.load()); o->setProperty ("media_pct", 100. * total.load() / std::max (1., (double) calls * block * 1000. / sr)); o->setProperty ("perdidos", (int) eng.dropped.load()); o->setProperty ("xruns", dm.getXRunCount()); o->setProperty ("loops_guardados", (int) owned.size()); o->setProperty ("linhas_livres", (int) std::count_if (keyOf.begin() + gs::NLANES, keyOf.end(), [] (const juce::String& k) { return k.isNotEmpty(); })); o->setProperty ("som", sound.load());
         task_vm_info_data_t i; mach_msg_type_number_t n = TASK_VM_INFO_COUNT; if (task_info (mach_task_self(), TASK_VM_INFO, (task_info_t) &i, &n) == KERN_SUCCESS) o->setProperty ("memoria_MB", (double) i.phys_footprint / 1048576.);
         juce::Array<juce::var> a; a.add (juce::var (o)); return juce::var (a);
     }
 
-    Emit emit; juce::File dir; gs::Engine eng; juce::AudioDeviceManager dm; bool on = false; std::vector<float> l, r; double sr = 48000, latMs = 0; float swing = .10f; int scene = -1, lastScene = -1, lastStep = -1, block = 0, sceneTicks = 0; bool lastPlay = false, sceneWait = false, wantPlay = false; std::array<int, gs::NLANES> la {}, lq {};
+    Emit emit; juce::File dir; gs::Engine eng; juce::AudioDeviceManager dm; bool on = false; std::vector<float> l, r; double sr = 48000, latMs = 0; float swing = .10f; int scene = -1, lastScene = -1, lastStep = -1, block = 0, sceneTicks = 0; bool lastPlay = false, sceneWait = false, wantPlay = false; std::array<int, gs::MAXL> la {}, lq {};
     std::atomic<bool> armed { false }, sound { false }; std::atomic<double> found { 0 }, total { 0 }, worst { 0 }; std::atomic<long> calls { 0 }, late { 0 }; double tJs = 0, tRecv = 0;
 };
 }
