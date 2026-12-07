@@ -103,7 +103,8 @@ async function teste(){
   engine.send({type:'transport.stop'});await espera(500);zp();engine.send({type:'scene.launch',index:0,lanes:{[K('kick')]:1,[K('bass')]:2}});await espera(2000);
   c6.cenaLivre=st().playing&&act(K('kick'))===1&&act(K('bass'))===2&&act(K('hat'))===-1&&soa([K('kick'),K('bass')])&&cala([K('hat')])&&cala(PRIN);
   g.setUserPat(K('kick'),0,{len:16,data:[0,4,8,12]});g.setUserPat(K('lead'),1,{len:16,data:[[0,72,2],[8,75,2]]});syncLanes();await espera(300);
-  engine.send({type:'clip.tap',lane:K('kick'),slot:4});engine.send({type:'clip.tap',lane:K('lead'),slot:5});zp();await espera(5000);c6.loopDoUsuario=act(K('kick'))===4&&act(K('lead'))===5&&soa([K('kick'),K('lead')]);
+  engine.send({type:'clip.tap',lane:K('kick'),slot:4});engine.send({type:'clip.tap',lane:K('lead'),slot:5});{const t0=Date.now();while(Date.now()-t0<10000&&!(act(K('kick'))===4&&act(K('lead'))===5))await espera(100);c6.loopDoUsuarioMs=Date.now()-t0} // a troca espera o fim do ciclo do loop que está tocando
+  zp();await espera(2000);c6.loopDoUsuario=act(K('kick'))===4&&act(K('lead'))===5&&soa([K('kick'),K('lead')]);if(!c6.loopDoUsuario)c6.loopDoUsuarioVeja=[act(K('kick')),act(K('lead')),soa([K('kick')]),soa([K('lead')])].join();
   engine.send({type:'transport.stop'});await espera(800);zp();engine.send({type:'drum.play',lane:K('hat')});engine.send({type:'note.play',lane:K('chord'),note:60});await espera(700);c6.audicaoLivre=soa([K('hat'),K('chord')]);
   enterGenre('techno');await espera(3000);c6.generoMantemLivre=st().screen==='free'&&NK.every(k=>st().lanes.some(l=>l.key===k));
   zp();engine.send({type:'clips.set',lanes:Object.fromEntries(NK.map(k=>[k,0]))});engine.send({type:'transport.play'});await espera(3000);c6.livresNoTechno=soa(NK)&&cala(PRIN);

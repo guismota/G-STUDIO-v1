@@ -43,6 +43,10 @@ public:
 
     static double wallMs() { return (double) std::chrono::duration_cast<std::chrono::microseconds> (std::chrono::system_clock::now().time_since_epoch()).count() * .001; }
 
+    // app no fundo (iPad: tela bloqueada ou outro app na frente): o som continua, mas a página dorme; os eventos de tela
+    // param e, na volta, o estado inteiro é mandado de novo (transporte e clipes)
+    void segundoPlano (bool f) { fundo = f; if (! f) { lastPlay = ! eng.snap.playing; lastScene = -99; } }
+    long blocos() const { return calls.load(); }
     void setSound (bool on) { sound = on && juce::SystemStats::getEnvironmentVariable ("GS_MOTOR_AUTO", "") != "1"; }
     juce::String start()
     {
@@ -510,6 +514,7 @@ private:
     {
         if (trocouSaida.exchange (false) || (dm.getCurrentAudioDevice() == nullptr && ++semPlaca % 120 == 0)) seguirSaida(); // sem placa: tenta de novo a cada 2 s
         freeOld(); { const double t = wallMs(); grave.erase (std::remove_if (grave.begin(), grave.end(), [t] (const auto& g) { return t - g.first > 3000; }), grave.end()); } tailsTick(); recTick(); micTick(); audTick(); pvTick();
+        if (fundo) return; // no fundo, a página não recebe nada (ela está dormindo)
         auto& s = eng.snap; juce::Array<juce::var> ev; const bool pl = s.playing && ! this->pv.on; // a prévia da tela inicial não mexe na sessão
         if (pl != lastPlay) { lastPlay = pl; auto* o = obj ("transport.state"); o->setProperty ("playing", pl); ev.add (juce::var (o)); }
         if (pl && s.step != lastStep) { lastStep = s.step; auto* o = obj ("transport.step"); o->setProperty ("step", lastStep); o->setProperty ("bar", (int) s.bar); ev.add (juce::var (o)); if (lastStep % 4 == 0) { auto* p = obj ("pulse"); p->setProperty ("value", .6); ev.add (juce::var (p)); } } else if (! pl) lastStep = -1;
@@ -547,6 +552,7 @@ private:
     }
 
     Emit emit; juce::File dir; gs::Engine eng; juce::AudioDeviceManager dm; bool on = false; std::vector<float> l, r; double sr = 48000, latMs = 0; float swingG = .10f; bool swingOn = true; int scene = -1, lastScene = -1, lastStep = -1, block = 0, sceneTicks = 0; bool lastPlay = false, sceneWait = false, wantPlay = false; std::array<int, gs::MAXL> la {}, lq {};
+    bool fundo = false;
     std::atomic<bool> armed { false }, sound { ! GS_AUTOTESTE }; std::atomic<double> found { 0 }, total { 0 }, worst { 0 }; std::atomic<long> calls { 0 }, late { 0 }; double tJs = 0, tRecv = 0; // som: no app de verdade, sempre; no de teste, só com a chave
 };
 }

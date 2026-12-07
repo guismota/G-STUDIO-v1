@@ -48,7 +48,8 @@ endif()
 
 if(GS_IOS) # só iPad, deitado (as duas posições), tela cheia sem barra de status e sem dividir a tela com outro app
   set(GS_PLAT TARGETED_DEVICE_FAMILY 2 IPAD_SCREEN_ORIENTATIONS UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
-      STATUS_BAR_HIDDEN TRUE REQUIRES_FULL_SCREEN TRUE)
+      STATUS_BAR_HIDDEN TRUE REQUIRES_FULL_SCREEN TRUE
+      BACKGROUND_AUDIO_ENABLED TRUE) # C5b (dono, 2026-12-07): continua tocando com a tela bloqueada ou com outro app na frente
 else()
   set(GS_PLAT "")
 endif()

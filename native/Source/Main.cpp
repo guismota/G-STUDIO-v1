@@ -10,6 +10,7 @@
 
 #if JUCE_IOS
  #import <WebKit/WebKit.h>
+ #import <AVFoundation/AVFoundation.h>
 #endif
 
 using namespace juce;
@@ -113,7 +114,7 @@ static const char* autotesteScript = R"JS(
     var ls = false; try { localStorage.setItem('gs_t', '1'); ls = localStorage.getItem('gs_t') === '1'; localStorage.removeItem('gs_t'); } catch (e) {}
     var rep = { tipo: 'ambiente', ua: navigator.userAgent, seguro: window.isSecureContext, mediaDevices: !!navigator.mediaDevices,
       getUserMedia: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia), localStorage: ls, compat: window.GSC || null,
-      fonteRubik: document.fonts ? document.fonts.check('900 20px Rubik') : null, gancho: !!window.__gs,
+      fonteRubik: document.fonts ? document.fonts.check('900 20px Rubik') : null, wakeLock: !!navigator.wakeLock, gancho: !!window.__gs,
       pedidosGoogleFonts: performance.getEntriesByType('resource').filter(function(e){ return /fonts\.g/.test(e.name); }).length,
       fontesLocais: performance.getEntriesByType('resource').filter(function(e){ return /\/fonts\//.test(e.name); }).length,
       boasVindas: document.getElementById('onb').classList.contains('show'), termos: document.getElementById('terms').classList.contains('show') };
@@ -287,6 +288,20 @@ private:
     }
 
 public:
+    // iPad: o app foi para o fundo (tela bloqueada, outro app na frente) ou voltou. O som continua (Info.plist, áudio em
+    // segundo plano); só os eventos para a página param enquanto ela dorme
+    void segundoPlano (bool f)
+    {
+        if (motor != nullptr) motor->segundoPlano (f);
+       #if GS_AUTOTESTE
+        String cat;
+       #if JUCE_IOS
+        cat = String (([[AVAudioSession sharedInstance] category]).UTF8String) + " opcoes " + String ((int) [[AVAudioSession sharedInstance] categoryOptions]);
+       #endif
+        appendReport (var (String ("{\"tipo\":\"") + (f ? "fundo" : "frente") + "\",\"blocos\":" + String ((int64) (motor != nullptr ? motor->blocos() : -1)) + ",\"t\":" + String (Time::currentTimeMillis()) + ",\"sessao\":\"" + cat + "\"}"));
+       #endif
+    }
+
     // projeto .gstudio aberto com dois cliques no Finder (ou arrastado para o ícone do app): manda o arquivo para a página
     // (evento gsOpenFile, src/state/project-file.js), que pergunta se abre. Se a página ainda está carregando, espera o
     // aviso gsFileHello.
@@ -420,6 +435,9 @@ public:
        #if JUCE_IOS
         // a tela inteira do iPad, sem a barra de status (hora, bateria) e com a barrinha de baixo que some sozinha
         Desktop::getInstance().setKioskModeComponent (this, false);
+       #if GS_AUTOTESTE
+        Desktop::setScreenSaverEnabled (false); // versão de teste: a tela não apaga durante os testes longos
+       #endif
         if (auto* peer = getPeer())
             ajustarWebView ((UIView*) peer->getNativeHandle());
        #endif
@@ -450,6 +468,8 @@ public:
     // arquivo .gstudio aberto pelo Finder: o JUCE entrega o caminho (entre aspas se tiver espaço), às vezes antes de a janela existir
     void anotherInstanceStarted (const String& cl) override { openFiles (cl); if (window != nullptr) { for (auto& f : pending) window->content->openDocument (f); pending.clear(); } }
     void shutdown() override                         { window = nullptr; }
+    void suspended() override                        { if (window != nullptr) window->content->segundoPlano (true); }
+    void resumed() override                          { if (window != nullptr) window->content->segundoPlano (false); }
     void systemRequestedQuit() override              { quit(); }
 
 private:

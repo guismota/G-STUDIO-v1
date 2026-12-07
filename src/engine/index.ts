@@ -91,7 +91,8 @@ function send(cmd: Command) {
 let reqN = 0;
 function request(cmd: Command, replyType: EventType): Promise<any> {
   const token = 'q' + (++reqN);
-  return new Promise(res => { const off = on(replyType, (e: any) => { if (e.token === token) { off(); res(e) } }); send({ ...cmd, token } as Command) });
+  // engine.send (e não o send daqui): no app nativo o envio é trocado para chegar ao motor em C++ (src/platform/motor-nativo.js)
+  return new Promise(res => { const off = on(replyType, (e: any) => { if (e.token === token) { off(); res(e) } }); engine.send({ ...cmd, token } as Command) });
 }
 // arquivos gerados pelo motor (gravações): no app nativo serão arquivos no disco
 function file(id: string): Blob | null { return recFileById(id) }
