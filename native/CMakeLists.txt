@@ -1,6 +1,7 @@
-# G-STUDIO nativo (Mac): app JUCE que abre as telas atuais (a edição Mac/PC do build, dist-desktop/) dentro de uma janela,
-# sem servidor e sem internet. Etapa 1 do plano do app nativo (Opção A, aprovada em 2026-11-29).
+# G-STUDIO nativo (Mac e, desde a C5a, iPad): app JUCE que abre as telas atuais (a edição do build: dist-desktop/ no Mac,
+# dist-ipad/ no iPad) dentro de uma janela, sem servidor e sem internet. Etapa 1 do plano do app nativo (Opção A, 2026-11-29).
 # Montar: npm run app:mac   (faz o build do site e depois o app em native/build/)
+#         npm run app:ipad  (iPad: tools/app-ipad.sh, projeto do Xcode em native/build-ipad/)
 cmake_minimum_required(VERSION 3.22)
 
 # a versão do app é a mesma do site: package.json, appVersion (x.y.z.w)
@@ -9,7 +10,17 @@ string(JSON GS_VERSION GET "${GS_PKG}" appVersion)
 
 project(GStudio VERSION ${GS_VERSION} LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "macOS mínimo")
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+  # iPad (C5a): só iPad, deitado, tela cheia; a edição iPad do build (dist-ipad)
+  set(GS_IOS TRUE)
+  set(GS_ED "ipad")
+  enable_language(OBJCXX)
+  set(CMAKE_OSX_DEPLOYMENT_TARGET "16.0" CACHE STRING "iPadOS mínimo")
+else()
+  set(GS_IOS FALSE)
+  set(GS_ED "desktop")
+  set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "macOS mínimo")
+endif()
 
 # JUCE 9 (versão fixa), baixado do GitHub oficial na primeira montagem; fica em native/build, fora do git
 include(FetchContent)
@@ -28,11 +39,18 @@ if(GS_AUTOTESTE)
   set(GS_NAME "G-STUDIO Teste${GS_SUFIXO}")
   string(TOLOWER "io.github.guismota.gstudio.teste${GS_SUFIXO}" GS_BUNDLE)
   string(REPLACE " " "" GS_BUNDLE "${GS_BUNDLE}")
-  set(GS_WEB "${CMAKE_CURRENT_SOURCE_DIR}/../dist-test-desktop")
+  set(GS_WEB "${CMAKE_CURRENT_SOURCE_DIR}/../dist-test-${GS_ED}")
 else()
   set(GS_NAME "G-STUDIO")
   set(GS_BUNDLE "io.github.guismota.gstudio")
-  set(GS_WEB "${CMAKE_CURRENT_SOURCE_DIR}/../dist-desktop")
+  set(GS_WEB "${CMAKE_CURRENT_SOURCE_DIR}/../dist-${GS_ED}")
+endif()
+
+if(GS_IOS) # só iPad, deitado (as duas posições), tela cheia sem barra de status e sem dividir a tela com outro app
+  set(GS_PLAT TARGETED_DEVICE_FAMILY 2 IPAD_SCREEN_ORIENTATIONS UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+      STATUS_BAR_HIDDEN TRUE REQUIRES_FULL_SCREEN TRUE)
+else()
+  set(GS_PLAT "")
 endif()
 
 juce_add_gui_app(GStudio
@@ -43,16 +61,20 @@ juce_add_gui_app(GStudio
   ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/../public/logo-512.png"
   MICROPHONE_PERMISSION_ENABLED TRUE
   MICROPHONE_PERMISSION_TEXT "O G-STUDIO usa o microfone só quando você grava um som no Explorar."
-  DOCUMENT_EXTENSIONS gstudio) # projetos .gstudio abrem no app com dois cliques (1.7.10)
+  DOCUMENT_EXTENSIONS gstudio # projetos .gstudio abrem no app com dois cliques (1.7.10)
+  ${GS_PLAT})
 
 target_sources(GStudio PRIVATE Source/Main.cpp)
-if(APPLE)
+if(GS_IOS)
+  set_source_files_properties(Source/Main.cpp PROPERTIES LANGUAGE OBJCXX)
+elseif(APPLE)
   target_sources(GStudio PRIVATE Source/MacFileIcon.mm) # ícone do arquivo .gstudio no Finder (a prévia do projeto)
 endif()
 
 target_compile_definitions(GStudio PRIVATE
   JUCE_WEB_BROWSER=1
   JUCE_USE_CURL=0
+  JUCE_CONTENT_SHARING=$<BOOL:${GS_IOS}> # iPad: salvar pela janela de compartilhar (Salvar em Arquivos, AirDrop)
   JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:GStudio,JUCE_PRODUCT_NAME>"
   JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:GStudio,JUCE_VERSION>"
   GS_AUTOTESTE=$<BOOL:${GS_AUTOTESTE}>
@@ -64,30 +86,41 @@ target_link_libraries(GStudio
 
 # as telas vão dentro do app: Contents/Resources/web (cópia nova a cada montagem, sem sobras de versões antigas)
 if(NOT EXISTS "${GS_WEB}/index.html")
-  message(FATAL_ERROR "Falta o build do site (${GS_WEB}). Rode antes: npm run build:desktop (ou GS_EDITION=desktop npx vite build --mode test, para a versão de teste)")
+  message(FATAL_ERROR "Falta o build do site (${GS_WEB}). Rode antes: npm run build:${GS_ED} (ou GS_EDITION=${GS_ED} npx vite build --mode test, para a versão de teste)")
+endif()
+# Mac: Contents/Resources/web; iPad: web, na raiz do app (no iPad o pacote não tem Contents)
+if(GS_IOS)
+  set(GS_WEBDIR "$<TARGET_BUNDLE_DIR:GStudio>/web")
+else()
+  set(GS_WEBDIR "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web")
 endif()
 # roda em toda montagem (mesmo quando só as telas mudaram e o código nativo não)
 # motor em C++ (B4 a C4d): os dados dos gêneros escolhidos pelo dono vão para web/motor (desde a C4d também no app de
 # verdade, que toca no motor novo): House: Club; Deep: Noite; Ocean Drive: Neon; Acid House: 87; Acid Techno: Hipnose;
 # Techno: Túnel; Afterparty: Pista; Afrohouse: Brasa; Drum & Bass: Pesada; MPEB: Tamborzão; Cumbia: Bailanta
 set(GS_MOTOR_DADOS
-  COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor"
-  COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/house-novo.mjs" club > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/house.json"
-  COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/deep-novo.mjs" noite > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/deep.json"
-  COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/vice-novo.mjs" neon > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/vice.json"
-  COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/acid-novo.mjs" 87 > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/acid.json"
-  COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/acidt-novo.mjs" hipnose > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/acidtechno.json"
-  COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/techno-novo.mjs" tunel > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/techno.json"
-  COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/solomun-novo.mjs" pista > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/solomun.json"
-  COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/afro-novo.mjs" brasa > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/afro.json"
-  COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/dnb-novo.mjs" pesada > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/dnb.json"
-  COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/funk-novo.mjs" tamborzao > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/funk.json"
-  COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/cumbia-novo.mjs" bailanta > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/cumbia.json")
-add_custom_target(GStudioWeb ALL
-  COMMAND ${CMAKE_COMMAND} -E rm -rf "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web"
-  COMMAND ${CMAKE_COMMAND} -E copy_directory "${GS_WEB}" "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web"
-  COMMAND ${CMAKE_COMMAND} -E rm -f "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/.DS_Store"
-  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/fonts" "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/fonts"
-  ${GS_MOTOR_DADOS}
-  COMMENT "Copiando as telas e as fontes para dentro do app")
-add_dependencies(GStudioWeb GStudio)
+  COMMAND ${CMAKE_COMMAND} -E make_directory "${GS_WEBDIR}/motor"
+  COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/house-novo.mjs" club > "${GS_WEBDIR}/motor/house.json"
+  COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/deep-novo.mjs" noite > "${GS_WEBDIR}/motor/deep.json"
+  COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/vice-novo.mjs" neon > "${GS_WEBDIR}/motor/vice.json"
+  COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/acid-novo.mjs" 87 > "${GS_WEBDIR}/motor/acid.json"
+  COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/acidt-novo.mjs" hipnose > "${GS_WEBDIR}/motor/acidtechno.json"
+  COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/techno-novo.mjs" tunel > "${GS_WEBDIR}/motor/techno.json"
+  COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/solomun-novo.mjs" pista > "${GS_WEBDIR}/motor/solomun.json"
+  COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/afro-novo.mjs" brasa > "${GS_WEBDIR}/motor/afro.json"
+  COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/dnb-novo.mjs" pesada > "${GS_WEBDIR}/motor/dnb.json"
+  COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/funk-novo.mjs" tamborzao > "${GS_WEBDIR}/motor/funk.json"
+  COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/cumbia-novo.mjs" bailanta > "${GS_WEBDIR}/motor/cumbia.json")
+set(GS_COPIA_WEB
+  COMMAND ${CMAKE_COMMAND} -E rm -rf "${GS_WEBDIR}"
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${GS_WEB}" "${GS_WEBDIR}"
+  COMMAND ${CMAKE_COMMAND} -E rm -f "${GS_WEBDIR}/.DS_Store"
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/fonts" "${GS_WEBDIR}/fonts"
+  ${GS_MOTOR_DADOS})
+if(GS_IOS)
+  # no iPad a cópia é um passo do próprio app, antes da assinatura (mexer no pacote depois de assinado o iPad recusa)
+  add_custom_command(TARGET GStudio POST_BUILD ${GS_COPIA_WEB} COMMENT "Copiando as telas e as fontes para dentro do app")
+else()
+  add_custom_target(GStudioWeb ALL ${GS_COPIA_WEB} COMMENT "Copiando as telas e as fontes para dentro do app")
+  add_dependencies(GStudioWeb GStudio)
+endif()

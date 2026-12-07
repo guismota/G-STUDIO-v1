@@ -1,4 +1,5 @@
-// G-STUDIO nativo (Mac): uma janela com as telas (o build da edição Mac/PC) servidas de dentro do app.
+// G-STUDIO nativo (Mac e, desde a C5a, iPad): uma janela com as telas (o build da edição Mac/PC ou da edição iPad)
+// servidas de dentro do app.
 // As telas falam com o motor de áudio só pelo protocolo (src/engine/protocol.ts). Desde a C4d, o som vem do motor em
 // C++ (Source/Motor.h, native/engine/src): a página manda os comandos pelo evento gsEngine e recebe os eventos por
 // gsEngineEvent (src/platform/motor-nativo.js); o motor de JavaScript da janela fica calado.
@@ -6,6 +7,10 @@
 #include <juce_audio_devices/juce_audio_devices.h>
 
 #include "Motor.h"
+
+#if JUCE_IOS
+ #import <WebKit/WebKit.h>
+#endif
 
 using namespace juce;
 
@@ -15,10 +20,15 @@ namespace gstudio
 bool setFileIcon (const File& file, const void* png, size_t size); // Source/MacFileIcon.mm (1.7.10)
 #endif
 
-// telas dentro do app: Contents/Resources/web (cópia do dist/ feita na montagem, veja native/CMakeLists.txt)
+// telas dentro do app: Contents/Resources/web no Mac, web na raiz do app no iPad (cópia do dist feita na montagem,
+// veja native/CMakeLists.txt)
 static File webRoot()
 {
+   #if JUCE_IOS
+    return File::getSpecialLocation (File::currentApplicationFile).getChildFile ("web");
+   #else
     return File::getSpecialLocation (File::currentApplicationFile).getChildFile ("Contents/Resources/web");
+   #endif
 }
 
 static String mimeFor (const String& ext)
@@ -141,10 +151,36 @@ static const char* autotesteScript = R"JS(
 
 static void appendReport (const var& v)
 {
-    // no Mac, userApplicationDataDirectory é ~/Library
+   #if JUCE_IOS // no iPad, nos Documentos do app (o Mac copia com xcrun devicectl device copy from, veja tools/app-ipad.sh)
+    const auto dir = File::getSpecialLocation (File::userDocumentsDirectory);
+   #else // no Mac, userApplicationDataDirectory é ~/Library
     const auto dir = File::getSpecialLocation (File::userApplicationDataDirectory).getChildFile ("Application Support").getChildFile (JUCE_APPLICATION_NAME_STRING);
+   #endif
     dir.createDirectory();
     dir.getChildFile ("autoteste.jsonl").appendText (v.toString() + "\n");
+}
+#endif
+
+#if JUCE_IOS
+// iPad: a página do JUCE é um WKWebView; ajustes que o JUCE não oferece. Fundo preto antes de a página desenhar (sem
+// clarão branco ao abrir), sem o "elástico" de rolagem da página inteira (as listas com rolagem continuam rolando) e
+// sem a prévia de link ao segurar o dedo, como o site instalado na tela inicial.
+static void ajustarWebView (UIView* v)
+{
+    for (UIView* s in v.subviews)
+    {
+        if ([s isKindOfClass: [WKWebView class]])
+        {
+            auto* w = (WKWebView*) s;
+            w.opaque = NO;
+            w.backgroundColor = UIColor.blackColor;
+            w.scrollView.backgroundColor = UIColor.blackColor;
+            w.scrollView.bounces = NO;
+            w.scrollView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+            w.allowsLinkPreview = NO;
+        }
+        ajustarWebView (s);
+    }
 }
 #endif
 
@@ -157,7 +193,9 @@ public:
     {
         addAndMakeVisible (browser);
         browser.goToURL (WebBrowserComponent::getResourceProviderRoot());
-        setSize (1440, 900); // o tamanho de Mac em que as telas são conferidas
+       #if ! JUCE_IOS
+        setSize (1440, 900); // o tamanho de Mac em que as telas são conferidas (no iPad, a tela inteira)
+       #endif
        #if GS_AUTOTESTE
         if (! GS_COPIA_OUVIR && SystemStats::getEnvironmentVariable ("GS_MOTOR_AUTO", "") != "1") // na medição do motor, sem aparelho: outra cópia aberta ouviria as notas
             testOut = MidiOutput::createNewDevice ("G-STUDIO Teste MIDI"); // aparelho MIDI de mentira, para testar sem teclado
@@ -203,7 +241,16 @@ private:
     }
 
     // salvar arquivo (backup, gravação): a página manda {id, name, mime, data em base64}; abre a janela "Salvar"
-    // do sistema e responde {id, ok} pelo evento gsSaveFileDone (src/platform/native.js)
+    // do sistema (no iPad, a janela de compartilhar: Salvar em Arquivos, AirDrop, Mensagens...) e responde {id, ok}
+    // pelo evento gsSaveFileDone (src/platform/native.js)
+    void saveDone (const var& id, bool ok)
+    {
+        auto* done = new DynamicObject();
+        done->setProperty ("id", id);
+        done->setProperty ("ok", ok);
+        browser.emitEventIfBrowserIsVisible ("gsSaveFileDone", var (done));
+    }
+
     void saveFile (const var& v)
     {
         const auto id = v.getProperty ("id", 0);
@@ -213,6 +260,17 @@ private:
         const auto name = File::createLegalFileName (v.getProperty ("name", "G-STUDIO").toString());
         const auto src = v.getProperty ("arquivo", "").toString() == "rec" && motor != nullptr ? motor->gravacao() : File(); // a gravação já está no disco
 
+       #if JUCE_IOS
+        // o arquivo vai para uma pasta temporária com o nome certo e a janela de compartilhar oferece os destinos
+        const auto dir = File::getSpecialLocation (File::tempDirectory).getChildFile ("salvar");
+        dir.deleteRecursively();
+        dir.createDirectory();
+        const auto f = dir.getChildFile (name);
+        const bool pronto = src != File() ? src.existsAsFile() && src.copyFileTo (f) : f.replaceWithData (bytes->getData(), bytes->getDataSize());
+        if (! pronto) { saveDone (id, false); return; }
+        shareBox = ContentSharer::shareFilesScoped ({ URL (f) }, [this, id] (bool ok, const String&) { saveDone (id, ok); }, this);
+        ignoreUnused (icon);
+       #else
         chooser = std::make_unique<FileChooser> ("Salvar", File::getSpecialLocation (File::userHomeDirectory).getChildFile ("Downloads").getChildFile (name));
         chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::canSelectFiles | FileBrowserComponent::warnAboutOverwriting,
                               [this, id, bytes, icon, src] (const FileChooser& fc)
@@ -223,11 +281,9 @@ private:
                                   if (ok && icon->getDataSize() > 0)
                                       setFileIcon (f, icon->getData(), icon->getDataSize()); // o ícone do arquivo no Finder vira a prévia
                                  #endif
-                                  auto* done = new DynamicObject();
-                                  done->setProperty ("id", id);
-                                  done->setProperty ("ok", ok);
-                                  browser.emitEventIfBrowserIsVisible ("gsSaveFileDone", var (done));
+                                  saveDone (id, ok);
                               });
+       #endif
     }
 
 public:
@@ -338,6 +394,7 @@ private:
 
     WebBrowserComponent browser;
     std::unique_ptr<FileChooser> chooser;
+    ScopedMessageBox shareBox; // a janela de compartilhar do iPad (fecha sozinha se o app fechar)
     std::vector<std::unique_ptr<MidiInput>> inputs;
     MidiDeviceListConnection midiConn;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MainComponent)
@@ -349,12 +406,23 @@ public:
     explicit MainWindow (const String& name)
         : DocumentWindow (name, Colours::black, DocumentWindow::allButtons)
     {
+       #if JUCE_IOS
+        setTitleBarHeight (0);
+        setContentOwned (content = new MainComponent(), false);
+       #else
         setUsingNativeTitleBar (true);
         setContentOwned (content = new MainComponent(), true);
         setResizable (true, true);
         setResizeLimits (1024, 700, 10000, 10000);
         centreWithSize (getWidth(), getHeight());
+       #endif
         setVisible (true);
+       #if JUCE_IOS
+        // a tela inteira do iPad, sem a barra de status (hora, bateria) e com a barrinha de baixo que some sozinha
+        Desktop::getInstance().setKioskModeComponent (this, false);
+        if (auto* peer = getPeer())
+            ajustarWebView ((UIView*) peer->getNativeHandle());
+       #endif
     }
 
     void closeButtonPressed() override { JUCEApplication::getInstance()->systemRequestedQuit(); }

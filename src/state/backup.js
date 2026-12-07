@@ -1,4 +1,4 @@
-import { $, IS_NATIVE, LANG, closeModal, engine, fmtDate, idb, idbDo, idbPut, nativeSave, playing, tr, two } from '../app/all.js';
+import { $, EDITION, IS_NATIVE, LANG, closeModal, engine, fmtDate, idb, idbDo, idbPut, nativeSave, playing, tr, two } from '../app/all.js';
 // ---------- Backup: tudo num arquivo (projetos, gêneros criados, biblioteca, sons do usuário) ----------
 const BK={file:null,data:null,busy:false};
 // fora do backup: o que é do aparelho (tour visto, boas-vindas, aceite dos termos e o idioma)
@@ -38,7 +38,7 @@ async function bkExport(){
     BK.busy=false;updBkInfo();
     const c=bkCounts(ls,Object.keys(files).length),canSh=!IS_NATIVE&&!!(navigator.canShare&&navigator.canShare({files:[BK.file]})); // no app nativo: a janela "Salvar" do sistema
     bkSheet(tr('bk.ready'),fmtMB(BK.file.size),
-      '<div class="bkmsg"><b>'+bkSummary(c)+'</b><span>'+tr(IS_NATIVE?'bk.native':canSh?'bk.share':'bk.downloads')+'</span></div>',
+      '<div class="bkmsg"><b>'+bkSummary(c)+'</b><span>'+tr(IS_NATIVE?(EDITION==='ipad'?'bk.share':'bk.native'):canSh?'bk.share':'bk.downloads')+'</span></div>',
       [{l:tr('ui.close'),f:bkClose},{l:tr(canSh||IS_NATIVE?'proj.saveBtn':'bk.dl'),pri:true,f:async()=>{
         if(canSh){try{await navigator.share({files:[BK.file],title:BK.file.name})}catch(e){if(e&&e.name==='AbortError')return;dl0(BK.file)}}else dl0(BK.file)}}]);
   }catch(e){BK.busy=false;bkSheet(tr('bk.exportTitle'),'','<div class="bkmsg"><b>'+tr('bk.fail')+'</b><span>'+String(e&&e.message||e).slice(0,120)+'</span></div>',[{l:tr('ui.close'),pri:true,f:bkClose}])}

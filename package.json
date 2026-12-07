@@ -18,6 +18,8 @@
     "test:baseline:en": "vite build --mode test && GS_TARGET=build playwright test tests/i18n.spec.ts --update-snapshots=all",
     "app:mac": "GS_EDITION=desktop vite build && cmake -S native -B native/build -DCMAKE_BUILD_TYPE=Release && cmake --build native/build --config Release -j 8",
     "app:mac:teste": "GS_EDITION=desktop vite build --mode test && cmake -S native -B native/build-teste -DCMAKE_BUILD_TYPE=Release -DGS_AUTOTESTE=ON && cmake --build native/build-teste --config Release -j 8",
+    "app:ipad": "sh tools/app-ipad.sh",
+    "app:ipad:teste": "sh tools/app-ipad.sh teste",
     "levels:report": "node tests/levels-report.mjs",
     "serve:legacy": "GS_HOOK=1 node tests/serve.mjs legacy 4173",
     "typecheck": "tsc --noEmit",

@@ -12,3 +12,4 @@ dist-ipad/
 dist-test-desktop/
 dist-test-ipad/
 native/build-b4/
+native/build-ipad*/
