@@ -1,6 +1,6 @@
 // Gancho de teste window.__gs: só existe em desenvolvimento e teste, nunca no build final (veja tests/README.md).
 import { LATE } from './app/late.js';
-import { ALL, APPV, CFG, COVER, DICT, EDITION, EL, ES, FX, GENRES, GSYM, HPAL, K, LANG, LIBM, MIDI, PROJ, STYLES, VBS, VZ, bkKeys, bpm, cols, ctx, dbv, engine, enterGenre, enterNovo, enterUgen, fin, flickLoop, flickT, getPat, goHome, idbEntries, initAudio, laneDefs, midiIn, midiLearn, nm, novoAdd, openClipEditor, patDefs, playing, refreshFx, refreshSlots, saveFx, saveScenes, saveUser, sceneOn, scenes, screen, setBpm, snapshot, startTransport, stopTransport, style, ugenList, userPats } from './app/all.js';
+import { ALL, APPV, CFG, COVER, DICT, EDITION, EL, ES, FX, GENRES, GSYM, HPAL, K, LANG, LIBM, MIDI, PROJ, PX, STYLES, VBS, VZ, bkKeys, bpm, cols, ctx, dbv, engine, enterGenre, enterNovo, enterUgen, fin, flickLoop, flickT, getPat, goHome, idbEntries, initAudio, laneDefs, midiIn, midiLearn, nm, novoAdd, openClipEditor, patDefs, playing, recursoDeTeste, refreshFx, refreshSlots, registrarRecurso, saveFx, saveScenes, saveUser, sceneOn, scenes, screen, setBpm, snapshot, startTransport, stopTransport, style, ugenList, userPats } from './app/all.js';
 // escolhe o loop i em todas as linhas da tela (o transporte está parado); devolve as que têm esse loop
 function setSlot(i){ES.scene=-1;EL.cols.forEach(l=>{l.queued=null});const on=[],lanes={};cols.forEach(c=>{const p=getPat(c,i);lanes[c.key]=p?i:-1;if(p)on.push(c.key)});engine.send({type:'clips.set',lanes});return on}
 window.__gs={
@@ -57,6 +57,9 @@ window.__gs={
   lib:()=>JSON.parse(JSON.stringify(LIBM)),
   idbKeys:()=>idbEntries().then(e=>e.map(x=>[x[0],x[1]&&x[1].byteLength||0]).sort()),
   snapshot:()=>snapshot(),
+  // projeto entre apps (S3): recurso de mentira (apps = edições que o têm), ligado ou não ao salvar/abrir deste app
+  recursoTeste:(apps,ligar)=>{recursoDeTeste(apps,'Teste');window.__gsRecurso=undefined;return ligar?registrarRecurso('teste',{salvar:()=>window.__gsRecurso??null,abrir:v=>{window.__gsRecurso=v}}):false},
+  extrasGuardadas:()=>JSON.parse(JSON.stringify(PX.guardadas)),
   // dados de todos os gêneros (padrões, sons, card, paleta, capa e símbolo), para conferir que nada mudou
   genreData:()=>JSON.parse(JSON.stringify({styles:Object.fromEntries(Object.entries(STYLES).filter(([k])=>k!=='novo')),styleOrder:Object.keys(STYLES),genres:GENRES,hpal:HPAL,cover:COVER,gsym:GSYM})),
   projects:()=>JSON.parse(JSON.stringify(PROJ.list)),

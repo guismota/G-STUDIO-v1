@@ -69,6 +69,11 @@ const TX_NOVO={
  // app de Mac, motor novo (C4d): projeto salvo antes dos sons novos
  'proj.newSounds':{pt:'Sons novos',en:'New sounds'},
  'proj.newSoundsInfo':{pt:'Este projeto foi salvo antes dos sons novos do app. Os timbres e os loops prontos dos gêneros mudaram; seus loops, notas, sons, volumes e efeitos continuam iguais. Salve de novo para não ver mais este aviso.',en:"This project was saved before the app's new sounds. The genres' sounds and ready-made loops have changed; your loops, notes, sounds, volumes and effects stay the same. Save it again to stop seeing this notice."},
+ // projeto entre apps (caminho B, S3): partes que só outro app tem (src/state/project-extras.js)
+ 'proj.extras':{pt:'Partes de outro app',en:'Parts from another app'},
+ 'proj.extrasInfo':{pt:'Este projeto usa {lista}, que este app não tem. Essas partes ficam guardadas sem mudar e voltam a funcionar quando o projeto for aberto no app que as tem; o resto abre normalmente.',en:'This project uses {lista}, which this app does not have. Those parts are kept unchanged and work again when the project is opened in the app that has them; everything else opens normally.'},
+ 'recurso.novo':{pt:'partes de uma versão mais nova do G-STUDIO',en:'parts from a newer version of G-STUDIO'},
+ 'ui.and':{pt:' e ',en:' and '},
  // arquivo .gstudio (1.7.10, src/state/project-file.js)
  'file.saveComputer':{pt:'Salvar no computador',en:'Save to computer'},
  'file.saveFile':{pt:'Salvar em arquivo',en:'Save to file'},

@@ -66,6 +66,8 @@ export * from '../ui/xpad.js';
 export * from '../ui/fx-bar.js';
 export * from '../engine/oneshots.js';
 export * from '../ui/oneshots.js';
+// projeto entre apps: partes que só um app tem (caminho B, S3)
+export * from '../state/project-extras.js';
 export * from '../state/projects.js';
 export * from '../state/backup.js';
 export * from '../ui/settings.js';

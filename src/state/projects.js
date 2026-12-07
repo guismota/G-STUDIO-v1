@@ -1,5 +1,5 @@
 import { LATE } from '../app/late.js';
-import { $, ALL, DEV, FREE, FX, FXKEYS, K, LANG, NOVO, NOVO_STY, NV, OS, SC, STYLES, TYPES, bkClose, bkSheet, bpm, engine, enterGenre, flash, freeN, fxSyncAll, kFiltK, kMstK, kPump, makeLane, novoFill, novoSer, pickProjectFile, playing, refreshFx, saveAsGenre, saveFree, saveFx, saveNovo, saveOs, saveProjectFile, saveScenes, saveUser, screen, setBpm, setScreen, showXMenu, style, syncLanes, tr, ugenList, updOsUI, userPats } from '../app/all.js';
+import { $, ALL, DEV, FREE, FX, FXKEYS, K, LANG, NOVO, NOVO_STY, NV, OS, SC, STYLES, TYPES, abrirExtras, bkClose, bkSheet, bpm, engine, enterGenre, flash, freeN, fxSyncAll, kFiltK, kMstK, kPump, makeLane, nomesExtras, novoFill, novoSer, pickProjectFile, playing, refreshFx, saveAsGenre, saveFree, saveFx, saveNovo, saveOs, saveProjectFile, saveScenes, saveUser, screen, setBpm, setScreen, showXMenu, snapExtras, style, syncLanes, tr, ugenList, updOsUI, userPats } from '../app/all.js';
 // ---------- Projetos: guardar e abrir ideias com nome ----------
 const PROJ={list:[],cur:null};
 (()=>{try{const a=JSON.parse(localStorage.getItem('gstudio_projects'));if(Array.isArray(a))PROJ.list=a.filter(x=>x&&x.id&&x.data)}catch(e){}
@@ -14,7 +14,8 @@ function snapshot(){
   return JSON.parse(JSON.stringify({v:1,style,bpm,user:userPats,scenes:{main:SC.main,free:SC.free,novo:SC.novo},novo:{nv:NV,lanes:NOVO.map(novoSer)},
     free:{n:freeN,lanes:FREE.map(l=>({key:l.key,type:l.type,name:l.name}))},
     mix:ALL().map(l=>({key:l.key,vol:l.vol,muted:l.muted})),fx,K:{sc:K.sc,fv:K.fv,mv:K.mv},os:{vol:OS.vol,q:OS.q},
-    ...(LATE.motorNativo?{motor:'cpp'}:{})})); // salvo com os sons do motor em C++ (app de Mac, C4d); o site não grava e ignora
+    ...(LATE.motorNativo?{motor:'cpp'}:{}), // salvo com os sons do motor em C++ (app de Mac, C4d); o site não grava e ignora
+    ...snapExtras()})); // partes que só um app tem (S3, src/state/project-extras.js): app e extras, só quando houver
 }
 function restore(d){
   if(playing)engine.send({type:'transport.stop'});
@@ -33,10 +34,15 @@ function restore(d){
   if(d.K){K.sc=+d.K.sc||0;K.fv=d.K.fv!=null?+d.K.fv:1;K.mv=d.K.mv!=null?+d.K.mv:.8;kPump.set(K.sc);kFiltK.set(K.fv);kMstK.set(K.mv);engine.send({type:'master.pump',value:K.sc});engine.send({type:'master.filter',value:K.fv});engine.send({type:'master.volume',value:K.mv})}
   fxSyncAll('project');
   setScreen(screen);refreshFx();updOsUI();
-  if(LATE.motorNativo&&!d.motor)setTimeout(avisoSonsNovos,400); // app de Mac: projeto salvo antes dos sons novos (opção A do dono)
+  const falta=abrirExtras(d),sons=!!(LATE.motorNativo&&!d.motor); // app nativo: projeto salvo antes dos sons novos (opção A do dono)
+  if(sons||falta.length)setTimeout(()=>avisoProjeto(sons,falta),400);
 }
-// aviso uma vez a cada abertura, até o projeto ser salvo de novo (aí ele ganha motor:'cpp')
-function avisoSonsNovos(){bkSheet(tr('proj.newSounds'),'','<div class="bkmsg"><span>'+tr('proj.newSoundsInfo')+'</span></div>',[{l:tr('ui.close'),pri:true,f:bkClose}])}
+// avisos ao abrir: sons novos (uma vez a cada abertura, até o projeto ser salvo de novo e ganhar motor:'cpp') e partes
+// que só outro app tem (até o projeto ser aberto no app que as tem); os dois numa janela só, se vierem juntos
+function avisoProjeto(sons,falta){
+  const p=[];if(falta.length)p.push(tr('proj.extrasInfo',{lista:nomesExtras(falta)}));if(sons)p.push(tr('proj.newSoundsInfo'));
+  bkSheet(tr(falta.length?'proj.extras':'proj.newSounds'),'',p.map(s=>'<div class="bkmsg"><span>'+s+'</span></div>').join(''),[{l:tr('ui.close'),pri:true,f:bkClose}]);
+}
 function storeProject(asNew){
   const name=($('#psName').value||'').trim().slice(0,40)||STYLES[style].name;
   let pr=asNew?null:curProj();

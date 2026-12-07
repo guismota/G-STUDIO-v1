@@ -14,7 +14,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const EDICAO = { ipad: 'ipad', mac: 'desktop' };
-const SPECS = ['screens', 'flows', 'i18n', 'console', 'data', 'midi'].map(s => `tests/${s}.spec.ts`);
+const SPECS = ['screens', 'flows', 'i18n', 'console', 'data', 'midi', 'project-apps'].map(s => `tests/${s}.spec.ts`);
 const arg = process.argv[2];
 const temTelas = app => fs.existsSync(`src/apps/${app}`) && fs.readdirSync(`src/apps/${app}`).some(f => f !== 'LEIA-ME.md' && f !== '.DS_Store');
 const apps = arg === 'todos' ? Object.keys(EDICAO) : arg ? [arg] : Object.keys(EDICAO).filter(temTelas);
