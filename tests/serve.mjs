@@ -3,6 +3,7 @@
 //   legacy  -> a cópia intocada da 1.7.8.1 (legacy/index.html e legacy/sw.js); o resto vem de public/ ou da raiz
 //   build   -> o build de teste da versão nova (pasta dist-test/, gerada com npm run build:test)
 //   dist    -> o build final (pasta dist/)
+//   app-ipad / app-mac -> o build de teste da edição de um app (dist-test-ipad/, dist-test-desktop/)
 // Com GS_HOOK=1, injeta na versão antiga o gancho de teste window.__gs (só na resposta, o arquivo não muda).
 import http from 'node:http';
 import fs from 'node:fs';
@@ -19,7 +20,8 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
   '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png',
   '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.wav': 'audio/wav', '.txt': 'text/plain; charset=utf-8', '.woff2': 'font/woff2' };
 
-const dirs = target === 'build' ? [path.join(ROOT, 'dist-test')] : target === 'dist' ? [path.join(ROOT, 'dist')] : [path.join(ROOT, 'legacy'), path.join(ROOT, 'public'), ROOT];
+const APPS = { 'app-ipad': 'dist-test-ipad', 'app-mac': 'dist-test-desktop' };
+const dirs = target === 'build' ? [path.join(ROOT, 'dist-test')] : target === 'dist' ? [path.join(ROOT, 'dist')] : APPS[target] ? [path.join(ROOT, APPS[target])] : [path.join(ROOT, 'legacy'), path.join(ROOT, 'public'), ROOT];
 
 function find(rel) {
   for (const d of dirs) {

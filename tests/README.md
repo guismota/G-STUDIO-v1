@@ -9,6 +9,7 @@ Os navegadores de teste rodam **mudos** (nada sai pelos alto-falantes; o som é 
 | Comando | O que faz |
 |---|---|
 | `npm test` | Monta o build final e o build de teste e roda todos os testes contra a versão nova, comparando com a 1.7.8.1. |
+| `npm run test:apps` | Monta as edições de teste dos apps de iPad e de Mac e roda os testes de tela nelas (iPad nos 3 tamanhos de iPad, Mac em 1440x900). O `npm test` faz isso no fim só para os apps que têm telas próprias em `src/apps/`. Detalhes em `docs/arquitetura.md` (Telas por app). |
 | `npm run test:legacy` | Roda os testes contra a própria 1.7.8.1 (para conferir a régua). |
 | `npm run test:baseline` | Gera a referência a partir da 1.7.8.1: capturas de tela e níveis de áudio (3 rodadas). |
 | `npm run test:fixtures` | Gera de novo os dados salvos de referência (projeto, gênero criado, som importado e backup) na 1.7.8.1. Só é preciso uma vez. |
@@ -34,6 +35,7 @@ Os navegadores de teste rodam **mudos** (nada sai pelos alto-falantes; o som é 
 
 - Todos os testes rodam com o navegador em português do Brasil (`locale: 'pt-BR'`), como o aparelho de quem já usa o app.
 - `baseline/screens/`: capturas e textos da 1.7.8.1 e, com o nome `en-*.png`, as capturas de referência em inglês. Não vão para o git, porque são grandes e podem ser geradas de novo a qualquer momento com `npm run test:baseline`, já que a 1.7.8.1 está em `legacy/`.
+- `baseline/screens-ipad/` e `baseline/screens-mac/`: capturas de referência das montagens dos apps (fora do git). Começam como cópia das comuns (`tools/testar-apps.mjs`); só mudam quando uma tela daquele app mudar com aprovação.
 - `baseline/levels/` e `baseline/controls/`: níveis medidos na 1.7.8.1 (um arquivo por gênero, ou por controle, e por navegador). Vão para o git.
 - `fixtures/`: dados salvos e dados dos gêneros de referência. Vão para o git.
 

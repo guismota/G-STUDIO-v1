@@ -4,6 +4,7 @@ test-results/
 playwright-report/
 .DS_Store
 tests/baseline/screens/
+tests/baseline/screens-*/
 dist-test/
 native/build/
 native/build-teste/

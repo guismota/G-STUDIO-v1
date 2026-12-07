@@ -143,7 +143,7 @@ test.describe('dados salvos', () => {
     await page.locator('.prow [data-a="open"]').first().click();
     await page.clock.runFor(1500);
     expect(await gs(page, 'snapshot')).toEqual(f.expected.snapProject);
-    if (TARGET === 'build') expect(await gs(page, 'syncDiff')).toEqual([]); // o motor recebeu tudo por comando (A3)
+    if (TARGET !== 'legacy') expect(await gs(page, 'syncDiff')).toEqual([]); // o motor recebeu tudo por comando (A3)
     await shot(page, 'dados-projeto.png');
 
     await gs(page, 'enterUgen', f.expected.ugen[0].id);
@@ -151,7 +151,7 @@ test.describe('dados salvos', () => {
     await page.waitForTimeout(800); // o som importado é lido do IndexedDB
     await page.clock.runFor(200);
     expect(await gs(page, 'snapshot')).toEqual(f.expected.snapGenre);
-    if (TARGET === 'build') expect(await gs(page, 'syncDiff')).toEqual([]); // o motor recebeu tudo por comando (A3)
+    if (TARGET !== 'legacy') expect(await gs(page, 'syncDiff')).toEqual([]); // o motor recebeu tudo por comando (A3)
     await shot(page, 'dados-genero.png');
   });
 
