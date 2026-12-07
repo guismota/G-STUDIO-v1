@@ -66,6 +66,9 @@ const TX_NOVO={
  'proj.sure':{pt:'Certeza?',en:'Sure?'},
  'proj.isOpen':{pt:'aberto',en:'open'},
  'proj.opened':{pt:'Abriu: {name}',en:'Opened: {name}'},
+ // app de Mac, motor novo (C4d): projeto salvo antes dos sons novos
+ 'proj.newSounds':{pt:'Sons novos',en:'New sounds'},
+ 'proj.newSoundsInfo':{pt:'Este projeto foi salvo antes dos sons novos do app. Os timbres e os loops prontos dos gêneros mudaram; seus loops, notas, sons, volumes e efeitos continuam iguais. Salve de novo para não ver mais este aviso.',en:"This project was saved before the app's new sounds. The genres' sounds and ready-made loops have changed; your loops, notes, sounds, volumes and effects stay the same. Save it again to stop seeing this notice."},
  // arquivo .gstudio (1.7.10, src/state/project-file.js)
  'file.saveComputer':{pt:'Salvar no computador',en:'Save to computer'},
  'file.saveFile':{pt:'Salvar em arquivo',en:'Save to file'},

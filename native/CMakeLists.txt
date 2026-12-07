@@ -67,22 +67,22 @@ if(NOT EXISTS "${GS_WEB}/index.html")
   message(FATAL_ERROR "Falta o build do site (${GS_WEB}). Rode antes: npm run build:desktop (ou GS_EDITION=desktop npx vite build --mode test, para a versão de teste)")
 endif()
 # roda em toda montagem (mesmo quando só as telas mudaram e o código nativo não)
-# motor em C++ (B4 e C3): só a versão de teste leva os dados dos gêneros já escolhidos pelo dono (House: Club; Deep: Noite; Ocean Drive: Neon; Acid House: 87; Acid Techno: Hipnose; Techno: Túnel; Afterparty: Pista)
-if(GS_AUTOTESTE)
-  set(GS_MOTOR_DADOS
-    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor"
-    COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/house-novo.mjs" club > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/house.json"
-    COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/deep-novo.mjs" noite > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/deep.json"
-    COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/vice-novo.mjs" neon > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/vice.json"
-    COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/acid-novo.mjs" 87 > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/acid.json"
-    COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/acidt-novo.mjs" hipnose > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/acidtechno.json"
-    COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/techno-novo.mjs" tunel > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/techno.json"
-    COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/solomun-novo.mjs" pista > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/solomun.json"
-    COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/afro-novo.mjs" brasa > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/afro.json"
-    COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/dnb-novo.mjs" pesada > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/dnb.json"
-    COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/funk-novo.mjs" tamborzao > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/funk.json"
-    COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/cumbia-novo.mjs" bailanta > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/cumbia.json")
-endif()
+# motor em C++ (B4 a C4d): os dados dos gêneros escolhidos pelo dono vão para web/motor (desde a C4d também no app de
+# verdade, que toca no motor novo): House: Club; Deep: Noite; Ocean Drive: Neon; Acid House: 87; Acid Techno: Hipnose;
+# Techno: Túnel; Afterparty: Pista; Afrohouse: Brasa; Drum & Bass: Pesada; MPEB: Tamborzão; Cumbia: Bailanta
+set(GS_MOTOR_DADOS
+  COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor"
+  COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/house-novo.mjs" club > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/house.json"
+  COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/deep-novo.mjs" noite > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/deep.json"
+  COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/vice-novo.mjs" neon > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/vice.json"
+  COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/acid-novo.mjs" 87 > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/acid.json"
+  COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/acidt-novo.mjs" hipnose > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/acidtechno.json"
+  COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/techno-novo.mjs" tunel > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/techno.json"
+  COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/solomun-novo.mjs" pista > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/solomun.json"
+  COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/afro-novo.mjs" brasa > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/afro.json"
+  COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/dnb-novo.mjs" pesada > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/dnb.json"
+  COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/funk-novo.mjs" tamborzao > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/funk.json"
+  COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/engine/data/cumbia-novo.mjs" bailanta > "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web/motor/cumbia.json")
 add_custom_target(GStudioWeb ALL
   COMMAND ${CMAKE_COMMAND} -E rm -rf "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web"
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${GS_WEB}" "$<TARGET_BUNDLE_CONTENT_DIR:GStudio>/Resources/web"

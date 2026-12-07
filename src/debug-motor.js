@@ -1,52 +1,14 @@
-// Motor em C++ no "G-STUDIO Teste" (parte B4): só entra nos builds de teste (pelo gancho src/debug.js) e só dentro do app
-// nativo de teste. A chave (canto da tela, ou __gs.motor('novo'|'antigo')) fica guardada e recarrega a página:
-//   antigo = motor em JavaScript, como sempre;  novo = no House (tela Principal) os comandos do protocolo vão para o motor
-//   em C++ e os eventos voltam dele, e os pads mostram os loops novos (House: Club; Deep House: Noite; Ocean Drive: Neon;
-//   Acid House: 87; Acid Techno: Hipnose; Techno: Túnel; Afterparty: Pista; o andamento também vem do motor novo);
-//   nos outros gêneros e telas, o motor antigo toca. C4b: a tela Livre também toca no motor novo (cada linha dela numa
-//   das linhas livres do motor). C4c: o Criar novo e os gêneros do usuário também (linhas de outros gêneros, de som e de
-//   loop gravado; a prévia dos gêneros do usuário na tela inicial).
-// Som (C2a): a chave Som liga a saída dos dois motores no app de teste; desligada por padrão e sempre desligada nos testes
-// automáticos. O site e o app normal não mudam em nada.
-import { ES, FREE, FX, IS_NATIVE, MAIN, NOVO, STYLES, TYPES, emit, engine, enterGenre, enterUgen, fxSend, fxSyncAll, novoLoadDraft, openPicker, refreshSlots, removeLane, setScreen, setStyle, syncLanes, ugenList, ugenPreview } from './app/all.js';
+// Testes do motor em C++ no "G-STUDIO Teste" (partes B4 a C4d): só entram nos builds de teste (pelo gancho src/debug.js) e
+// só dentro do app nativo de teste. Desde a C4d, a ligação das telas com o motor em C++ é a do próprio app
+// (src/platform/motor-nativo.js) e o motor novo é o padrão. A chave no alto (ou __gs.motor('novo'|'antigo')) volta ao
+// motor antigo só aqui, para comparar; fica guardada e recarrega a página.
+// Som (C2a): a chave Som liga a saída do motor novo no app de teste; desligada por padrão e sempre desligada nos testes
+// automáticos (o motor antigo fica calado sempre que o novo está ligado).
+import { ES, FREE, FX, IS_NATIVE, bkClose, restore, snapshot, tr, MAIN, NOVO, STYLES, TYPES, emit, engine, enterGenre, enterUgen, fxSend, fxSyncAll, novoLoadDraft, openPicker, refreshSlots, removeLane, setScreen, setStyle, syncLanes, ugenList, ugenPreview } from './app/all.js';
 import { LATE } from './app/late.js';
-const KEY='gs_teste_motor',SOM='gs_teste_som',B=()=>window.__JUCE__.backend,M={on:false,out:0,outTypes:{},last:null};
-// vai para os dois: a cópia do motor antigo continua certa, mas ele fica sem áudio
-const BOTH=new Set(['lanes.sync','lanes.view','lane.remove','lane.stopSource','mixer.volume','mixer.mute','mixer.solo','master.volume','master.pump','master.filter','transport.bpm','settings.set','genre.set','patterns.set','clip.clear']);
-const ONLY=new Set(['oneshot.fire','oneshot.volume','rec.start','rec.stop','rec.cancel','rec.discard','sample.load','sample.forget','sample.audition','sample.stopAudition','mic.start','mic.stop','mic.clear','mic.save','mic.play','mic.stopPlay','remix.open','remix.close','remix.reset','remix.filter','remix.gate','remix.pitch','remix.echo','remix.tape','fx.sync','fx.set','transport.play','transport.stop','transport.metronome','clip.tap','clip.stopAll','clips.set','clip.preview','scene.launch','drum.play','note.play','note.on','note.off']);
-// o motor novo toca os gêneros prontos nas telas Principal e Livre, e o Criar novo (com os gêneros do usuário); fora deles, o motor antigo
-const NATIVOS=['house','deep','vice','acid','acidtechno','techno','solomun','afro','dnb','funk','cumbia'];
-const V={genre:'house',screen:'main'};const nat=()=>V.screen==='novo'||V.genre==='novo'||(NATIVOS.includes(V.genre)&&(V.screen==='main'||V.screen==='free'));
+import { MN as M, iniciarMotorNativo } from './platform/motor-nativo.js'; // a ligação com o motor em C++ é a do app (C4d)
+const KEY='gs_teste_motor',SOM='gs_teste_som',B=()=>window.__JUCE__.backend;
 const now=()=>performance.timeOrigin+performance.now();
-async function ligar(){
-  // gêneros que já existem no motor novo (escolhidos pelo dono): os pads mostram os loops novos
-  for(const g of NATIVOS){const r=await fetch('motor/'+g+'.json');if(!r.ok)throw new Error('sem motor/'+g+'.json');const d=await r.json();Object.assign(STYLES[g],{p:d.style.p,swing:d.style.swing,bpm:d.style.bpm});STYLES[g].snd.sc=d.style.snd.sc;if(d.style.scenes)STYLES[g].scenes=d.style.scenes}
-  Object.assign(STYLES.house,{scenes:[{kick:0,hat:0,perc:1},{kick:0,clap:0,snare:0,hat:0,ohat:0,perc:0,bass:0,chord:0},{perc:1,bass:3,pad:0,chord:2,arp:1,lead:1,fx:0},{kick:1,clap:1,snare:0,hat:2,ohat:0,tom:0,perc:3,bass:0,chord:0,pad:0,arp:0,lead:0,fx:1}]});
-  const send0=engine.send;
-  const file0=engine.file,RECF={},SENT=new Set();engine.file=id=>RECF[id]||file0(id); // a gravação feita pelo motor novo
-  // o arquivo de um som do usuário vai para o motor novo antes do comando que o usa (no app de verdade, uma pasta no disco)
-  const comArquivo=(c,go)=>{const id=c.id||'';if(!id.startsWith('u:')||SENT.has(id)){go();return}
-    ES.files.get(id).then(ab=>{if(ab){const r=new FileReader();r.onload=()=>{B().emitEvent('gsEngineFile',{id,data:String(r.result).split(',')[1]||''});SENT.add(id);go()};r.readAsDataURL(new Blob([ab]))}else go()},go)};
-  // os sons do usuário das linhas de som e de loop (Criar novo, gêneros do usuário) vão para o motor novo; ele liga cada um quando chega
-  const comArquivos=(lanes,go)=>{const ids=[...new Set((lanes||[]).map(l=>l&&l.smp).filter(x=>typeof x==='string'&&x.startsWith('u:')&&!SENT.has(x)))];let n=ids.length;if(!n){go();return}ids.forEach(id=>comArquivo({id},()=>{if(--n===0)go()}))};
-  engine.send=c=>{const t=c.type,was=nat();
-    if(t==='preview.start'&&c.lanes){comArquivos(c.lanes,()=>B().emitEvent('gsEngine',c));return} // prévia de um gênero do usuário
-    if(t==='lanes.sync')comArquivos(c.lanes,()=>{});
-    if(t==='preview.start'){if(NATIVOS.includes(c.genre)&&!c.lanes){const sc=STYLES[c.genre].scenes,n=c.bars||8;B().emitEvent('gsEngine',Object.assign({},c,{plan:c.plan||[...Array(n).keys()].map(b=>sc[Math.min(sc.length-1,b>>1)])}))}else send0(c);return}
-    if(t==='preview.stop'||t==='preview.volume'){send0(c);B().emitEvent('gsEngine',c);return}
-    if((t==='sample.load'||t==='sample.audition')&&nat()){comArquivo(c,()=>B().emitEvent('gsEngine',c));return}if(t==='genre.set')V.genre=c.genre;if(t==='lanes.view')V.screen=c.screen;
-    if(was&&!nat())B().emitEvent('gsEngine',{type:'transport.stop'}); // saiu do House: o motor novo para
-    if(was!==nat())setTimeout(()=>fxSyncAll(null),0); // os efeitos vão só para o motor que toca: o outro recebe o estado inteiro na troca
-    if(!nat()&&!BOTH.has(t)){send0(c);return}
-    if(BOTH.has(t))send0(c);if(BOTH.has(t)||ONLY.has(t))B().emitEvent('gsEngine',c);else if(t!=='audio.unlock'){M.out++;M.outTypes[t]=(M.outTypes[t]||0)+1}};
-  const DISPUTA=new Set(['transport.state','transport.step','pulse','clips','meters','scene.fired']);
-  B().addEventListener('gsEngineEvent',l=>{for(const e of l||[]){if(!nat()&&DISPUTA.has(e.type))continue;
-    if(e.type==='rec.state'){e.t0=performance.now()+(e.t0In||0);delete e.t0In}
-    if(e.type==='motor.arquivo'){const bin=atob(e.data||''),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
-      if(e.guardar)ES.files.put(e.id,u.buffer).then(()=>{SENT.add(e.id);emit({type:'mic.saved',token:e.token,ok:true,duration:e.duration,size:u.length})},()=>emit({type:'mic.saved',token:e.token,ok:false}));
-      else RECF[e.id]=u.length?new Blob([u],{type:e.mime}):null;continue}if(e.type==='meters'){e.spectrum=new Uint8Array(512);emit(e)}else if(e.type.startsWith('motor.')){M.last=e;if(M.wait){const w=M.wait;M.wait=null;w(e)}}else emit(e)}});
-  B().emitEvent('gsEngineStart',{});B().emitEvent('gsEngineSound',{on:localStorage.getItem(SOM)==='1'&&window.GS_MOTOR_AUTO!==1});M.on=true;fxSyncAll(null);setStyle('house');syncLanes();refreshSlots();
-}
 const espera=(ms)=>new Promise(r=>setTimeout(r,ms)),resposta=(ms)=>new Promise(r=>{M.wait=r;setTimeout(()=>{if(M.wait===r){M.wait=null;r(null)}},ms)});
 const stat=a=>{a=a.filter(x=>x!=null).sort((x,y)=>x-y);const q=p=>a.length?+a[Math.min(a.length-1,Math.floor(a.length*p))].toFixed(1):null;return {n:a.length,mediana:q(.5),p95:q(.95),max:q(1)}};
 const cmd=c=>B().emitEvent('gsEngine',Object.assign({ts:now()},c));
@@ -148,7 +110,7 @@ async function teste(){
   FREE.filter(l=>!ant.has(l.key)).forEach(l=>removeLane(l));syncLanes();await espera(800);rr=await rel();c6.limpou=rr.linhas_livres===r0.linhas_livres&&FREE.every(l=>ant.has(l.key));c6.loopsGuardados=[r0.loops_guardados,rr.loops_guardados].join('>');
   offP();rep({tipo:'motor-c4b',...c6});
   // C4c: Criar novo e gênero do usuário no motor novo, com um gênero do usuário de teste (o rascunho e os gêneros do dono não mudam)
-  const c7={},p7={};let mk={};const offP7=engine.on('meters',e=>{mk=e.lanes||{};for(const k in e.lanes)p7[k]=Math.max(p7[k]||0,e.lanes[k]);p7._out=Math.max(p7._out||0,e.l,e.r)});const z7=()=>{for(const k in p7)delete p7[k]};
+  const c7={},p7={};let mk={},spMax=0;const offP7=engine.on('meters',e=>{mk=e.lanes||{};if(e.spectrum){let m=0;for(let i=0;i<e.spectrum.length;i++)if(e.spectrum[i]>m)m=e.spectrum[i];spMax=Math.max(spMax,m)}for(const k in e.lanes)p7[k]=Math.max(p7[k]||0,e.lanes[k]);p7._out=Math.max(p7._out||0,e.l,e.r)});const z7=()=>{for(const k in p7)delete p7[k]};
   const sil=ks=>ks.every(k=>(p7[k]||0)<.001),soa7=ks=>ks.every(k=>(p7[k]||0)>.01);
   // loop gravado de teste: 1 compasso a 120 BPM, um toque em cada tempo (WAV feito aqui)
   const wavLoop=()=>{const sr=44100,n=sr*2,b=new ArrayBuffer(44+n*2),d=new DataView(b),w=(o,x)=>{for(let i=0;i<x.length;i++)d.setUint8(o+i,x.charCodeAt(i))};
@@ -160,7 +122,8 @@ async function teste(){
     lanes:[{key:K7[0],type:'kick',name:'Kick',src:'techno'},{key:K7[1],type:'bass',name:'Bass',src:'dnb'},{key:K7[2],type:'chord',name:'Chords',src:'deep'},{key:K7[3],type:'smp',name:'Conga',smp:'c:conga_hi',cat:'perc',h:'perc'},{key:K7[4],type:'loopa',name:'Loop',smp:'u:teste-loop',cat:'loop',lbpm:120,bars:1}]});
   engine.send({type:'transport.stop'});await espera(400);enterUgen(gid);await espera(3000);c7.telaNovo=st().screen==='novo'&&K7.every(k=>st().lanes.some(l=>l.key===k));c7.linhasNoMotor=K7.every(k=>k in mk);
   z7();engine.send({type:'clips.set',lanes:Object.fromEntries(K7.map(k=>[k,0]))});engine.send({type:'transport.play'});await espera(4500);
-  c7.tocam=soa7(K7);const pk7=K7.map(k=>p7[k]||0);c7.picos=pk7.map(x=>x.toFixed(3)).join();c7.outrasCaladas=sil(PRIN);
+  c7.tocam=soa7(K7);c7.espectro=spMax;c7.espectroVivo=spMax>60; // luzes e laser (C4d): o motor novo manda o espectro
+  const pk7=K7.map(k=>p7[k]||0);c7.picos=pk7.map(x=>x.toFixed(3)).join();c7.outrasCaladas=sil(PRIN);
   engine.send({type:'transport.bpm',bpm:150});z7();await espera(3500);c7.loopNoAndamento=soa7([K7[4]])&&p7._out<1;engine.send({type:'transport.bpm',bpm:124});
   engine.send({type:'clip.tap',lane:K7[4],slot:0});await espera(4500);z7();await espera(1500);c7.loopDesliga=sil([K7[4]])&&soa7([K7[0],K7[1]]);
   // parar: as linhas de som e de loop (que acabou de voltar) se calam na hora; as outras só deixam a cauda do som e do eco, que some em poucos segundos
@@ -172,6 +135,10 @@ async function teste(){
   z7();const pvOk=await new Promise(r=>{ugenPreview(gid,()=>r(true));setTimeout(()=>r(false),20000)});c7.previaDoGenero=pvOk&&p7._out>.05;c7.previaLinhas=soa7(K7.map(k=>'pv:'+k).slice(0,4));await espera(600);
   const ix=UG.findIndex(g=>g.id===gid);if(ix>=0)UG.splice(ix,1);try{localStorage.setItem('gstudio_ugen',JSON.stringify(UG))}catch(e){}novoLoadDraft();await ES.files.put('u:teste-loop',new ArrayBuffer(0));await espera(600);
   c7.limpou=!ugenList().some(g=>g.id===gid)&&!(localStorage.getItem('gstudio_ugen')||'').includes(gid)&&!NOVO.some(l=>K7.includes(l.key));
+  // C4d: projeto salvo antes dos sons novos (sem motor:'cpp') abre com o aviso; o salvo agora, sem
+  const snap=snapshot();c7.salvaComMotor=snap.motor==='cpp';delete snap.motor;restore(snap);await espera(1000);
+  const aviso=()=>document.querySelector('#bkModal.open')&&document.querySelector('#bkTitle').textContent===tr('proj.newSounds');c7.avisoAntigo=!!aviso();bkClose();await espera(300);
+  restore(snapshot());await espera(1000);c7.semAvisoNovo=!aviso();bkClose();engine.send({type:'transport.stop'});await espera(300);
   offP7();rep({tipo:'motor-c4c',...c7});
   // 60 s com as quatro cenas, trocando pads
   for(let i=0;i<30;i++){engine.send({type:'scene.launch',index:i%4,lanes:STYLES.house.scenes[i%4]});await espera(1000);engine.send({type:'clip.tap',lane:['hat','perc','bass','chord','arp','lead'][i%6],slot:i%4});await espera(1000)}
@@ -210,12 +177,12 @@ async function longa(){
 }
 const st=()=>window.__gs.state();
 if(IS_NATIVE){
-  const novo=localStorage.getItem(KEY)==='novo'||window.GS_MOTOR_AUTO===1;
+  const novo=localStorage.getItem(KEY)!=='antigo'||window.GS_MOTOR_AUTO===1; // desde a C4d o novo é o padrão (o app de Mac só tem ele); antigo só aqui, para comparar
   const troca=m=>{localStorage.setItem(KEY,m);location.reload()};
   window.__gs.motor=m=>{if(m)troca(m);return {novo:M.on,fora:M.outTypes}};
   const bt=document.createElement('button');bt.id='gsMotorTeste';bt.textContent='Motor: '+(novo?'novo':'antigo')+' (teste)';bt.style.cssText='position:fixed;left:50%;top:0;transform:translateX(-50%);z-index:99999;font:11px sans-serif;padding:4px 8px;opacity:.75';bt.onclick=()=>troca(novo?'antigo':'novo');document.body.appendChild(bt);
   // chave de som: só o dono liga (recarrega a página para valer nos dois motores)
   const som=localStorage.getItem(SOM)==='1'&&window.GS_MOTOR_AUTO!==1,bs=document.createElement('button');bs.id='gsSomTeste';bs.textContent='Som: '+(som?'ligado':'desligado');
   bs.style.cssText=bt.style.cssText.replace('translateX(-50%)','translateX(60%)');bs.onclick=()=>{localStorage.setItem(SOM,som?'0':'1');location.reload()};document.body.appendChild(bs);
-  if(novo)ligar().then(()=>{if(window.GS_MOTOR_LONGA===1)setTimeout(()=>longa().catch(e=>window.gsReport&&window.gsReport({tipo:'motor-erro',msg:String(e&&e.stack||e)})),4000);else if(window.GS_MOTOR_AUTO===1)setTimeout(()=>teste().catch(e=>window.gsReport&&window.gsReport({tipo:'motor-erro',msg:String(e&&e.stack||e)})),4000)}).catch(e=>window.gsReport&&window.gsReport({tipo:'motor-erro',msg:String(e)}));
+  if(novo)iniciarMotorNativo().then(()=>{if(window.GS_MOTOR_LONGA===1)setTimeout(()=>longa().catch(e=>window.gsReport&&window.gsReport({tipo:'motor-erro',msg:String(e&&e.stack||e)})),4000);else if(window.GS_MOTOR_AUTO===1)setTimeout(()=>teste().catch(e=>window.gsReport&&window.gsReport({tipo:'motor-erro',msg:String(e&&e.stack||e)})),4000)}).catch(e=>window.gsReport&&window.gsReport({tipo:'motor-erro',msg:String(e)}));
 }

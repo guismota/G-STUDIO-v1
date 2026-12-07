@@ -1,5 +1,8 @@
-// Motor em C++ dentro do "G-STUDIO Teste" (parte B4). Só existe na versão de teste do app e entrega SEMPRE silêncio à
-// placa de som. A página manda os comandos do protocolo (evento gsEngine) e recebe os eventos (gsEngineEvent).
+// Motor em C++ do app de Mac (no app de teste desde a parte B4; no app de verdade desde a C4d). A página manda os comandos
+// do protocolo (evento gsEngine) e recebe os eventos (gsEngineEvent), por src/platform/motor-nativo.js. No app de verdade
+// o som sai sempre; no app de teste, só com a chave Som (gs_teste_som) e nunca nos testes automáticos.
+// C4d: espectro para as luzes e o laser (como o analisador do motor antigo) e a saída segue a do sistema (fone, placa,
+// Bluetooth) com a música tocando.
 // C2a: loops do usuário (M1 a M4), editor, piano roll com gravação, metrônomo, contagem e audição. C2b: efeitos da barra e
 // Remix FX. C2c: One Shots, gravação da saída (WAV), sons importados e audição, microfone e prévias do House. Os arquivos
 // passam entre as telas e o motor em base64 (só no app de teste). Som: só se o dono ligar a chave.
@@ -14,19 +17,26 @@
 #include <chrono>
 #include <set>
 #include <mach/mach.h>
+#if JUCE_MAC
+ #include <CoreAudio/CoreAudio.h>
+#endif
 
 namespace gstudio
 {
-class MotorTeste final : private juce::AudioIODeviceCallback, private juce::Timer
+class Motor final : private juce::AudioIODeviceCallback, private juce::Timer
 {
 public:
     using Emit = std::function<void (const juce::var&)>;
-    MotorTeste (juce::File web, Emit e) : emit (std::move (e)), dir (std::move (web))
+    Motor (juce::File web, Emit e) : emit (std::move (e)), dir (std::move (web))
     {
         for (int i = 0; i < gs::MAXL; ++i) { const auto u = (size_t) i; tyOf[u] = i < gs::NLANES ? i : -1; mx[u].view = i < gs::NLANES; if (i < gs::NLANES) { keyOf[u] = gs::laneName (i); slotOf[keyOf[u]] = i; viewKeys.insert (keyOf[u]); } }
         sVol.fill (-1); sMute.fill (-1); sSolo.fill (-1);
     }
-    ~MotorTeste() override { stopTimer(); dm.removeAudioCallback (this); dm.closeAudioDevice(); recW = nullptr; recWriter.reset(); recThread.stopThread (2000); } // os loops montados (owned) somem depois do áudio parar
+    ~Motor() override {
+       #if JUCE_MAC
+        if (escutando) AudioObjectRemovePropertyListener (kAudioObjectSystemObject, &saidaPadrao, saidaMudou, this);
+       #endif
+        stopTimer(); dm.removeAudioCallback (this); dm.closeAudioDevice(); recW = nullptr; recWriter.reset(); recThread.stopThread (2000); } // os loops montados (owned) somem depois do áudio parar
 
     static double wallMs() { return (double) std::chrono::duration_cast<std::chrono::microseconds> (std::chrono::system_clock::now().time_since_epoch()).count() * .001; }
 
@@ -41,8 +51,11 @@ public:
             float pk = 1e-6f; for (float x : a.L) pk = std::max (pk, std::fabs (x)); for (auto* v : { &a.L, &a.R }) for (float& x : *v) x /= pk; eng.smp.m[n] = std::move (a);
         }
         auto err = dm.initialise (0, 2, nullptr, true); auto* d = dm.getCurrentAudioDevice(); if (err.isNotEmpty() || d == nullptr) return "sem placa de som: " + err;
-        auto s = dm.getAudioDeviceSetup(); s.bufferSize = juce::SystemStats::getEnvironmentVariable ("GS_MOTOR_BLOCO", "128").getIntValue(); dm.setAudioDeviceSetup (s, true); d = dm.getCurrentAudioDevice();
-        eng.prepare (gs::kit (eng.kitId), (float) d->getCurrentSampleRate()); latMs = 1000. * d->getOutputLatencyInSamples() / d->getCurrentSampleRate(); latS = d->getOutputLatencyInSamples(); l.resize (8192); r.resize (8192); on = true;
+        auto s = dm.getAudioDeviceSetup(); s.bufferSize = bloco; s.sampleRate = 48000; dm.setAudioDeviceSetup (s, true); d = dm.getCurrentAudioDevice(); // 48 kHz quando a placa aceita
+        eng.prepare (gs::kit (eng.kitId), (float) d->getCurrentSampleRate()); medeLatencia (d); l.resize (8192); r.resize (8192); on = true;
+       #if JUCE_MAC
+        escutando = AudioObjectAddPropertyListener (kAudioObjectSystemObject, &saidaPadrao, saidaMudou, this) == noErr; // fone, placa ou Bluetooth trocados
+       #endif
         dm.addAudioCallback (this); startTimerHz (60); return {};
     }
 
@@ -411,7 +424,34 @@ private:
     template <typename F> void each (const juce::var& o, F f) { if (auto* d = o.getDynamicObject()) for (auto& p : d->getProperties()) { const int i = lane (p.name.toString()); if (i >= 0) f (i, (int) p.value); } }
     static juce::DynamicObject* obj (const char* type) { auto* o = new juce::DynamicObject(); o->setProperty ("type", type); return o; }
 
-    void audioDeviceAboutToStart (juce::AudioIODevice* d) override { sr = d->getCurrentSampleRate(); }
+    // placa aberta (no começo, na troca de saída e quando o microfone abre): chega aqui pela linha das telas, com o áudio parado
+    void audioDeviceAboutToStart (juce::AudioIODevice* d) override
+    {
+        const double n = d->getCurrentSampleRate();
+        if (on && std::abs (n - (double) eng.sr) > 1) // outra frequência: o motor recomeça nela (a música para) e as baterias extras são refeitas
+        {
+            eng.prepare (gs::kit (eng.kitId), (float) n);
+            for (auto& e : eng.drums.extra) if (e) e->make (e->k, (float) n);
+        }
+        sr = n; medeLatencia (d);
+    }
+    void medeLatencia (juce::AudioIODevice* d) { latMs = 1000. * d->getOutputLatencyInSamples() / d->getCurrentSampleRate(); latS = d->getOutputLatencyInSamples(); }
+    // a saída do sistema mudou (fone ligado ou tirado, placa ou Bluetooth): o motor passa para ela, como o Safari faria
+    const int bloco = juce::SystemStats::getEnvironmentVariable ("GS_MOTOR_BLOCO", "128").getIntValue();
+    std::atomic<bool> trocouSaida { false }; bool escutando = false; int semPlaca = 0;
+   #if JUCE_MAC
+    static constexpr AudioObjectPropertyAddress saidaPadrao { kAudioHardwarePropertyDefaultOutputDevice, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
+    static OSStatus saidaMudou (AudioObjectID, UInt32, const AudioObjectPropertyAddress*, void* me) { static_cast<Motor*> (me)->trocouSaida = true; return noErr; }
+   #endif
+    void seguirSaida()
+    {
+        auto* type = dm.getCurrentDeviceTypeObject(); if (type == nullptr) return;
+        type->scanForDevices(); const auto names = type->getDeviceNames (false); const int i = type->getDefaultDeviceIndex (false);
+        if (i < 0 || i >= names.size()) return;
+        auto s = dm.getAudioDeviceSetup(); if (s.outputDeviceName == names[i] && dm.getCurrentAudioDevice() != nullptr) return;
+        s.outputDeviceName = names[i]; s.sampleRate = 48000; s.bufferSize = bloco;
+        const auto err = dm.setAudioDeviceSetup (s, true); if (err.isNotEmpty()) DBG ("saída nova: " << err);
+    }
     void audioDeviceStopped() override {}
     void audioDeviceIOCallbackWithContext (const float* const* in, int nin, float* const* out, int ch, int n, const juce::AudioIODeviceCallbackContext&) override
     {
@@ -420,6 +460,7 @@ private:
         if (auto* w = recW.load()) { const int64_t a = std::max<int64_t> (s0, recFrom), b = s0 + n; if (b > a) { const float* chs[2] = { l.data() + (a - s0), r.data() + (a - s0) }; w->write (chs, (int) (b - a)); recLen += b - a; } }
         // microfone: só o primeiro canal de entrada, numa memória separada antes
         if (micOn.load() && nin > 0 && in[0] != nullptr) { float pk = micPk.load() * .85f; for (int i = 0; i < n && micLen < (int64_t) mic.size(); ++i) { const float x = in[0][i]; mic[(size_t) micLen++] = x; pk = std::max (pk, std::fabs (x)); } micPk = pk; }
+        { int w = spW.load (std::memory_order_relaxed); for (int i = 0; i < n; ++i) { spBuf[(size_t) w] = .5f * (l[(size_t) i] + r[(size_t) i]); w = (w + 1) & (SPN - 1); } spW.store (w, std::memory_order_release); } // para o espectro
         if (armed && found.load() == 0) for (int i = 0; i < n; ++i) if (std::fabs (l[(size_t) i]) > 3e-4f) { found = t0 + i * 1000. / sr; armed = false; break; }
         // som só com a chave do dono (Som: ligado); nos testes automáticos, sempre silêncio
         if (sound.load()) { for (int c = 0; c < ch; ++c) juce::FloatVectorOperations::copy (out[c], (c & 1 ? r : l).data(), n); }
@@ -429,6 +470,7 @@ private:
 
     void timerCallback() override
     {
+        if (trocouSaida.exchange (false) || (dm.getCurrentAudioDevice() == nullptr && ++semPlaca % 120 == 0)) seguirSaida(); // sem placa: tenta de novo a cada 2 s
         freeOld(); { const double t = wallMs(); grave.erase (std::remove_if (grave.begin(), grave.end(), [t] (const auto& g) { return t - g.first > 3000; }), grave.end()); } tailsTick(); recTick(); micTick(); audTick(); pvTick();
         auto& s = eng.snap; juce::Array<juce::var> ev; const bool pl = s.playing && ! this->pv.on; // a prévia da tela inicial não mexe na sessão
         if (pl != lastPlay) { lastPlay = pl; auto* o = obj ("transport.state"); o->setProperty ("playing", pl); ev.add (juce::var (o)); }
@@ -439,9 +481,24 @@ private:
         if (this->pv.on) ch = false;
         if (ch) { auto* o = obj ("clips"); o->setProperty ("scene", scene); o->setProperty ("lanes", lv); ev.add (juce::var (o)); }
         if (sceneWait && pl && ! anyQ && ++sceneTicks > 2) { sceneWait = false; sceneTicks = 0; auto* o = obj ("scene.fired"); o->setProperty ("index", scene); ev.add (juce::var (o)); }
-        { auto* o = obj ("meters"); o->setProperty ("l", (double) s.l.load()); o->setProperty ("r", (double) s.r.load()); o->setProperty ("lanes", pv); o->setProperty ("sr", sr); ev.add (juce::var (o)); }
+        { auto* o = obj ("meters"); o->setProperty ("l", (double) s.l.load()); o->setProperty ("r", (double) s.r.load()); o->setProperty ("lanes", pv); o->setProperty ("sr", sr); o->setProperty ("sp", espectro()); ev.add (juce::var (o)); }
         if (found.load() > 0) { auto* o = obj ("motor.toque"); o->setProperty ("js_nativo", tRecv - tJs); o->setProperty ("nativo_som", found.load() - tRecv); o->setProperty ("placa", latMs); o->setProperty ("total", found.load() - tJs + latMs); found = 0; ev.add (juce::var (o)); }
         emit (juce::var (ev));
+    }
+    // espectro como o analisador do motor antigo (fftSize 1024, suavização .75, de -100 a -30 dB, 512 faixas de 0 a 255),
+    // tirado dos últimos 1024 pontos da saída; vai para as telas em base64
+    static constexpr int SPN = 4096, FN = 1024; std::array<float, SPN> spBuf {}; std::atomic<int> spW { 0 }; std::array<float, FN / 2> spSm {}; std::array<double, FN> fre {}, fim {};
+    juce::String espectro()
+    {
+        const int w = spW.load (std::memory_order_acquire); constexpr double PI2 = 6.283185307179586;
+        for (int i = 0; i < FN; ++i) { const double a = .16, wnd = .5 * (1 - a) - .5 * std::cos (PI2 * i / FN) + .5 * a * std::cos (2 * PI2 * i / FN); fre[(size_t) i] = spBuf[(size_t) ((w - FN + i) & (SPN - 1))] * wnd; fim[(size_t) i] = 0; } // janela de Blackman
+        for (int i = 1, j = 0; i < FN; ++i) { int b = FN >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { std::swap (fre[(size_t) i], fre[(size_t) j]); std::swap (fim[(size_t) i], fim[(size_t) j]); } }
+        for (int len = 2; len <= FN; len <<= 1) { const double ang = -PI2 / len; for (int i = 0; i < FN; i += len) for (int k = 0; k < len / 2; ++k) { const double c = std::cos (ang * k), sn = std::sin (ang * k); const size_t u = (size_t) (i + k), v = (size_t) (i + k + len / 2);
+            const double xr = fre[v] * c - fim[v] * sn, xi = fre[v] * sn + fim[v] * c; fre[v] = fre[u] - xr; fim[v] = fim[u] - xi; fre[u] += xr; fim[u] += xi; } }
+        uint8_t out[FN / 2];
+        for (int k = 0; k < FN / 2; ++k) { const auto u = (size_t) k; const float m = (float) (std::sqrt (fre[u] * fre[u] + fim[u] * fim[u]) / FN); spSm[u] = .75f * spSm[u] + .25f * (std::isfinite (m) ? m : 0.f);
+            const float db = 20 * std::log10 (std::max (spSm[u], 1e-12f)); out[k] = (uint8_t) juce::jlimit (0.f, 255.f, std::floor (255 * (db + 100) / 70)); }
+        return juce::Base64::toBase64 (out, sizeof (out));
     }
     juce::var report()
     {
@@ -452,6 +509,6 @@ private:
     }
 
     Emit emit; juce::File dir; gs::Engine eng; juce::AudioDeviceManager dm; bool on = false; std::vector<float> l, r; double sr = 48000, latMs = 0; float swingG = .10f; bool swingOn = true; int scene = -1, lastScene = -1, lastStep = -1, block = 0, sceneTicks = 0; bool lastPlay = false, sceneWait = false, wantPlay = false; std::array<int, gs::MAXL> la {}, lq {};
-    std::atomic<bool> armed { false }, sound { false }; std::atomic<double> found { 0 }, total { 0 }, worst { 0 }; std::atomic<long> calls { 0 }, late { 0 }; double tJs = 0, tRecv = 0;
+    std::atomic<bool> armed { false }, sound { ! GS_AUTOTESTE }; std::atomic<double> found { 0 }, total { 0 }, worst { 0 }; std::atomic<long> calls { 0 }, late { 0 }; double tJs = 0, tRecv = 0; // som: no app de verdade, sempre; no de teste, só com a chave
 };
 }

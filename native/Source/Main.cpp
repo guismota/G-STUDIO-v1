@@ -1,12 +1,11 @@
-// G-STUDIO nativo (Mac) — etapa 1: uma janela com as telas atuais (o build do site) servidas de dentro do app.
-// As telas falam com o motor de áudio só pelo protocolo (src/engine/protocol.ts). Nesta etapa o motor ainda é o de
-// JavaScript, rodando dentro da janela (WKWebView, o mesmo do Safari); o motor em C++ entra nas próximas etapas.
+// G-STUDIO nativo (Mac): uma janela com as telas (o build da edição Mac/PC) servidas de dentro do app.
+// As telas falam com o motor de áudio só pelo protocolo (src/engine/protocol.ts). Desde a C4d, o som vem do motor em
+// C++ (Source/Motor.h, native/engine/src): a página manda os comandos pelo evento gsEngine e recebe os eventos por
+// gsEngineEvent (src/platform/motor-nativo.js); o motor de JavaScript da janela fica calado.
 #include <juce_gui_extra/juce_gui_extra.h>
 #include <juce_audio_devices/juce_audio_devices.h>
 
-#if GS_AUTOTESTE
- #include "MotorTeste.h"
-#endif
+#include "Motor.h"
 
 using namespace juce;
 
@@ -181,13 +180,14 @@ private:
                      .withResourceProvider ([] (const String& url) { return provide (url); })
                      .withEventListener ("gsSaveFile", [this] (const var& v) { saveFile (v); })
                      .withEventListener ("gsMidiHello", [this] (const var&) { sendMidiDevices(); })
-                     .withEventListener ("gsFileHello", [this] (const var&) { pageReady = true; sendPendingFile(); });
+                     .withEventListener ("gsFileHello", [this] (const var&) { pageReady = true; sendPendingFile(); })
+                     // motor em C++ (C4d): a página pede para ligar e manda os comandos e os sons do usuário
+                     .withEventListener ("gsEngineStart", [this] (const var&) { startMotor(); })
+                     .withEventListener ("gsEngine", [this] (const var& v) { if (motor != nullptr) motor->command (v); })
+                     .withEventListener ("gsEngineFile", [this] (const var& v) { if (motor != nullptr) motor->file (v); });
        #if GS_AUTOTESTE
         o = o.withUserScript (String (SystemStats::getEnvironmentVariable ("GS_MOTOR_AUTO", "") == "1" ? "window.GS_MOTOR_AUTO=1;" : "") + (SystemStats::getEnvironmentVariable ("GS_MOTOR_LONGA", "") == "1" ? "window.GS_MOTOR_LONGA=1;" : "") + (GS_COPIA_OUVIR ? "window.GS_COPIA_OUVIR=1;" : "") + autotesteScript)
-              .withEventListener ("gsEngineStart", [this] (const var&) { startMotor(); })
-              .withEventListener ("gsEngine", [this] (const var& v) { if (motor != nullptr) motor->command (v); })
-              .withEventListener ("gsEngineFile", [this] (const var& v) { if (motor != nullptr) motor->file (v); })
-              .withEventListener ("gsEngineSound", [this] (const var& v) { if (motor != nullptr) motor->setSound ((bool) v.getProperty ("on", false)); })
+              .withEventListener ("gsEngineSound", [this] (const var& v) { if (motor != nullptr) motor->setSound ((bool) v.getProperty ("on", false)); }) // só no app de teste: a chave Som
               .withEventListener ("gsReport", [] (const var& v) { appendReport (v); })
               .withEventListener ("gsMidiTestSend", [this] (const var&) { sendTestMidi(); });
        #endif
@@ -310,15 +310,22 @@ private:
     }
     std::unique_ptr<MidiOutput> testOut;
 
-    // motor em C++ (B4): a página pede para ligar; um por vez, e a cada recarga da página começa do zero
+   #endif
+
+    // motor em C++ (B4; no app de verdade desde a C4d): a página pede para ligar; um por vez, e a cada recarga da
+    // página começa do zero
     void startMotor()
     {
-        motor = std::make_unique<MotorTeste> (webRoot(), [this] (const var& v) { browser.emitEventIfBrowserIsVisible ("gsEngineEvent", v); });
+        motor = nullptr; // o anterior fecha a placa de som antes do novo abrir
+        motor = std::make_unique<Motor> (webRoot(), [this] (const var& v) { browser.emitEventIfBrowserIsVisible ("gsEngineEvent", v); });
         const auto err = motor->start();
+       #if GS_AUTOTESTE
         appendReport (var (String ("{\"tipo\":\"motor-ligado\",\"erro\":\"") + err + "\"}"));
+       #else
+        if (err.isNotEmpty()) DBG ("motor em C++: " << err);
+       #endif
     }
-    std::unique_ptr<MotorTeste> motor;
-   #endif
+    std::unique_ptr<Motor> motor;
 
     WebBrowserComponent browser;
     std::unique_ptr<FileChooser> chooser;
