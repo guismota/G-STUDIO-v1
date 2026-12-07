@@ -152,6 +152,35 @@ int main(int c, char** v) try {
       e.prepare(kit(e.kitId), 48000); e.push({ Cmd::SetClip, PAD, 0 }); e.push({ Cmd::Play }); runS(1, pk, nan, r0); e.push({ Cmd::Rx, 1, 1, .5f }); { std::vector<float> x(48000 * 2), y(x.size()); e.process(x.data(), y.data(), int(x.size())); int quiet = 0; for (size_t i = 0; i < x.size(); i += 48) { float m = 0; for (size_t j = i; j < i + 48 && j < x.size(); ++j) m = std::max(m, std::fabs(x[j])); quiet += m < 1e-3f; } snprintf(s, 256, "%.0f%% do tempo calado", 100. * quiet / (x.size() / 48.)); ok(quiet > int(x.size() / 48 * .35) && quiet < int(x.size() / 48 * .6), "gater", s); }
       ok(e.dropped == 0, "eventos perdidos", std::to_string(e.dropped.load()));
     }
+    { // linhas criadas pelas telas (C4a): Livre e Criar novo, até 50 além das 14 do gênero
+      printf("--- linhas das telas (Livre, Criar novo)\n"); Engine e; e.load(J); loadSmp(e, v[3]); std::vector<float> a(128), b(128); std::vector<std::unique_ptr<Pattern>> own;
+      auto cpu = [] { timespec t; clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t); return double(t.tv_sec) + double(t.tv_nsec) * 1e-9; };
+      auto mk = [&](int sl, int t) { e.reserveLane(sl, t); e.push({ Cmd::Lane, sl, t }); const auto& L = e.st["p"][laneName(t)].a; for (size_t i = 0; i < std::min<size_t>(4, L.size()); ++i) { own.push_back(std::make_unique<Pattern>(e.parse(L[i], t))); e.push({ Cmd::Pat, sl, int(i), 0, 0, own.back().get() }); } };
+      auto lvl = [&](double sec, float& pk, bool& nan) { double q = 0; size_t nn = 0; pk = 0; nan = false; for (int i = 0; i < int(sec * 48000 / 128); ++i) { e.process(a.data(), b.data(), 128); for (int z = 0; z < 128; ++z) { q += double(a[size_t(z)]) * a[size_t(z)] + double(b[size_t(z)]) * b[size_t(z)]; pk = std::max(pk, std::max(std::fabs(a[size_t(z)]), std::fabs(b[size_t(z)]))); nan |= !std::isfinite(a[size_t(z)]); } nn += 256; } return 10 * std::log10(q / double(nn) + 1e-20); };
+      const double bar = 240 / e.bpm; float pk; bool nan;
+      e.prepare(kit(e.kitId), 48000); for (int t = 0; t < NLANES; ++t) mk(NLANES + t, t); e.process(a.data(), b.data(), 128);
+      // cada tipo: a linha nova com o loop 1 do gênero soa como a linha do gênero
+      std::string o; double worst = 0; int cnt = 0;
+      for (int t = 0; t < NLANES; ++t) { double d[2]; for (int w = 0; w < 2; ++w) { e.prepare(kit(e.kitId), 48000, 9); e.push({ Cmd::Volume, NLANES + t, 0, e.lane[size_t(t)].vol }); e.push({ Cmd::SetClip, w ? NLANES + t : t, 0 }); e.push({ Cmd::Play }); d[w] = lvl(bar * 4, pk, nan); }
+        if (d[0] < -80) continue; ++cnt; worst = std::max(worst, std::fabs(d[1] - d[0])); if (std::fabs(d[1] - d[0]) > .5) { char z[64]; snprintf(z, 64, " %s %+.1f", laneName(t), d[1] - d[0]); o += z; } }
+      snprintf(s, 256, "%d tipos, maior diferença %.2f dB%s", cnt, worst, o.c_str()); ok(worst <= .5 && cnt >= 10, "linha nova soa como a do gênero", s);
+      // 50 linhas novas (os 14 tipos se repetindo) e as 14 do gênero tocando juntas
+      for (int sl = NLANES; sl < MAXL; ++sl) { int t = (sl - NLANES) % NLANES; if (sl >= 2 * NLANES) mk(sl, t); }
+      e.prepare(kit(e.kitId), 48000, 5); for (int sl = 0; sl < MAXL; ++sl) e.push({ Cmd::SetClip, sl, (sl / NLANES) % 4 }); e.push({ Cmd::Play }); e.process(a.data(), b.data(), 128);
+      long al = gAlloc; uint32_t dr0 = e.dropped; double t0 = cpu(); float lg = 1; int vmax = 0; pk = 0; nan = false; for (int i = 0; i < int(bar * 8 * 48000 / 128); ++i) { e.process(a.data(), b.data(), 128); lg = std::min(lg, e.limiterGain()); vmax = std::max(vmax, e.syn.voices()); for (int z = 0; z < 128; ++z) { pk = std::max(pk, std::fabs(a[size_t(z)])); nan |= !std::isfinite(a[size_t(z)]); } }
+      double c1 = cpu() - t0; snprintf(s, 256, "64 linhas: pico %.3f, limitador até %.1f dB, %d vozes de sintetizador, %.1f%% de um núcleo, memória %ld, perdidos %u", pk, 20 * std::log10(lg), vmax, 100 * c1 / (bar * 8), long(gAlloc) - al, e.dropped - dr0); ok(pk < .97f && !nan && gAlloc == al && e.dropped == dr0, "64 linhas juntas", s);
+      // tirar uma linha com a música tocando: o som dela para na hora e os loops voltam para serem apagados
+      e.prepare(kit(e.kitId), 48000, 5); e.push({ Cmd::SetClip, NLANES + CHORD, 0 }); e.push({ Cmd::SetClip, NLANES + KICK, 0 }); e.push({ Cmd::Play }); double r0 = lvl(bar * 2, pk, nan);
+      e.push({ Cmd::Lane, NLANES + CHORD, -1 }); e.push({ Cmd::Lane, NLANES + KICK, -1 }); e.process(a.data(), b.data(), 128); int vz = 0; for (auto& x : e.drums.v[NLANES + KICK]) vz += x.on; for (auto& x : e.syn.v) vz += x.on && x.slot == NLANES + CHORD;
+      lvl(4, pk, nan); double r1 = lvl(1, pk, nan); int back = 0; while (e.takeOld()) ++back; /* o rabo do reverb da mesa some em poucos segundos, como quando um loop para */
+      snprintf(s, 256, "antes %.0f dB, vozes da linha logo depois %d, 4 s depois %.0f dB, loops devolvidos %d", r0, vz, r1, back); ok(r0 > -40 && vz == 0 && r1 < -90 && back >= 2, "tirar linha tocando", s);
+      // efeito ligado só numa linha nova; e o solo dela cala as outras
+      e.prepare(kit(e.kitId), 48000, 5); e.push({ Cmd::SetClip, NLANES + BASS, 0 }); e.push({ Cmd::Play }); double f0 = lvl(bar * 2, pk, nan);
+      e.prepare(kit(e.kitId), 48000, 5); e.push({ Cmd::Fx, F_DST, FF_LINK, float(NLANES + BASS), 1 }); e.push({ Cmd::Fx, F_DST, FF_STYLE, 1 }); e.push({ Cmd::Fx, F_DST, FF_ACT, 1 }); e.push({ Cmd::SetClip, NLANES + BASS, 0 }); e.push({ Cmd::Play }); double f1 = lvl(bar * 2, pk, nan); bool lk = e.fx.on(F_DST, NLANES + BASS) && !e.fx.on(F_DST, BASS);
+      e.push({ Cmd::Fx, F_DST, FF_ACT, 0 }); e.prepare(kit(e.kitId), 48000, 5); for (int sl = 0; sl < NLANES; ++sl) e.push({ Cmd::SetClip, sl, 0 }); e.push({ Cmd::SetClip, NLANES + BASS, 0 }); e.push({ Cmd::Play }); double all = lvl(bar * 2, pk, nan); e.push({ Cmd::Solo, NLANES + BASS, 1 }); double so = lvl(bar * 2, pk, nan); e.push({ Cmd::Solo, NLANES + BASS, 0 }); /* com as outras tocando, a humanização sorteia outros números: diferença pequena */
+      snprintf(s, 256, "baixo novo %.1f dB, com distorção %.1f dB (só nele: %s), com as 14 do gênero %.1f dB, em solo %.1f dB", f0, f1, lk ? "sim" : "não", all, so); ok(lk && std::fabs(f1 - f0) > .5 && std::fabs(so - f0) < 1.5 && all - so > 3, "efeito e solo numa linha nova", s);
+      ok(!nan, "números", nan ? "QUEBRADO" : "certos");
+    }
     printf(bad ? "%d FALHAS\n" : "tudo certo\n", bad); return bad ? 1 : 0;
   }
   puts("uso: motor gera|mede|monta|confere ..."); return 2;

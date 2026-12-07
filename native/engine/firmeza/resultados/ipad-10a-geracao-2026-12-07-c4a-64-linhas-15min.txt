@@ -1,0 +1,35 @@
+G-STUDIO, medicao do motor em silencio. Deixe esta tela aberta ate aparecer FIM.
+aparelho iPad13,18, calor normal
+voltou para a tela
+abrir dados e amostras 0.04 s, preparar o motor 0.26 s
+custo sem a placa (14 linhas, loops 1 a 4): 4.1% 4.3% 3.3% 5.3%
+custo sem a placa por genero (14 linhas, loop 1): house 4.1% acid 4.1% acidtechno 3.6% afro 3.3% cumbia 3.9% deep 4.6% dnb 4.2% funk 3.3% solomun 4.5% techno 4.2% vice 4.4%
+64 linhas juntas (14 do genero e 50 novas), sem a placa: 13.9% (perdidos 0)
+64 vozes juntas: cordas 7.5% (64) coro 7.9% (64) piano 6.8% (64) stab 4.7% (64) pad 8.6% (64)
+abrir a placa de som 0.52 s
+minuto 1: blocos 22847, ATRASADOS 0, pior 36% do prazo, media 11.5%, memoria 64.7 MB, loops guardados 7, calor normal
+genero acid (126 BPM, bateria A) aos 82 s, troca em 281 ms; ate aqui ATRASADOS 0, SILENCIOS 0, pior 39% do prazo
+minuto 2: blocos 45325, ATRASADOS 0, pior 39% do prazo, media 12.5%, memoria 57.1 MB, loops guardados 13, calor normal
+genero acidtechno (138 BPM, bateria G) aos 165 s, troca em 282 ms; ate aqui ATRASADOS 0, SILENCIOS 0, pior 39% do prazo
+minuto 3: blocos 67799, ATRASADOS 0, pior 39% do prazo, media 12.6%, memoria 59.7 MB, loops guardados 20, calor normal
+minuto 4: blocos 90370, ATRASADOS 0, pior 39% do prazo, media 12.9%, memoria 57.2 MB, loops guardados 25, calor normal
+genero afro (120 BPM, bateria B) aos 246 s, troca em 283 ms; ate aqui ATRASADOS 0, SILENCIOS 6652, pior 41% do prazo
+minuto 5: blocos 112842, ATRASADOS 0, pior 41% do prazo, media 12.8%, memoria 49.6 MB, loops guardados 28, calor normal
+genero cumbia (102 BPM, bateria C) aos 328 s, troca em 284 ms; ate aqui ATRASADOS 0, SILENCIOS 9367, pior 41% do prazo
+minuto 6: blocos 135315, ATRASADOS 0, pior 41% do prazo, media 12.3%, memoria 60.1 MB, loops guardados 32, calor normal
+genero deep (120 BPM, bateria B) aos 409 s, troca em 284 ms; ate aqui ATRASADOS 0, SILENCIOS 17021, pior 41% do prazo
+minuto 7: blocos 157783, ATRASADOS 0, pior 41% do prazo, media 12.0%, memoria 59.8 MB, loops guardados 37, calor normal
+minuto 8: blocos 180366, ATRASADOS 0, pior 41% do prazo, media 11.9%, memoria 57.4 MB, loops guardados 41, calor normal
+genero dnb (174 BPM, bateria G) aos 492 s, troca em 282 ms; ate aqui ATRASADOS 0, SILENCIOS 17021, pior 41% do prazo
+minuto 9: blocos 202840, ATRASADOS 0, pior 41% do prazo, media 11.7%, memoria 49.8 MB, loops guardados 46, calor normal
+genero funk (130 BPM, bateria H) aos 574 s, troca em 281 ms; ate aqui ATRASADOS 0, SILENCIOS 17021, pior 41% do prazo
+minuto 10: blocos 225311, ATRASADOS 0, pior 41% do prazo, media 11.6%, memoria 60.0 MB, loops guardados 47, calor normal
+genero solomun (124 BPM, bateria E) aos 655 s, troca em 283 ms; ate aqui ATRASADOS 0, SILENCIOS 17021, pior 41% do prazo
+minuto 11: blocos 247777, ATRASADOS 0, pior 41% do prazo, media 11.6%, memoria 64.0 MB, loops guardados 48, calor normal
+minuto 12: blocos 270363, ATRASADOS 0, pior 41% do prazo, media 11.7%, memoria 49.8 MB, loops guardados 47, calor normal
+genero techno (132 BPM, bateria G) aos 738 s, troca em 284 ms; ate aqui ATRASADOS 0, SILENCIOS 17021, pior 41% do prazo
+minuto 13: blocos 292830, ATRASADOS 0, pior 41% do prazo, media 11.7%, memoria 60.0 MB, loops guardados 48, calor normal
+genero vice (128 BPM, bateria A) aos 819 s, troca em 282 ms; ate aqui ATRASADOS 0, SILENCIOS 23942, pior 41% do prazo
+minuto 14: blocos 315302, ATRASADOS 0, pior 41% do prazo, media 11.7%, memoria 57.5 MB, loops guardados 51, calor normal
+bloco pedido 128, usado 128 (iOS Audio, 48000 Hz, saida informada 8.0 ms), 901 s: som pedido pela placa 898.0 s (tem que ser igual ao tempo), maior intervalo 3 ms, blocos 336751, ATRASADOS 0, acima de metade do prazo 0, falhas do sistema 0, SILENCIOS 23942, perdidos 0, media 11.7%, pior bloco 41% do prazo, memoria 71.3 a 49.8 MB, calor normal, trocas de genero 10 (a mais lenta 284 ms)
+FIM

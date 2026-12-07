@@ -6,10 +6,11 @@
 #include "fx.h"
 #include "json.h"
 #include <atomic>
+#include <memory>
 namespace gs {
 struct Note { float pos, dur, vel, freq; int idx = 0, count = 1, slide = 0; }; // início e duração em 1/16: já serve para uma linha do tempo
 struct Pattern { int len = 0, syn = -1; std::vector<Note> n; std::string name; };
-struct Cmd { enum T { Play, Stop, Clip, SetClip, StopAll, Volume, Mute, Solo, Master, Pump, Bpm, Launch, Swing, HitNow, Tap, Queue, Pause, Scene, Pat, Met, Fx, Rx, Shot, ShotVol, Click, Aud, AudStop } t; int a = 0, b = 0; float f = 0, g = 0; const struct Pattern* p = nullptr; int64_t at = 0; const struct Audio* q = nullptr; };
+struct Cmd { enum T { Play, Stop, Clip, SetClip, StopAll, Volume, Mute, Solo, Master, Pump, Bpm, Launch, Swing, HitNow, Tap, Queue, Pause, Scene, Pat, Met, Fx, Rx, Shot, ShotVol, Click, Aud, AudStop, Lane } t; int a = 0, b = 0; float f = 0, g = 0; const struct Pattern* p = nullptr; int64_t at = 0; const struct Audio* q = nullptr; };
 struct Pattern;
 struct Options { bool human = true, bus = true; float master = .8f; };
 
@@ -17,10 +18,21 @@ class Engine {
 public:
   static constexpr int MAXB = 2048, QN = 256;
   struct LaneState { int active = -1, queued = -2; bool mute = false, solo = false; float vol = .5f; Smooth g; float peak = 0; };
-  Kit k; Drums drums; Synths syn; Samples smp; Effects fx; Remix rx; Options opt; float sr = 48000; std::array<LaneState, NLANES> lane; std::array<std::vector<Pattern>, NLANES> pat; float swing = 0; std::atomic<uint32_t> dropped { 0 };
+  Kit k; Drums drums; Synths syn; Samples smp; Effects fx; Remix rx; Options opt; float sr = 48000; std::array<LaneState, MAXL> lane; std::array<std::vector<Pattern>, NLANES> pat; float swing = 0; std::atomic<uint32_t> dropped { 0 };
   std::array<float, NLANES> mixDb {}, strim {}; // acerto de volume do gênero, em dB
   int kitId = 4; // bateria do gênero (kits.h; o House usa a E)
-  Json st; std::array<std::array<const Pattern*, 4>, NLANES> user {}; std::array<const Pattern*, NLANES> preview {}; bool met = false;
+  Json st; std::array<std::array<const Pattern*, 4>, MAXL> user {}, xbase {}; std::array<const Pattern*, MAXL> preview {}; bool met = false; // xbase: os loops 1 a 4 das linhas criadas pelas telas
+  // linhas criadas pelas telas (Livre, Criar novo): a partir da NLANES, cada uma de um tipo (-1 = livre). As 14 primeiras são as do gênero.
+  std::array<int, MAXL> ty = [] { std::array<int, MAXL> t {}; for (int i = 0; i < MAXL; ++i) t[size_t(i)] = i < NLANES ? i : -1; return t; }();
+  int typeOf(int slot) const { return slot >= 0 && slot < MAXL ? ty[size_t(slot)] : -1; }
+  // conjunto (Keys, Pad, Arp) e eco (Keys, Arp, Lead) de uma linha nova: reservados fora do áudio, ANTES do Cmd::Lane, e nunca apagados com o motor rodando
+  struct XFx { Chorus cho; Echo ech; }; std::array<std::unique_ptr<XFx>, MAXL> xfx;
+  static bool usaEco(int t) { return t == CHORD || t == ARP || t == LEAD; }
+  void reserveLane(int slot, int t) {
+    if (slot < NLANES || slot >= MAXL || (t != PAD && !usaEco(t))) return; auto& x = xfx[size_t(slot)];
+    if (!x) { auto n = std::make_unique<XFx>(); n->cho.init(); x = std::move(n); }
+    if (usaEco(t) && x->ech.l.empty()) { x->ech.init(sr); x->ech.len = float(60 / bpm * .75 * sr); } // o áudio só mexe no eco de uma linha que já é de Keys, Arp ou Lead
+  }
   bool playing = false; int step = 0, bar = 0; double bpm = 124, next = 0; int64_t now = 0; int launch = 0; // 0 compasso, 1 dois compassos, 2 tempo
 
   void load(const Json& j) {
@@ -54,11 +66,11 @@ public:
   float tomFreq(float f) const { const auto& m = st["snd"]["tom"]["map"][std::to_string(int(f))]; return float(m.num(f)); }
   int defaultSyn(int l) const { if (l == PERC) { static const std::map<std::string, int> SD { { "ride909", RIDE }, { "shaker", SHAKER }, { "rattle", TAMB }, { "rim909", RIM } }; auto s = SD.find(st["snd"]["perc"]["type"].s); return s == SD.end() ? RIDE : s->second; } return l < NDRUM ? 0 : parse(Json::parse("{\"data\":[]}"), l).syn; }
   // o timbre de uma linha para a audição: o do loop tocando, senão o do 1º loop
-  int synOf(int l) const { const Pattern* p = cur(l, lane[size_t(l)].active); if (!p) p = cur(l, 0); return p ? p->syn : defaultSyn(l); }
+  int synOf(int l) const { const Pattern* p = cur(l, lane[size_t(l)].active); if (!p) p = cur(l, 0); return p ? p->syn : defaultSyn(std::max(0, typeOf(l))); }
   // loops trocados com a música tocando: chegam prontos (Cmd::Pat) e os velhos voltam por aqui para serem apagados fora do áudio
   const Pattern* takeOld() { uint32_t r = gr.load(std::memory_order_relaxed); if (r == gw.load(std::memory_order_acquire)) return nullptr; const Pattern* p = gq[r]; gr.store((r + 1) % GN, std::memory_order_release); return p; }
   void prepare(const Kit& kk, float s, uint32_t seed = 20261130) {
-    k = kk; sr = s; rng = { seed | 1 }; drums.init(k, sr, &smp, seed * 3 + 7); syn.init(sr, &smp, seed * 5 + 11); for (auto& c : cho) c.init(); for (auto& e : ech) { e.init(sr); e.len = float(60 / bpm * .75 * sr); } hall.init(sr, 1.9f, 2.1f, 4200, .022f); sglue.init(sr, -20, 1.6f, .03f, .18f, 0); now = 0; qn = 0; playing = false; meter = {}; fx.setup(sr); rx.setup(sr);
+    k = kk; sr = s; rng = { seed | 1 }; drums.init(k, sr, &smp, seed * 3 + 7); syn.init(sr, &smp, seed * 5 + 11); for (auto& c : cho) c.init(); for (auto& e : ech) { e.init(sr); e.len = float(60 / bpm * .75 * sr); } for (auto& x : xfx) if (x) { x->cho.init(); if (!x->ech.l.empty()) { x->ech.init(sr); x->ech.len = float(60 / bpm * .75 * sr); } } hall.init(sr, 1.9f, 2.1f, 4200, .022f); sglue.init(sr, -20, 1.6f, .03f, .18f, 0); now = 0; qn = 0; playing = false; meter = {}; fx.setup(sr); rx.setup(sr);
     for (auto& l : lane) { l.g.time(.006f, sr); l.g.snap(l.vol); l.active = -1; l.queued = -2; }
     for (size_t i = 0; i < NDRUM; ++i) trim[i] = (i == PERC ? 1 : db(k.trim[i])) * db(mixDb[i]); for (size_t i = NDRUM; i < NLANES; ++i) strim[i] = db(mixDb[i]);
     room.init(sr, k.mix.rt, k.mix.size, k.mix.damp, k.mix.pre); glue.init(sr, k.mix.thr, k.mix.ratio, k.mix.atk, k.mix.rel, k.mix.make); lim.init(sr, .965f); lim.minGain = 1; satL = satR = Sat(); mv.time(.02f, sr); mv.snap(opt.master); dk = dt = 1; duckUntil = 0; dcL = dcR = {}; dcL.set(22, .7f, sr); dcR.set(22, .7f, sr);
@@ -68,7 +80,7 @@ public:
   struct { float l = 0, r = 0; } meter;
   void process(float* L, float* R, int n) { while (n > 0) { int m = std::min(n, 256); block(L, R, m); L += m; R += m; n -= m; } }
   // retrato para as telas: escrito pelo áudio no fim de cada bloco e lido por quem desenha, sem trava
-  struct Snap { std::atomic<bool> playing { false }; std::atomic<int> step { 0 }, bar { 0 }; std::array<std::atomic<int>, NLANES> active {}, queued {}; std::array<std::atomic<float>, NLANES> peak {}; std::atomic<float> l { 0 }, r { 0 }; std::atomic<double> pos { 0 }, sd { 0 }; std::atomic<int64_t> now { 0 }, next { 0 }, shotAt { 0 }; std::atomic<int> audEnded { 0 }; } snap; // pos: amostras desde o 1º tempo depois da contagem
+  struct Snap { std::atomic<bool> playing { false }; std::atomic<int> step { 0 }, bar { 0 }; std::array<std::atomic<int>, MAXL> active {}, queued {}; std::array<std::atomic<float>, MAXL> peak {}; std::atomic<float> l { 0 }, r { 0 }; std::atomic<double> pos { 0 }, sd { 0 }; std::atomic<int64_t> now { 0 }, next { 0 }, shotAt { 0 }; std::atomic<int> audEnded { 0 }; } snap; // pos: amostras desde o 1º tempo depois da contagem
   float limiterGain() const { return lim.minGain; }
 
 private:
@@ -83,7 +95,7 @@ private:
   void commands() {
     uint32_t r = cr.load(std::memory_order_relaxed);
     while (r != cw.load(std::memory_order_acquire)) {
-      Cmd c = cq[r]; r = (r + 1) % CN; auto u = size_t(clampf(float(c.a), 0, NLANES - 1));
+      Cmd c = cq[r]; r = (r + 1) % CN; auto u = size_t(clampf(float(c.a), 0, MAXL - 1));
       switch (c.t) {
         case Cmd::Play: play(c.b != 0); if (c.at > now) { next = double(c.at); bar0 = c.at + (c.b ? int64_t(240 / bpm * sr) : 0); } break;
         case Cmd::Shot: shot(c.a, c.b != 0); break;
@@ -92,9 +104,10 @@ private:
         case Cmd::Aud: aud = c.q; audLoop = c.b != 0; audP = 0; audEnd = now + int64_t(c.f * sr); audG = 1; break;
         case Cmd::AudStop: if (aud) audG = -1; break; // some em 20 ms
         case Cmd::Met: met = c.b != 0; break;
-        case Cmd::Fx: fx.set(c.a, c.b, c.f); break; // efeitos da barra: um campo por vez (fx.h)
+        case Cmd::Fx: fx.set(c.a, c.b, c.f, c.g); break; // efeitos da barra: um campo por vez (fx.h)
         case Cmd::Rx: switch (c.b) { case 0: rx.filter(c.a, c.f, c.g); break; case 1: rx.gate(c.a, c.f); break; case 2: rx.pitch(c.a, c.f); break; case 3: case 7: rx.echo(c.a, c.f, c.g, c.b == 7); break; case 4: rx.tapeSet(int(c.f), c.a); break; case 5: rx.reset(); break; case 6: rx.open = c.a; break; } break;
-        case Cmd::Pat: { const Pattern*& slot = c.b >= 8 ? preview[u] : user[u][size_t(std::max(0, std::min(3, c.b - 4)))]; if (slot) give(slot); slot = c.p; break; }
+        case Cmd::Pat: { const Pattern*& slot = c.b >= 8 ? preview[u] : u >= size_t(NLANES) && c.b >= 0 && c.b < 4 ? xbase[u][size_t(c.b)] : user[u][size_t(std::max(0, std::min(3, c.b - 4)))]; if (slot) give(slot); slot = c.p; break; }
+        case Cmd::Lane: setLane(int(u), c.b); break; // linha criada (b = tipo) ou tirada (b = -1) pelas telas
         case Cmd::Tap: { auto& l = lane[u]; if (!playing) { l.active = c.b; l.queued = -2; play(); } else { int tg = l.queued != -2 ? l.queued : l.active, nt = tg == c.b ? -1 : c.b; l.queued = nt == l.active ? -2 : nt; } break; }
         case Cmd::Queue: if (!playing) { lane[u].active = c.b; lane[u].queued = -2; } else lane[u].queued = c.b == lane[u].active ? -2 : c.b; break; // cena: uma linha por vez
         case Cmd::Scene: if (!playing) play(); break;
@@ -111,30 +124,39 @@ private:
         case Cmd::Bpm: bpm = clampf(c.f, 40, 260); break;
         case Cmd::Launch: launch = c.b; break;
         case Cmd::Swing: swing = c.f; break;
-        case Cmd::HitNow: if (c.a >= NDRUM) { Tone t; t.lane = c.a; t.syn = c.b; t.note = c.f; t.dur = c.g > 0 ? c.g : 1; addTone(now, t); } else { Hit h; h.lane = c.a; h.vel = c.f > 0 ? c.f : 1; h.syn = c.b; h.freq = c.g > 0 ? c.g : 130.8f; add(now, h); } break;
+        case Cmd::HitNow: if (typeOf(int(u)) < 0) break; if (typeOf(int(u)) >= NDRUM) { Tone t; t.lane = typeOf(int(u)); t.slot = int(u); t.syn = c.b; t.note = c.f; t.dur = c.g > 0 ? c.g : 1; addTone(now, t); } else { Hit h; h.lane = typeOf(int(u)); h.slot = int(u); h.vel = c.f > 0 ? c.f : 1; h.syn = c.b; h.freq = c.g > 0 ? c.g : 130.8f; add(now, h); } break;
       }
     }
     cr.store(r, std::memory_order_release);
-    for (int i = 0; i < NLANES; ++i) lane[size_t(i)].g.t = audible(i) ? lane[size_t(i)].vol : 0;
+    for (int i = 0; i < MAXL; ++i) lane[size_t(i)].g.t = audible(i) ? lane[size_t(i)].vol : 0;
+  }
+  // cria (tipo >= 0) ou tira (-1) uma linha das telas: o som dela para na hora e os loops voltam para serem apagados fora do áudio
+  void setLane(int s, int t) {
+    if (s < NLANES || s >= MAXL || t >= NLANES) return; auto u = size_t(s);
+    for (auto*& p : xbase[u]) if (p) { give(p); p = nullptr; } for (auto*& p : user[u]) if (p) { give(p); p = nullptr; } if (preview[u]) { give(preview[u]); preview[u] = nullptr; }
+    { int w = 0; for (int i = 0; i < qn; ++i) { const auto& ev = q[size_t(i)]; if ((ev.tone ? ev.t.slot : ev.h.slot) != s) q[size_t(w++)] = ev; } qn = w; } // notas já marcadas desta linha não tocam mais
+    drums.silence(s); syn.silence(s); auto& l = lane[u]; l.active = -1; l.queued = -2; l.mute = l.solo = false; l.vol = .5f; l.g.snap(0); l.peak = 0; ty[u] = t < 0 ? -1 : t;
+    if (t >= NDRUM && xfx[u]) { auto& x = *xfx[u]; x.cho.init(); std::fill(x.ech.l.begin(), x.ech.l.end(), 0.f); std::fill(x.ech.r.begin(), x.ech.r.end(), 0.f); x.ech.p = 0; x.ech.len = float(60 / bpm * .75 * sr); }
   }
   void add(int64_t at, const Hit& h) { if (qn >= QN) { dropped++; return; } int i = qn++; while (i > 0 && q[size_t(i - 1)].at > at) { q[size_t(i)] = q[size_t(i - 1)]; --i; } q[size_t(i)] = { at, h, {}, false }; }
   void addTone(int64_t at, const Tone& t) { if (qn >= QN) { dropped++; return; } int i = qn++; while (i > 0 && q[size_t(i - 1)].at > at) { q[size_t(i)] = q[size_t(i - 1)]; --i; } q[size_t(i)].at = at; q[size_t(i)].t = t; q[size_t(i)].tone = true; }
-  const Pattern* cur(int l, int i) const { const auto& v = pat[size_t(l)]; if (i >= 4 && i < 8) return user[size_t(l)][size_t(i - 4)]; return i >= 0 && i < int(v.size()) ? &v[size_t(i)] : nullptr; }
+  const Pattern* cur(int l, int i) const { if (i >= 4 && i < 8) return user[size_t(l)][size_t(i - 4)]; if (l >= NLANES) return i >= 0 && i < 4 ? xbase[size_t(l)][size_t(i)] : nullptr; const auto& v = pat[size_t(l)]; return i >= 0 && i < int(v.size()) ? &v[size_t(i)] : nullptr; }
   const Pattern* playingPat(int l) const { return preview[size_t(l)] ? preview[size_t(l)] : cur(l, lane[size_t(l)].active); } // no editor, o loop em edição toca no lugar do ativo
   void give(const Pattern* p) { uint32_t w = gw.load(std::memory_order_relaxed), n = (w + 1) % GN; if (n == gr.load(std::memory_order_acquire)) { dropped++; return; } gq[w] = p; gw.store(n, std::memory_order_release); }
   static int bars(const Pattern* p) { return p ? std::max(1, (p->len + 8) / 16) : 1; }
   void queues() {
     if (bar < 0) return;
     bool hit = launch == 2 ? step % 4 == 0 : launch == 1 ? step == 0 && bar % 2 == 0 : step == 0; if (!hit) return;
-    for (int i = 0; i < NLANES; ++i) { auto& l = lane[size_t(i)]; if (l.queued == -2) continue; int nb = std::max(bars(cur(i, l.active)), bars(cur(i, l.queued))); if (launch != 2 && nb > 1 && bar % nb) continue; l.active = l.queued; l.queued = -2; }
+    for (int i = 0; i < MAXL; ++i) { auto& l = lane[size_t(i)]; if (l.queued == -2) continue; int nb = std::max(bars(cur(i, l.active)), bars(cur(i, l.queued))); if (launch != 2 && nb > 1 && bar % nb) continue; l.active = l.queued; l.queued = -2; }
   }
   // marca as notas de um 1/16
   void sequence() {
     queues(); if ((met || bar < 0) && step % 4 == 0) { clickAt = int64_t(next); clickHi = step == 0; } double sd = 60 / bpm / 4 * sr, base = next + (step % 2 ? swing * sd : 0);
-    for (int i = 0; i < NDRUM; ++i) {
-      const Pattern* p = bar < 0 ? nullptr : playingPat(i); if (!p) continue; int pos = (bar * 16 + step) % p->len;
+    for (int s = 0; s < MAXL; ++s) { // as linhas de bateria: as do gênero e depois as criadas pelas telas (i = tipo)
+      const int i = typeOf(s); if (i < 0 || i >= NDRUM) continue;
+      const Pattern* p = bar < 0 ? nullptr : playingPat(s); if (!p) continue; int pos = (bar * 16 + step) % p->len;
       for (const auto& nt : p->n) if (int(nt.pos) == pos) {
-        Hit h; h.lane = i; h.vel = nt.vel; h.freq = nt.freq; h.syn = i == PERC && nt.freq > 0 ? int(nt.freq) - 1 : p->syn; h.pos = step; double at = base + (nt.pos - float(pos)) * sd;
+        Hit h; h.lane = i; h.slot = s; h.vel = nt.vel; h.freq = nt.freq; h.syn = i == PERC && nt.freq > 0 ? int(nt.freq) - 1 : p->syn; h.pos = step; double at = base + (nt.pos - float(pos)) * sd;
         if (opt.human) {
           // execução: cada linha tem o seu jeito. O bumbo quase não sai do lugar; palmas e caixa chegam um pouco depois;
           // pratos e percussão andam mais. E o acento de cada lugar do compasso dá o balanço.
@@ -154,7 +176,7 @@ private:
   void shot(int i, bool q) {
     int64_t at = q && playing ? int64_t(next) : now; snap.shotAt = at; const float beat = float(60 / bpm);
     static const float GAIN[8] = { -8.6f, -8.7f, -9.7f, -1.1f, -19.6f, 6.6f, 3.7f, 5.3f }; /* calibrado contra os One Shots de hoje */ const float gn = db(GAIN[std::min(7, std::max(0, i))]);
-    auto tone = [&](int syn, float dur, int code, float off) { Tone t; t.lane = NLANES; t.syn = syn; t.dur = dur; t.code = code; t.note = 60; t.gain = gn; addTone(at + int64_t(off * sr), t); };
+    auto tone = [&](int syn, float dur, int code, float off) { Tone t; t.lane = NLANES; t.slot = MAXL; t.syn = syn; t.dur = dur; t.code = code; t.note = 60; t.gain = gn; addTone(at + int64_t(off * sr), t); };
     switch (i) {
       case 0: tone(S_HORN, .11f, 0, 0); tone(S_HORN, .09f, 0, .15f); tone(S_HORN, .55f, 1, .28f); break;
       case 1: tone(S_SIREN, 1.8f, 0, 0); break;
@@ -170,10 +192,11 @@ private:
     syn.phrase = float((((bar % 4) + 4) % 4) * 16 + step) / 64.f;
     static const float T[7] = { .6f, .3f, 1.6f, 5, 1.2f, 2.2f, 0 }, LT[7] = { .4f, 0, .8f, 0, .3f, 1.5f, 0 }, V[7] = { .07f, .02f, .06f, .05f, .12f, .09f, .03f };
     static const float AC[4] = { 1, .88f, .97f, .90f };
-    for (int l = NDRUM; l < NLANES; ++l) {
-      const Pattern* p = bar < 0 ? nullptr : playingPat(l); if (!p) continue; int pos = (bar * 16 + step) % p->len, k = l - NDRUM; float cv = 1, ct = 0;
+    for (int s = NDRUM; s < MAXL; ++s) { // os sintetizadores: os do gênero e depois as linhas criadas pelas telas (l = tipo)
+      const int l = typeOf(s); if (l < NDRUM) continue;
+      const Pattern* p = bar < 0 ? nullptr : playingPat(s); if (!p) continue; int pos = (bar * 16 + step) % p->len, k = l - NDRUM; float cv = 1, ct = 0;
       for (const auto& nt : p->n) if (int(nt.pos) == pos) {
-        Tone h; h.lane = l; h.syn = p->syn; h.idx = nt.idx; h.count = nt.count; h.note = nt.freq; h.vel = nt.vel; h.slide = nt.slide; h.step = bar * 16 + step; h.dur = float(nt.dur * sd / sr); double at = base + (nt.pos - float(pos)) * sd;
+        Tone h; h.lane = l; h.slot = s; h.syn = p->syn; h.idx = nt.idx; h.count = nt.count; h.note = nt.freq; h.vel = nt.vel; h.slide = nt.slide; h.step = bar * 16 + step; h.dur = float(nt.dur * sd / sr); double at = base + (nt.pos - float(pos)) * sd;
         if (l == FX) { int c = int(nt.freq); h.syn = c == 1 ? S_RISER : c == 2 ? S_DOWN : c == 3 ? S_IMPACT : S_REV; h.note = 60; h.dur = std::max(.3f, h.dur); at += double(syn.startDelay(h)) * sr; }
         if (opt.human && l != FX) {
           if (nt.idx == 0) { cv = 1 + rng.gauss() * V[k]; ct = clampf(rng.gauss(), -2, 2) * T[k] * .5f + LT[k]; }
@@ -185,8 +208,9 @@ private:
     }
   }
   void fire(const Hit& h) {
-    if (h.lane == HAT && !audible(HAT)) { bool c = drums.k.human.choke; drums.k.human.choke = false; drums.trigger(h); drums.k.human.choke = c; } else drums.trigger(h);
-    if (h.lane == KICK && audible(KICK) && lane[KICK].vol > .05f && pump >= .02f) { dt = 1 - std::min(.92f, pump * .9f * std::min(1.f, h.vel)); dkk = 1 - std::exp(-1 / (.003f * sr)); duckUntil = now + int64_t(.025f * sr); relK = 1 - std::exp(-1 / float(60 / bpm * .16 * sr)); }
+    const int sl = h.slot < 0 ? h.lane : h.slot;
+    if (h.lane == HAT && !audible(sl)) { bool c = drums.k.human.choke; drums.k.human.choke = false; drums.trigger(h); drums.k.human.choke = c; } else drums.trigger(h);
+    if (h.lane == KICK && audible(sl) && lane[size_t(sl)].vol > .05f && pump >= .02f) { dt = 1 - std::min(.92f, pump * .9f * std::min(1.f, h.vel)); dkk = 1 - std::exp(-1 / (.003f * sr)); duckUntil = now + int64_t(.025f * sr); relK = 1 - std::exp(-1 / float(60 / bpm * .16 * sr)); }
   }
   // audição de um som do usuário (Explorar): um de cada vez, em laço ou não, com fim marcado
   void audition(float& l, float& r, int64_t t) {
@@ -198,7 +222,7 @@ private:
   float audFade = 1;
   void publish(const float* L, const float* R, int n) {
     snap.playing = playing; int s = playing ? (step + 15) % 16 : 0; snap.step = s; snap.bar = playing ? (step == 0 ? bar - 1 : bar) : 0; snap.pos = double(now - bar0); snap.sd = 60 / bpm / 4 * sr; snap.now = now; snap.next = int64_t(next); float a = 0, b = 0; for (int i = 0; i < n; ++i) { a = std::max(a, std::fabs(L[i])); b = std::max(b, std::fabs(R[i])); } float dl = snap.l.load() * .97f, dr_ = snap.r.load() * .97f; snap.l = std::max(a, dl); snap.r = std::max(b, dr_);
-    for (size_t i = 0; i < NLANES; ++i) { snap.active[i] = lane[i].active; snap.queued[i] = lane[i].queued; if (lane[i].peak > snap.peak[i].load(std::memory_order_relaxed)) snap.peak[i].store(lane[i].peak, std::memory_order_relaxed); /* o maior desde a última leitura (quem lê zera) */ }
+    for (size_t i = 0; i < MAXL; ++i) { snap.active[i] = lane[i].active; snap.queued[i] = lane[i].queued; if (lane[i].peak > snap.peak[i].load(std::memory_order_relaxed)) snap.peak[i].store(lane[i].peak, std::memory_order_relaxed); /* o maior desde a última leitura (quem lê zera) */ }
   }
   void block(float* L, float* R, int n) {
     commands(); syn.bpm = float(bpm); while (playing && next < double(now + n) + AHEAD * sr) sequence();
@@ -209,21 +233,24 @@ private:
   void segment(float* L, float* R, int n) {
     fx.bpm = rx.bpm = float(bpm); fx.update(n); fx.clearSends(n); const bool fxS = fx.anySend();
     float dl[256], dr[256], kl[256], kr[256], sn[256]; for (int i = 0; i < n; ++i) dl[i] = dr[i] = kl[i] = kr[i] = sn[i] = 0;
-    for (int l = 0; l < NDRUM; ++l) {
-      auto& s = lane[size_t(l)]; for (int i = 0; i < n; ++i) bl[i] = br[i] = 0; drums.render(l, bl, br, n);
-      const bool fxI = fx.laneInserts(l); float* ol = l == KICK ? kl : dl; float* or_ = l == KICK ? kr : dr; float sd = opt.bus ? k.mix.send[size_t(l)] : 0, tr = trim[size_t(l)], pk = 0;
-      for (int i = 0; i < n; ++i) { float g = s.g.next() * tr, a = bl[i] * g, b = br[i] * g; if (fxI) fx.insert(l, a, b); if (fxS) fx.send(l, i, a, b); ol[i] += a; or_[i] += b; sn[i] += (a + b) * .5f * sd; pk = std::max(pk, std::max(std::fabs(a), std::fabs(b))); } s.peak = pk;
+    for (int q = 0; q < MAXL; ++q) { // bateria: as linhas do gênero e depois as criadas pelas telas (l = tipo, q = linha)
+      const int l = typeOf(q); if (l < 0 || l >= NDRUM) continue;
+      auto& s = lane[size_t(q)]; for (int i = 0; i < n; ++i) bl[i] = br[i] = 0; drums.render(q, bl, br, n);
+      const bool fxI = fx.laneInserts(q); float* ol = l == KICK ? kl : dl; float* or_ = l == KICK ? kr : dr; float sd = opt.bus ? k.mix.send[size_t(l)] : 0, tr = trim[size_t(l)], pk = 0;
+      for (int i = 0; i < n; ++i) { float g = s.g.next() * tr, a = bl[i] * g, b = br[i] * g; if (fxI) fx.insert(q, a, b); if (fxS) fx.send(q, i, a, b); ol[i] += a; or_[i] += b; sn[i] += (a + b) * .5f * sd; pk = std::max(pk, std::max(std::fabs(a), std::fabs(b))); } s.peak = pk;
     }
     // sintetizadores: conjunto (chorus) nos acordes, pads e arpejo; eco nos acordes e na voz; sala grande
     float ml[256], mr[256], hs[256]; for (int i = 0; i < n; ++i) ml[i] = mr[i] = hs[i] = 0; syn.tick(n);
     static const float CH[7] = { 0, 0, .28f, .5f, .22f, 0, 0 }, HALL[7] = { .02f, 0, .16f, .30f, .24f, .26f, .28f }; const float et = float(60 / bpm * .75 * sr);
-    for (int l = NDRUM; l < NLANES; ++l) {
-      int z = l - NDRUM; auto& s = lane[size_t(l)]; float xl[256], xr[256]; for (int i = 0; i < n; ++i) bl[i] = br[i] = xl[i] = xr[i] = 0; syn.render(l, bl, br, xl, xr, n);
-      const bool fxI = fx.laneInserts(l); int c = l == CHORD ? 0 : l == PAD ? 1 : l == ARP ? 2 : -1, e = l == CHORD ? 0 : l == LEAD ? 1 : l == ARP ? 2 : -1; float pk = 0;
-      for (int i = 0; i < n; ++i) { if (c >= 0) cho[size_t(c)].run(bl[i], br[i], sr, CH[z]); float ex = 0, ey = 0; if (e >= 0) ech[size_t(e)].run(xl[i], xr[i], ex, ey, et); float g = s.g.next() * strim[size_t(l)], a = (bl[i] + ex) * g, b = (br[i] + ey) * g; if (fxI) fx.insert(l, a, b); if (fxS) fx.send(l, i, a, b); ml[i] += a; mr[i] += b; if (opt.bus) hs[i] += (a + b) * .5f * HALL[z]; pk = std::max(pk, std::max(std::fabs(a), std::fabs(b))); } s.peak = pk;
+    for (int q = NDRUM; q < MAXL; ++q) { // as do gênero e depois as criadas pelas telas (l = tipo, q = linha; as novas têm conjunto e eco próprios)
+      const int l = typeOf(q); if (l < NDRUM) continue;
+      int z = l - NDRUM; auto& s = lane[size_t(q)]; float xl[256], xr[256]; for (int i = 0; i < n; ++i) bl[i] = br[i] = xl[i] = xr[i] = 0; syn.render(q, bl, br, xl, xr, n);
+      const bool fxI = fx.laneInserts(q); int c = l == CHORD ? 0 : l == PAD ? 1 : l == ARP ? 2 : -1, e = l == CHORD ? 0 : l == LEAD ? 1 : l == ARP ? 2 : -1; float pk = 0;
+      XFx* xf = q >= NLANES ? xfx[size_t(q)].get() : nullptr; Chorus* chp = c < 0 ? nullptr : q < NLANES ? &cho[size_t(c)] : xf ? &xf->cho : nullptr; Echo* ecp = e < 0 ? nullptr : q < NLANES ? &ech[size_t(e)] : xf && !xf->ech.l.empty() ? &xf->ech : nullptr;
+      for (int i = 0; i < n; ++i) { if (chp) chp->run(bl[i], br[i], sr, CH[z]); float ex = 0, ey = 0; if (ecp) ecp->run(xl[i], xr[i], ex, ey, et); float g = s.g.next() * strim[size_t(l)], a = (bl[i] + ex) * g, b = (br[i] + ey) * g; if (fxI) fx.insert(q, a, b); if (fxS) fx.send(q, i, a, b); ml[i] += a; mr[i] += b; if (opt.bus) hs[i] += (a + b) * .5f * HALL[z]; pk = std::max(pk, std::max(std::fabs(a), std::fabs(b))); } s.peak = pk;
     }
     // One Shots: direto na mesa, depois do Pump
-    float ol[256], orr[256], xa[256], xb[256]; for (int i = 0; i < n; ++i) ol[i] = orr[i] = xa[i] = xb[i] = 0; syn.render(NLANES, ol, orr, xa, xb, n); const float og = osVol * 1.2f * db(-3);
+    float ol[256], orr[256], xa[256], xb[256]; for (int i = 0; i < n; ++i) ol[i] = orr[i] = xa[i] = xb[i] = 0; syn.render(MAXL, ol, orr, xa, xb, n); const float og = osVol * 1.2f * db(-3);
     const float drv = k.mix.drive, inv = 1 / drv;
     for (int i = 0; i < n; ++i) {
       float tgt = now + i < duckUntil ? dt : 1; dk += (tgt - dk) * (now + i < duckUntil ? dkk : relK);
@@ -232,7 +259,7 @@ private:
       l += ol[i] * og; r += orr[i] * og;
       float sl = ml[i], sr_ = mr[i]; if (opt.bus) { float a, b; hall.run(hs[i], a, b); sl += a; sr_ += b; float g = sglue.run(sl, sr_); sl *= g; sr_ *= g; } l += sl * dk; r += sr_ * dk;
       // efeitos na música toda (master), retornos de reverb, delay e echo, e o Remix FX
-      if (fx.masterInserts()) fx.insert(NLANES, l, r); if (fxS) { fx.send(NLANES, i, l, r); fx.returns(i, l, r); }
+      if (fx.masterInserts()) fx.insert(MAXL, l, r); if (fxS) { fx.send(MAXL, i, l, r); fx.returns(i, l, r); }
       if (rx.active() || rx.open) rx.run(l, r, double(now + i - bar0));
       if (aud) audition(l, r, now + i);
       dcL.run(l); dcR.run(r); float m = mv.next(); l = dcL.hp * m; r = dcR.hp * m; lim.run(l, r);

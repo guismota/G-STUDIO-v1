@@ -8,10 +8,10 @@
 namespace gs {
 enum FxK { F_REV, F_DLY, F_ECH, F_DST, F_FLT, NFX };
 enum FxP { P_MIX, P_DECAY, P_TONE, P_FB, P_BEAT, P_DRIVE, P_CUT, P_RES, P_LFO, NP };
-enum FxField { FF_ACT = 100, FF_STYLE, FF_MASK, FF_MASTER, FF_XB }; // campos de Cmd::Fx (b); abaixo de 100, um parâmetro
+enum FxField { FF_ACT = 100, FF_STYLE, FF_MASK, FF_MASTER, FF_XB, FF_LINK }; // FF_MASK: as 14 linhas do gênero de uma vez; FF_LINK: uma linha (f = linha, g = ligada) // campos de Cmd::Fx (b); abaixo de 100, um parâmetro
 inline float toneHz(float v) { return 600.f * std::pow(20.f, v); }
 inline float qFromDb(float d) { return std::pow(10.f, d / 20.f); } // o Q do passa-baixa/alta do navegador é em dB
-struct FxState { bool act = false, master = false; int style = 0; uint32_t mask = 0; float xb = 0; float p[NP] { .35f, .5f, .6f, .4f, .6f, .4f, .6f, .25f, 0 }; };
+struct FxState { bool act = false, master = false; int style = 0; uint64_t mask = 0; float xb = 0; float p[NP] { .35f, .5f, .6f, .4f, .6f, .4f, .6f, .25f, 0 }; };
 
 // linha de atraso com leitura fracionária
 struct Line {
@@ -51,11 +51,12 @@ public:
     sr = s; verb.setup(sr); dl.init(size_t(2.1f * sr)); dr.init(size_t(2.1f * sr)); el.init(size_t(4.1f * sr)); er.init(size_t(4.1f * sr)); lfo = 0; for (auto& x : tail) x = 0; for (auto& r : ret) r.snap(0);
     for (auto& i : ins) i = Ins(); verb.clear(); dl.clear(); dr.clear(); el.clear(); er.clear(); dDt.snap(.5f * sr); eDt.snap(.5f * sr); dDt.time(.03f, sr); eDt.time(.03f, sr); for (auto& r : ret) r.time(.03f, sr);
   }
-  void set(int fx, int field, float v) {
+  void set(int fx, int field, float v, float g = 0) {
     if (fx < 0 || fx >= NFX) return; auto& s = st[size_t(fx)];
+    if (field == FF_LINK) { const int z = int(v); if (z >= 0 && z < MAXL) { if (g != 0) s.mask |= uint64_t(1) << z; else s.mask &= ~(uint64_t(1) << z); } return; }
     if (field == FF_ACT) { bool was = s.act; s.act = v != 0; if (was && !s.act && fx <= F_ECH) tail[size_t(fx)] = int64_t(tailSec(fx) * sr); if (s.act) tail[size_t(fx)] = 0; }
     else if (field == FF_STYLE) { s.style = int(clampf(v, 0, 2)); if (fx == F_REV) verb.clear(); }
-    else if (field == FF_MASK) s.mask = uint32_t(v);
+    else if (field == FF_MASK) s.mask = (s.mask & ~uint64_t(0x3FFF)) | (uint64_t(v) & 0x3FFF);
     else if (field == FF_MASTER) s.master = v != 0;
     else if (field == FF_XB) s.xb = v;
     else if (field >= 0 && field < NP) s.p[field] = clampf(v, 0, 1);
@@ -67,7 +68,7 @@ public:
     float g = fx == F_DLY ? std::min(.88f, s.p[P_FB] * .9f) : std::min(.93f, s.p[P_FB] * .97f), d = (fx == F_DLY ? dlyBeats() : echBeats()) * 60 / bpm;
     float n = g > .01f ? std::log(.001f) / std::log(g) : 1; return std::min(10.f, std::max(1.f, n * d + .3f));
   }
-  bool on(int fx, int lane) const { const auto& s = st[size_t(fx)]; return s.act && !s.master && (s.mask >> lane & 1); }
+  bool on(int fx, int lane) const { const auto& s = st[size_t(fx)]; return s.act && !s.master && (s.mask >> lane & 1u); }
   bool onMaster(int fx) const { const auto& s = st[size_t(fx)]; return s.act && s.master; }
   bool laneInserts(int lane) const { return on(F_DST, lane) || on(F_FLT, lane); }
   bool masterInserts() const { return onMaster(F_DST) || onMaster(F_FLT); }
@@ -88,15 +89,15 @@ public:
     const auto& S = st[F_DST]; static const float PREG[3] = { 12, 30, 8 }; dPre = 1 + S.p[P_DRIVE] * PREG[S.style]; dToneHz = toneHz(S.p[P_TONE]);
     for (auto& i : ins) if (i.used) i.coef(*this);
   }
-  // inserção numa linha (ou na master, lane = NLANES): distorção e depois filtro
+  // inserção numa linha (ou na master, lane = MAXL): distorção e depois filtro
   void insert(int lane, float& l, float& r) {
-    auto& I = ins[size_t(lane)]; I.used = true; const bool m = lane == NLANES;
+    auto& I = ins[size_t(lane)]; I.used = true; const bool m = lane == MAXL;
     if (m ? onMaster(F_DST) : on(F_DST, lane)) { const auto& S = st[F_DST]; static const float OUT[3] = { .6f * 1.40f, .4f * 1.58f, .55f * 1.16f }; /* calibrado contra o motor antigo */ float a = shape(I, 0, l * dPre), b = shape(I, 1, r * dPre); I.tl.run(a); I.tr.run(b); float w = S.p[P_MIX] * OUT[S.style]; l = l * (1 - S.p[P_MIX]) + I.tl.lp * w; r = r * (1 - S.p[P_MIX]) + I.tr.lp * w; }
     if (m ? onMaster(F_FLT) : on(F_FLT, lane)) { const auto& F = st[F_FLT]; I.fl.run(l); I.fr.run(r); float k = F.style == 2 ? 1.8f : 1; l = (F.style == 0 ? I.fl.lp : F.style == 1 ? I.fl.hp : I.fl.bp * I.fl.k) * k; r = (F.style == 0 ? I.fr.lp : F.style == 1 ? I.fr.hp : I.fr.bp * I.fr.k) * k; /* passa-faixa com pico em 0 dB, como no navegador */ }
   }
   // envios de uma linha (ou da master) para reverb, delay e echo
   void send(int lane, int i, float l, float r) {
-    const bool m = lane == NLANES;
+    const bool m = lane == MAXL;
     if (m ? onMaster(F_REV) : on(F_REV, lane)) { rL[i] += l; rR[i] += r; }
     if (m ? onMaster(F_DLY) : on(F_DLY, lane)) { dL[i] += l; dR[i] += r; }
     if (m ? onMaster(F_ECH) : on(F_ECH, lane)) { eL[i] += l; eR[i] += r; }
@@ -111,7 +112,7 @@ public:
   float revK = .9f;
 private:
   struct Ins { bool used = false; Svf tl, tr, fl, fr; Sat s0, s1; float hold[2] {}, ph = 0; void coef(const Effects& e) { tl.set(e.dToneHz, .7f, e.sr); tr = tl; fl.set(e.fHz, e.fQ, e.sr); fr.set(e.fHz, e.fQ, e.sr); } };
-  std::array<Ins, NLANES + 1> ins {}; Verb verb; Line dl, dr, el, er; Smooth dDt, eDt; std::array<Smooth, 3> ret; std::array<int64_t, 3> tail {}; std::array<bool, 3> run {};
+  std::array<Ins, MAXL + 1> ins {}; Verb verb; Line dl, dr, el, er; Smooth dDt, eDt; std::array<Smooth, 3> ret; std::array<int64_t, 3> tail {}; std::array<bool, 3> run {};
   float dFb = 0, eFb = 0, lfo = 0, wow = 0, fHz = 1000, fQ = .7f, dPre = 1, dToneHz = 6000; Svf dTone, dTone2, eHp, eHp2, eLp, eLp2; Sat dSat, eSat, eSat2;
   float dlyBeats() const { static const float B[3] = { .75f, .5f, 1 }; const auto& s = st[F_DLY]; return s.xb > 0 ? s.xb : B[s.style]; }
   float echBeats() const { static const float B[6] = { .125f, .25f, .5f, .75f, 1, 2 }; return B[int(std::lround(st[F_ECH].p[P_BEAT] * 5))]; }

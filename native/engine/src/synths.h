@@ -19,7 +19,7 @@ inline float cents(float c) { return std::pow(2.f, c / 1200); }
 inline float blep(float p, float d) { if (p < d) { p /= d; return p + p - p * p - 1; } if (p > 1 - d) { p = (p - 1) / d; return p * p + p + p + 1; } return 0; }
 inline float saw(float p, float d) { return 2 * p - 1 - blep(p, d); }
 inline float sqr(float p, float d) { float q = p + .5f; if (q >= 1) q -= 1; return (p < .5f ? 1.f : -1.f) + blep(p, d) - blep(q, d); }
-struct Tone { int lane = 0, syn = 0, idx = 0, count = 1, code = 0, step = 0, slide = 0; float note = 60, vel = 1, dur = .1f, gain = 1; };
+struct Tone { int lane = 0, syn = 0, idx = 0, count = 1, code = 0, step = 0, slide = 0, slot = -1; /* lane: o tipo; slot: a linha do motor (-1 = a do gênero) */ float note = 60, vel = 1, dur = .1f, gain = 1; };
 struct Echo { // eco no tempo da música, que vai escurecendo e cruza os lados
   std::vector<float> l, r; int p = 0; float len = 1000; Svf a, b, c, d; float fb = .42f;
   void init(float sr) { l.assign(size_t(2.2f * sr), 0); r = l; p = 0; a.set(2600, .6f, sr); b = a; c.set(260, .7f, sr); d = c; }
@@ -35,7 +35,7 @@ struct Chorus { // conjunto: duas cópias atrasadas que oscilam devagar
   void run(float& l, float& r, float sr, float mix) { b[size_t(p)] = (l + r) * .5f; ph += TAU * .53f / sr; if (ph > TAU) ph -= TAU; float s = std::sin(ph), c = std::cos(ph); l += mix * at(.0105f * sr * (1 + .16f * s)); r += mix * at(.0132f * sr * (1 + .16f * c)); p = (p + 1) & 2047; }
 };
 struct SynVoice {
-  bool on = false; int lane = 0, syn = 0, t = 0, gate = 0, code = 0; float f = 100, amp = 1, hard = 1, fade = 1, fk = 0, pl = 1, pr = 1;
+  bool on = false; int lane = 0, syn = 0, t = 0, gate = 0, code = 0, slot = 0; float f = 100, amp = 1, hard = 1, fade = 1, fk = 0, pl = 1, pr = 1;
   float e = 0, att = 100, sus = 1, dk = 1, rk = 1; float ph[4] {}, inc[4] {}, det[4] {}, dp[4] {}, dr[4] {}; float cut0 = 0, cut1 = 0, tau = 1, q = 1, vib = 0, vr = 0, vp = 0, bend = 0;
   Svf s[8]; Decay d1, d2, d3; Rng rng; Reader ra, rb; float gl = 1, gr = 1;
   int np = 0; float pr_[28], pi_[28], wc[28], ws[28], pk[28]; float len = 1;
@@ -44,30 +44,31 @@ struct SynVoice {
 };
 class Synths {
 public:
-  static constexpr int NV = 64; SynVoice v[NV]; float sr = 48000, bpm = 124; Samples* smp = nullptr; Rng rng; std::array<float, NLANES + 1> drift {}; float lfo = 0, phrase = 0; std::array<float, NLANES + 1> lastF {}; Audio crashRev;
-  double now = 0; std::array<float, NLANES + 1> accCap {}; std::array<double, NLANES + 1> accT {}; std::array<bool, NLANES + 1> acidSl {}; // 303: acento acumulado e deslize pendente
+  static constexpr int NV = 64; SynVoice v[NV]; float sr = 48000, bpm = 124; Samples* smp = nullptr; Rng rng; std::array<float, MAXL + 1> drift {}; float lfo = 0, phrase = 0; std::array<float, MAXL + 1> lastF {}; Audio crashRev;
+  double now = 0; std::array<float, MAXL + 1> accCap {}; std::array<double, MAXL + 1> accT {}; std::array<bool, MAXL + 1> acidSl {}; /* por linha do motor */ // 303: acento acumulado e deslize pendente
   void init(float s, Samples* sm, uint32_t seed) {
     sr = s; smp = sm; rng = { seed | 1 }; for (auto& x : v) x = SynVoice(); drift.fill(0); lastF.fill(0); lfo = phrase = 0; now = 0; accCap.fill(0); accT.fill(0); acidSl.fill(false); if (auto* c = smp->get("crash")) { crashRev = *c; std::reverse(crashRev.L.begin(), crashRev.L.end()); std::reverse(crashRev.R.begin(), crashRev.R.end()); }
   }
   int voices() const { int n = 0; for (auto& x : v) n += x.on; return n; }
+  void silence(int slot) { for (auto& x : v) if (x.on && x.slot == slot) x.on = false; } // linha tirada pelas telas
   void stopAll() { for (auto& x : v) if (x.on && x.t < x.gate) { x.gate = x.t; if (x.lane == FX || x.lane == LEAD) x.cut(.15f, sr); } }
   void trigger(const Tone& h0) {
-    Tone h = h0; int force = 0; if (h.syn == S_BALAFON) { h.syn = S_PLUCK; force = 2; } else if (h.syn == S_MARIMBA) { h.syn = S_BELL; force = 2; }
-    auto G = [this] { return rng.gauss(); }; auto& d = drift[size_t(h.lane)]; if (h.idx == 0) d += -.15f * d + .3f * G();
+    Tone h = h0; int force = 0; const int sl = h.slot < 0 ? h.lane : h.slot; if (h.syn == S_BALAFON) { h.syn = S_PLUCK; force = 2; } else if (h.syn == S_MARIMBA) { h.syn = S_BELL; force = 2; }
+    auto G = [this] { return rng.gauss(); }; auto& d = drift[size_t(sl)]; if (h.idx == 0) d += -.15f * d + .3f * G();
     if (h.syn == S_ACID || h.syn == S_ACIDT) { // 303: uma voz por linha; depois de uma nota com deslize, a próxima não ataca de novo
-      SynVoice* o = nullptr; for (auto& w : v) if (w.on && w.lane == h.lane && (w.syn == S_ACID || w.syn == S_ACIDT) && w.fk <= 0 && w.t < w.gate) o = &w;
-      const bool leg = o && acidSl[size_t(h.lane)]; acidSl[size_t(h.lane)] = h.slide != 0;
-      if (leg) { float cur = o->f * o->bend; o->f = m2f(h.note) * cents(1.6f * G()); o->bend = cur / o->f; o->gate = o->t + std::max(int(.05f * sr), int((h.slide ? h.dur + .03f : std::min(h.dur, .35f)) * sr)); lastF[size_t(h.lane)] = o->f; return; }
+      SynVoice* o = nullptr; for (auto& w : v) if (w.on && w.slot == sl && (w.syn == S_ACID || w.syn == S_ACIDT) && w.fk <= 0 && w.t < w.gate) o = &w;
+      const bool leg = o && acidSl[size_t(sl)]; acidSl[size_t(sl)] = h.slide != 0;
+      if (leg) { float cur = o->f * o->bend; o->f = m2f(h.note) * cents(1.6f * G()); o->bend = cur / o->f; o->gate = o->t + std::max(int(.05f * sr), int((h.slide ? h.dur + .03f : std::min(h.dur, .35f)) * sr)); lastF[size_t(sl)] = o->f; return; }
       if (o) o->cut(.006f, sr);
     }
     // baixo e sub são de uma voz só; acorde novo abafa o anterior, como a mão que troca de posição
-    if (h.idx == 0) for (auto& o : v) if (o.on && o.lane == h.lane && o.fk <= 0) { if (h.lane == BASS) o.cut(.010f, sr); else if (h.lane == SUB) o.cut(.014f, sr); else if (h.lane == CHORD) o.cut(.12f, sr); else if (h.lane == LEAD && (h.syn == S_VCHOP || h.syn == S_GO)) o.cut(.02f, sr); }
+    if (h.idx == 0) for (auto& o : v) if (o.on && o.slot == sl && o.fk <= 0) { if (h.lane == BASS) o.cut(.010f, sr); else if (h.lane == SUB) o.cut(.014f, sr); else if (h.lane == CHORD) o.cut(.12f, sr); else if (h.lane == LEAD && (h.syn == S_VCHOP || h.syn == S_GO)) o.cut(.02f, sr); }
     SynVoice* b = nullptr; for (auto& o : v) if (!o.on) { b = &o; break; } if (!b) { b = &v[0]; for (auto& o : v) if (o.t - o.gate > b->t - b->gate) b = &o; }
-    auto& x = *b; x = SynVoice(); x.on = true; x.lane = h.lane; x.syn = h.syn; x.code = h.code; x.rng.s = rng.next() | 1; x.f = m2f(h.note) * cents(2.2f * d + 1.6f * G()); x.hard = clampf(h.vel * (1 + .05f * G()), .2f, 1.35f); x.amp = x.hard * db(synTrim()[size_t(h.syn)]) * h.gain; x.len = h.dur; x.gate = int(h.dur * sr);
+    auto& x = *b; x = SynVoice(); x.on = true; x.lane = h.lane; x.slot = sl; x.syn = h.syn; x.code = h.code; x.rng.s = rng.next() | 1; x.f = m2f(h.note) * cents(2.2f * d + 1.6f * G()); x.hard = clampf(h.vel * (1 + .05f * G()), .2f, 1.35f); x.amp = x.hard * db(synTrim()[size_t(h.syn)]) * h.gain; x.len = h.dur; x.gate = int(h.dur * sr);
     float spread = h.count > 1 ? (float(h.idx) / float(h.count - 1) - .5f) : 0; for (int i = 0; i < 4; ++i) { x.ph[i] = rng.uni(); x.dp[i] = rng.uni(); x.dr[i] = (.12f + .5f * rng.uni()) / sr; }
     auto env = [&](float a, float dec, float s, float rel) { x.att = std::max(1.f, a * sr); x.dk = std::exp(-1 / (std::max(.001f, dec) * sr)); x.sus = s; x.rk = std::exp(-1 / (std::max(.001f, rel) * sr)); };
     auto gateMin = [&](float s) { x.gate = std::max(x.gate, int(s * sr)); }; auto panTo = [&](float p) { p = clampf(p, -1, 1); x.pl = std::sqrt(.5f * (1 - p)) * 1.41421f; x.pr = std::sqrt(.5f * (1 + p)) * 1.41421f; };
-    x.bend = 1; if (h.slide && lastF[size_t(h.lane)] > 0) x.bend = lastF[size_t(h.lane)] / x.f; lastF[size_t(h.lane)] = x.f; float sweep = .5f - .5f * std::cos(TAU * phrase); // abre e fecha ao longo de 4 compassos
+    x.bend = 1; if (h.slide && lastF[size_t(sl)] > 0) x.bend = lastF[size_t(sl)] / x.f; lastF[size_t(sl)] = x.f; float sweep = .5f - .5f * std::cos(TAU * phrase); // abre e fecha ao longo de 4 compassos
     switch (h.syn) {
       case S_MOOG: gateMin(.05f); env(.003f, .5f, .8f, .045f); x.cut0 = (420 + 1500 * x.hard * x.hard) * (1 + .35f * sweep) * (1 + .08f * G() + .06f * d); x.cut1 = 190; x.tau = .13f * (1 + .1f * G()); x.q = 1.5f; x.det[0] = -3 + G(); x.det[1] = 4 + G(); x.ph[2] = 0; break;
       case S_DONK: gateMin(.07f); env(.002f, .22f, .5f, .03f); x.d1.set(3.4f * x.hard * (1 + .45f * sweep) * (1 + .1f * G()), .20f * (1 + .1f * G()), sr); x.d2.set(.25f * x.hard, .02f, sr); x.ph[0] = x.ph[1] = 0; break;
@@ -78,14 +79,14 @@ public:
       // acumulam (o filtro abre cada vez mais); sem acento o filtro fecha devagar; o deslize é tratado antes (a voz continua)
       case S_ACID: case S_ACIDT: {
         const bool acc = h.vel > 1.05f, hard = h.syn == S_ACIDT; float sw = .35f + 1.15f * sweep; x.code = acc; x.bend = 1; x.gtau = .034f;
-        float& cap = accCap[size_t(h.lane)]; cap *= float(std::exp(-(now - accT[size_t(h.lane)]) / (.28 * sr))); accT[size_t(h.lane)] = now; if (acc) cap = std::min(2.2f, cap + 1);
+        float& cap = accCap[size_t(sl)]; cap *= float(std::exp(-(now - accT[size_t(sl)]) / (.28 * sr))); accT[size_t(sl)] = now; if (acc) cap = std::min(2.2f, cap + 1);
         x.gate = std::max(int(.05f * sr), std::min(x.gate, int((h.slide ? h.dur + .03f : std::min(h.dur, .35f)) * sr)));
         env(.003f, 1.2f, .45f, .008f);
         x.cut1 = (hard ? 330.f : 280.f) + 260 * sw; x.cut0 = std::min(12000.f, (acc ? 3000.f : 1700.f) * (hard ? 1.3f : 1) * sw * (1 + .45f * cap) * (1 + .06f * G() + .05f * d));
         x.tau = acc ? .075f * (1 + .1f * G()) : .16f * (.75f + .5f * sw) * (1 + .1f * G());
         x.q = (acc ? 3.45f : 3.05f) + (hard ? .25f : 0); /* realimentação do filtro (4 = assobia sozinho) */ x.s[2].set(105, .55f, sr);
         x.amp *= (acc ? 1.15f : .87f) * (x.lane == ARP ? .13f : x.lane == LEAD ? .45f : 1.f); /* no agudo o 303 soa muito mais alto que os outros timbres da linha: -18 dB no Arp, -7 no Lead */ x.ph[0] = .5f; /* começa no zero da onda: sem estalo no ataque */ break; }
-      // One Shots (linha extra NLANES, direto na mesa)
+      // One Shots (tipo NLANES, linha MAXL do motor, direto na mesa)
       case S_HORN: { float l = h.dur; x.gate = int(l * sr); env(.012f, 9, 1, .08f); x.det[0] = -9; x.det[1] = 0; x.det[2] = 9; x.f = 1; x.code = h.code; x.s[0].set(1400 * (1 + .03f * G()), .7f, sr); x.s[1] = x.s[0]; panTo(.15f * G()); break; }
       case S_SIREN: x.gate = int(1.8f * sr); env(.04f, 9, 1, .1f); x.f = 620 * (1 + .02f * G()); x.s[0].set(2800, .7f, sr); x.s[1] = x.s[0]; break;
       case S_LASER: x.gate = int(.24f * sr); env(.001f, .24f / 5, 0, .02f); x.f = 3200 * (1 + .04f * G()); panTo(h.code ? .35f : -.35f); break;
@@ -146,7 +147,7 @@ public:
   float startDelay(const Tone& h) const { return h.syn == S_REV ? std::max(0.f, h.dur - std::min(h.dur, 60 / bpm * 4)) : 0; }
   void tick(int n) { now += n; lfo += TAU * float(n) * bpm / 60 / 4 / 7.3f / sr; if (lfo > 1e4f) lfo -= TAU * 1591; }
   // devolve o que vai para o eco em el/er
-  void render(int lane, float* L, float* R, float* eL, float* eR, int n) { for (auto& x : v) if (x.on && x.lane == lane) voice(x, L, R, eL, eR, n); }
+  void render(int slot, float* L, float* R, float* eL, float* eR, int n) { for (auto& x : v) if (x.on && x.slot == slot) voice(x, L, R, eL, eR, n); }
 private:
   void control(SynVoice& x) { // a cada 16 amostras: filtros, afinação e deriva
     float t = float(x.t) / sr, vb = 0; if (x.vib > 0) { x.vp += TAU * x.vr * 16 / sr; if (x.vp > TAU) x.vp -= TAU; vb = x.vib * std::sin(x.vp) * clampf((t - .25f) / .6f, 0, 1); }
