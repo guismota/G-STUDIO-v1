@@ -51,7 +51,7 @@ App de loops musicais (estilo live set). Hoje roda como PWA no iPad e no computa
 - `npm run build`: build final em `dist/` (o que vai para o site).
 - `npm run build:desktop` e `npm run build:ipad`: as edições nativas (Mac/PC e iPad) em `dist-desktop/` e `dist-ipad/`. Mesmo código do site; o que muda entre edições fica em `src/platform/edition.js` (detalhes em `docs/arquitetura.md`).
 - `npm run app:mac`: monta o app nativo de Mac (JUCE 9) em `native/build/`, com a edição Mac/PC do build dentro. `npm run app:mac:teste`: versão de teste do app, muda e com relatório. Detalhes em `docs/arquitetura.md`.
-- `npm test`: monta o build e roda todos os testes contra a 1.7.8.1 (`legacy/`). Detalhes em `tests/README.md`.
+- `npm test`: monta o build e roda todos os testes contra a 1.7.8.1 (`legacy/`); no fim, testa também as montagens dos apps que tiverem telas próprias. `npm run test:apps`: testa as montagens do iPad e do Mac sempre. Detalhes em `tests/README.md`.
 - A versão fica só em `package.json` (`appVersion`); o build grava no app (`APPV`) e no nome do cache do service worker.
 
 ## Partes delicadas (não podem quebrar)

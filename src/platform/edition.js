@@ -1,7 +1,7 @@
 // ---------- edição: G-STUDIO para iPad, para Mac/PC ou o site (1.7.9.9) ----------
-// Um código só para todas (decisão do dono: caminho A; telas separadas só quando o computador crescer muito). A "ficha"
-// abaixo diz o que cada edição mostra: toda função nova que não for igual em todas entra aqui e é consultada com
-// hasFeature('nome'). Hoje as três são iguais. Correções valem sempre para todas.
+// Desde 2026-12-07 o dono escolheu o caminho B: base comum e uma pasta de telas por app (src/apps/ipad, src/apps/mac;
+// tools/telas-por-app.mjs). Esta "ficha" continua para diferenças pequenas (mostrar ou esconder uma linha), consultadas
+// com hasFeature('nome'); tela de cara diferente vai para a pasta do app. Correções valem sempre para todas.
 // A edição vem do build (GS_EDITION=web|ipad|desktop; o site é 'web') e também fica no <html data-edition="...">, para
 // o CSS poder mudar alguma coisa só numa edição: [data-edition="desktop"] .algo { ... }
 const EDITION=typeof __GS_EDITION__!=='undefined'?__GS_EDITION__:'web';

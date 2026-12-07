@@ -59,8 +59,8 @@ O app é feito de duas partes que só conversam por mensagens: as **telas** (HTM
 
 ## Edições: site, iPad e Mac/PC (1.7.9.9)
 
-- Decisão do dono (2026-11-30): o G-STUDIO terá uma edição para iPad e outra para Mac/PC (Windows depois), saindo do mesmo código. No futuro a de computador será bem mais completa. Caminho A: um código só, com uma "ficha" por edição; telas separadas (caminho B) só quando o computador crescer muito.
-- A ficha fica em `src/platform/edition.js`: `EDITION` (`web`, `ipad` ou `desktop`) e `hasFeature('nome')`. Toda função nova que não for igual em todas as edições entra na ficha. Hoje as três são iguais. Correções valem sempre para todas.
+- Decisão do dono (2026-11-30): o G-STUDIO terá uma edição para iPad e outra para Mac/PC (Windows depois), saindo do mesmo código. No futuro a de computador será bem mais completa. Caminho A: um código só, com uma "ficha" por edição; telas separadas (caminho B) só quando o computador crescer muito. **Atualização (2026-12-07): o dono passou ao caminho B** (base comum e uma pasta de telas por app); a ficha continua para diferenças pequenas. Veja "Telas por app".
+- A ficha fica em `src/platform/edition.js`: `EDITION` (`web`, `ipad` ou `desktop`) e `hasFeature('nome')`. Toda função nova que não for igual em todas as edições entra na ficha. Hoje só o iPad tem um item (`midiBluetooth`). Correções valem sempre para todas.
 - A edição vem do build: `GS_EDITION` (padrão `web`, o site). `npm run build:desktop` monta a edição Mac/PC em `dist-desktop/`; `npm run build:ipad`, a do iPad em `dist-ipad/` (para o futuro app nativo do iPad). O site continua sendo `npm run build` em `dist/`.
 - O `<html>` recebe `data-edition`, para o CSS mudar alguma coisa só numa edição (`[data-edition="desktop"] ...`).
 - O app de Mac (`npm run app:mac`) usa a edição Mac/PC (`dist-desktop/`); a versão de teste do app, `dist-test-desktop/`.
