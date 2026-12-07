@@ -12,7 +12,7 @@ const KEY='gs_teste_motor',SOM='gs_teste_som',B=()=>window.__JUCE__.backend,M={o
 const BOTH=new Set(['lanes.sync','lanes.view','lane.remove','mixer.volume','mixer.mute','mixer.solo','master.volume','master.pump','master.filter','transport.bpm','settings.set','genre.set','patterns.set','clip.clear']);
 const ONLY=new Set(['oneshot.fire','oneshot.volume','rec.start','rec.stop','rec.cancel','rec.discard','sample.load','sample.forget','sample.audition','sample.stopAudition','mic.start','mic.stop','mic.clear','mic.save','mic.play','mic.stopPlay','remix.open','remix.close','remix.reset','remix.filter','remix.gate','remix.pitch','remix.echo','remix.tape','fx.sync','fx.set','transport.play','transport.stop','transport.metronome','clip.tap','clip.stopAll','clips.set','clip.preview','scene.launch','drum.play','note.play','note.on','note.off']);
 // o motor novo só tem o House na tela Principal; fora dele, tudo vai para o motor antigo
-const NATIVOS=['house','deep','vice','acid','acidtechno','techno','solomun','afro','dnb'];
+const NATIVOS=['house','deep','vice','acid','acidtechno','techno','solomun','afro','dnb','funk'];
 const V={genre:'house',screen:'main'};const nat=()=>NATIVOS.includes(V.genre)&&V.screen==='main';
 const now=()=>performance.timeOrigin+performance.now();
 async function ligar(){
@@ -108,7 +108,7 @@ async function teste(){
   offO2();offH();offR1();offR2();rep({tipo:'motor-c2c',...c4});
   // C3: Deep House (Noite), Ocean Drive (Neon), Acid House (87), Acid Techno (Hipnose), Techno (Túnel) e Afterparty (Pista) no motor novo, e a volta ao House
   const c5={};let m5=0;const off5=engine.on('meters',e=>{m5=Math.max(m5,e.l,e.r)});
-  for(const [k,kick] of [['deep','Fundo'],['vice','Reto'],['acid','4x4'],['acidtechno','4x4'],['techno','4x4'],['solomun','4x4'],['afro','4x4'],['dnb','Rola']]){c5[k+'Andamento']=STYLES[k].bpm;enterGenre(k);await espera(3000);c5[k+'Loops']=STYLES[k].p.kick[0].name===kick;m5=0;engine.send({type:'scene.launch',index:1,lanes:STYLES[k].scenes[1]});await espera(3000);c5[k+'Toca']=st().playing&&m5>.05;engine.send({type:'transport.stop'});await espera(500)}
+  for(const [k,kick] of [['deep','Fundo'],['vice','Reto'],['acid','4x4'],['acidtechno','4x4'],['techno','4x4'],['solomun','4x4'],['afro','4x4'],['dnb','Rola'],['funk','Tamborzão']]){c5[k+'Andamento']=STYLES[k].bpm;enterGenre(k);await espera(3000);c5[k+'Loops']=STYLES[k].p.kick[0].name===kick;m5=0;engine.send({type:'scene.launch',index:1,lanes:STYLES[k].scenes[1]});await espera(3000);c5[k+'Toca']=st().playing&&m5>.05;engine.send({type:'transport.stop'});await espera(500)}
   const pv2=await new Promise(r=>{const off=engine.on('preview.state',e=>{if(e.id==='pv2'){off();r(true)}});engine.send({type:'preview.start',id:'pv2',genre:'vice',bars:2});setTimeout(()=>r(false),12000)});c5.previaOcean=pv2;
   enterGenre('house');await espera(3000);m5=0;engine.send({type:'scene.launch',index:1,lanes:STYLES.house.scenes[1]});await espera(3000);c5.houseVolta=st().playing&&m5>.05;engine.send({type:'transport.stop'});await espera(500);
   off5();rep({tipo:'motor-c3',...c5});
