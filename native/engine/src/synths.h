@@ -3,7 +3,8 @@
 #pragma once
 #include "drums.h"
 namespace gs {
-enum SynId { S_ORGB, S_SAWB, S_PLKB, S_SUB, S_M1, S_PIANO, S_DUB, S_KEYS, S_STR, S_WARM, S_CHOIR, S_SWELL, S_PLUCK, S_BELL, S_VCHOP, S_LPLUCK, S_FM, S_GO, S_RISER, S_IMPACT, S_DOWN, S_REV, S_MOOG, S_DONK, S_SUPER, S_SOUL, S_JUNO, S_ORGL, S_HORN, S_SIREN, S_LASER, S_REWIND, S_SAMPLE, S_ACID, S_ACIDT, S_ROLO, S_BALAFON, S_MARIMBA, S_808, S_TUIM, NSYN };
+enum SynId { S_ORGB, S_SAWB, S_PLKB, S_SUB, S_M1, S_PIANO, S_DUB, S_KEYS, S_STR, S_WARM, S_CHOIR, S_SWELL, S_PLUCK, S_BELL, S_VCHOP, S_LPLUCK, S_FM, S_GO, S_RISER, S_IMPACT, S_DOWN, S_REV, S_MOOG, S_DONK, S_SUPER, S_SOUL, S_JUNO, S_ORGL, S_HORN, S_SIREN, S_LASER, S_REWIND, S_SAMPLE, S_ACID, S_ACIDT, S_ROLO, S_BALAFON, S_MARIMBA, S_808, S_TUIM, S_CUMBIA, NSYN };
+// teclado solo da cumbia villera (rodada 7): quadrada e serra, anasalado, vibrato que entra depois do ataque, "bend" de rodinha (acento = sobe de meio tom; deslize = vai da nota anterior)
 // 808 e tuim (rodada 6, MPEB): o grave do funk (seno com soco no ataque, saturação e deslize) e o bip curto que cai de altura
 // balafom e marimba (rodada 4, Afrohouse): timbres próprios que tocam como o pluck "madeira" (2) e o sino "marimba" (2), qualquer que seja GS_VER
 // versões dos timbres (rodada 3): 0 = som antigo; 1 a 3 = versões novas. Escolhidas (2026-12-06, pelo dono pedir menos agudo e menos robô):
@@ -12,7 +13,7 @@ struct SynVer { int bell = 1, pluck = 3, fm = 2, bass = 2; };
 inline SynVer& synVer() { static SynVer v; return v; }
 constexpr float MARIMBA_DB = 3.0f, BELL1_DB = 1.4f, PLUCK3_DB = 2.0f, FM2_DB = 1.8f; // acerto das versões escolhidas para ficarem no volume das antigas
 // volume de cada timbre, em dB, para ficar no do motor atual (achado com "motor calibra")
-inline std::array<float, NSYN>& synTrim() { static std::array<float, NSYN> t { { 0.9f, 4.3f, -1.1f, -2.3f, -10.9f, -28.4f, -19.4f, -20.1f, -24.4f, -26.3f, -34.0f, -25.2f, -16.1f, -18.7f, 6.1f, -15.5f, -15.0f, 10.2f, -11.1f, 5.2f, -12.3f, 2.4f, 0, 0, -14, -8, -22, -12, 0, 0, 0, 0, 0, 3.5f, 3.5f, 4, -16.1f, -18.7f, 0, 0 } }; return t; }
+inline std::array<float, NSYN>& synTrim() { static std::array<float, NSYN> t { { 0.9f, 4.3f, -1.1f, -2.3f, -10.9f, -28.4f, -19.4f, -20.1f, -24.4f, -26.3f, -34.0f, -25.2f, -16.1f, -18.7f, 6.1f, -15.5f, -15.0f, 10.2f, -11.1f, 5.2f, -12.3f, 2.4f, 0, 0, -14, -8, -22, -12, 0, 0, 0, 0, 0, 3.5f, 3.5f, 4, -16.1f, -18.7f, 0, 0, -8 } }; return t; }
 inline float m2f(float m) { return 440.f * std::pow(2.f, (m - 69) / 12); }
 inline float cents(float c) { return std::pow(2.f, c / 1200); }
 inline float blep(float p, float d) { if (p < d) { p /= d; return p + p - p * p - 1; } if (p > 1 - d) { p = (p - 1) / d; return p * p + p + p + 1; } return 0; }
@@ -100,6 +101,7 @@ public:
         else { x.cut0 = x.cut1 = 1500; x.q = .7f; x.tau = 1; x.d1.set(1.6f * x.hard * (1 + .1f * G()), .05f, sr); }
         break; }
       case S_808: gateMin(.1f); env(.002f, .9f, .6f, .06f); x.gtau = .06f; x.ph[0] = 0; x.d1.set(1.3f * (.7f + .3f * x.hard), .028f * (1 + .1f * G()), sr); x.d2.set(.5f * x.hard, .004f, sr); x.s[0].set(2600, .7f, sr); x.s[1].set(28, .7f, sr); break;
+      case S_CUMBIA: gateMin(.08f); env(.006f, .9f, .8f, .07f); x.det[0] = -5 + G(); x.det[1] = 6 + G(); x.vib = 24; x.vr = 5.6f + .3f * G(); x.gtau = .045f; if (!h.slide && h.vel > 1.05f) { x.bend = cents(-100); x.gtau = .07f; } x.s[0].set(3400 + 1200 * x.hard, .8f, sr); x.s[1].set(1250, 1.6f, sr); panTo(.05f * G()); break;
       case S_TUIM: gateMin(.05f); env(.001f, (std::min(h.dur, .3f) + .06f) / 4, 0, .03f); x.ph[0] = 0; x.d1.set(1.6f * (1 + .08f * G()), .03f, sr); x.s[0].set(6500, .7f, sr); panTo(.15f * G()); break;
       case S_SUB: gateMin(.08f); env(.007f, 1, 1, .022f); x.ph[0] = 0; x.f = m2f(h.note) * cents(.6f * G()); x.s[0].set(240, .7f, sr); break;
       case S_M1: gateMin(.08f); env(.003f, .06f, .6f, .035f); x.d1.set(1, .35f, sr); x.d2.set(.09f * x.hard * (1 + .3f * G()), .012f, sr); x.s[0].set((4300 + 900 * x.hard) * (1 + .06f * G()), .7f, sr); x.s[1].set(3000, 1.f, sr); panTo(spread * .5f); break;
@@ -165,7 +167,7 @@ private:
   }
   void adv(SynVoice& x, int i) { x.ph[i] += x.inc[i]; if (x.ph[i] >= 1) x.ph[i] -= 1; }
   void voice(SynVoice& x, float* L, float* R, float* eL, float* eR, int n) {
-    const bool ech = x.syn == S_DUB || x.syn == S_VCHOP || x.syn == S_GO || x.syn == S_FM || x.syn == S_LPLUCK || x.syn == S_SUPER || x.syn == S_SIREN || x.syn == S_SOUL || x.syn == S_ORGL || x.syn == S_PLUCK || x.syn == S_BELL || x.syn == S_TUIM; const float es = x.syn == S_DUB ? .75f : x.syn == S_SUPER ? .42f : x.syn == S_SOUL || x.syn == S_PLUCK ? .30f : x.syn == S_ORGL ? .16f : x.syn == S_GO || x.syn == S_VCHOP ? .34f : .22f;
+    const bool ech = x.syn == S_DUB || x.syn == S_VCHOP || x.syn == S_GO || x.syn == S_FM || x.syn == S_LPLUCK || x.syn == S_SUPER || x.syn == S_SIREN || x.syn == S_SOUL || x.syn == S_ORGL || x.syn == S_PLUCK || x.syn == S_BELL || x.syn == S_TUIM || x.syn == S_CUMBIA; const float es = x.syn == S_DUB ? .75f : x.syn == S_SUPER ? .42f : x.syn == S_SOUL || x.syn == S_PLUCK ? .30f : x.syn == S_ORGL ? .16f : x.syn == S_GO || x.syn == S_VCHOP ? .34f : .22f;
     for (int i = 0; i < n; ++i) {
       if ((x.t & 15) == 0) control(x);
       if (x.t < x.gate) { if (float(x.t) < x.att) x.e = std::min(1.f, float(x.t + 1) / x.att); else x.e = x.sus + (x.e - x.sus) * x.dk; } else { x.e *= x.rk; }
@@ -196,6 +198,7 @@ private:
           else { y = x.code == 1 ? std::tanh((std::sin(a) + x.d1.next() * std::sin(2 * a) + .25f * (1 - 4 * std::fabs(x.ph[1] - .5f))) * 1.1f) : std::tanh((.8f * std::sin(a + x.d1.next() * std::sin(a)) + .4f * std::sin(a)) * 1.1f); x.s[0].run(y); y = x.s[0].lp; }
           l = r = y * x.e; break; }
         case S_808: { const float fw = x.f * x.bend * (1 + x.d1.next()) / sr; x.ph[0] += fw; if (x.ph[0] >= 1) x.ph[0] -= 1; float y = std::sin(TAU * x.ph[0]) + x.d2.next() * x.rng.bi() * .3f; y = std::tanh(y * 2.4f) * .8f; x.s[0].run(y); x.s[1].run(x.s[0].lp); l = r = x.s[1].hp * x.e; break; } /* saturação: o 808 aparece também em caixa pequena; corte abaixo de 28 Hz */
+        case S_CUMBIA: { adv(x, 0); adv(x, 1); float y = sqr(x.ph[0], x.inc[0]) * .55f + saw(x.ph[1], x.inc[1]) * .5f; x.s[0].run(y); x.s[1].run(y); l = r = std::tanh((x.s[0].lp + .5f * x.s[1].bp) * 1.2f) * x.e; break; }
         case S_TUIM: { const float fw = x.f * (1 + x.d1.next()) / sr; x.ph[0] += fw; if (x.ph[0] >= 1) x.ph[0] -= 1; const float a = TAU * x.ph[0]; x.s[0].run(std::sin(a) + .25f * std::sin(2 * a)); l = r = x.s[0].lp * x.e; break; }
         case S_SUB: { x.ph[0] += w; if (x.ph[0] >= 1) x.ph[0] -= 1; float y = std::sin(TAU * x.ph[0]); y = std::tanh(1.25f * y + .10f * y * y); x.s[0].run(y); l = r = x.s[0].lp * x.e; break; }
         case S_PIANO: { for (int k = 0; k < x.np; ++k) { float a = x.pr_[k] * x.wc[k] - x.pi_[k] * x.ws[k], b = x.pi_[k] * x.wc[k] + x.pr_[k] * x.ws[k]; x.pr_[k] = a * x.pk[k]; x.pi_[k] = b * x.pk[k]; ((k & 1) ? r : l) += a; } x.s[0].run(x.rng.bi()); float h = x.s[0].bp * x.d2.next(); l = (l + .35f * r + h) * x.e; r = (r + .25f * l + h) * x.e; l *= .8f; break; }
