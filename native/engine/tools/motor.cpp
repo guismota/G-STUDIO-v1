@@ -94,10 +94,10 @@ int main(int c, char** v) try {
     int bad = 0; auto ok = [&](bool b, const char* t, const std::string& d) { printf("%s  %s: %s\n", b ? "ok   " : "FALHA", t, d.c_str()); bad += !b; }; char s[256]; auto J = Json::parse(slurp(v[2]));
     for (int ki = 0; ki < NKITS; ++ki) {
       const Kit& k = kit(ki); printf("--- %s %s\n", k.id, k.name); Engine e; e.load(J); loadSmp(e, v[3]);
-      // relógio: sem variação, cada batida tem que cair no lugar exato (Kick, 64 tempos)
+      // relógio: sem variação, cada batida tem que cair no lugar exato (Kick, 64 tempos; no 4x4 são 64 batidas, no bumbo quebrado bem menos)
       e.opt.human = false; e.opt.bus = false; e.prepare(k, 48000); float sw0 = e.swing; e.swing = 0; e.push({ Cmd::SetClip, KICK, 0 }); e.push({ Cmd::Play }); std::vector<float> L(48000 * 33), R(L.size()); std::vector<double> on; int was = 0;
       for (size_t i = 0; i < L.size(); ++i) { float a, b; e.process(&a, &b, 1); int t = 1 << 30; for (auto& x : e.drums.v[KICK]) if (x.on) t = std::min(t, x.t); if (t == 1 && was != 1) on.push_back(double(i)); was = t; }
-      double worst = 0; for (size_t i = 1; i < on.size(); ++i) { double g = 60. / e.bpm / 4 * 48000, d = on[i] - on[0]; worst = std::max(worst, std::fabs(d - std::round(d / g) * g)); } snprintf(s, 256, "%zu batidas, maior erro %.2f amostra", on.size(), worst); ok(on.size() >= 60 && worst <= 1, "relógio", s); e.swing = sw0;
+      double worst = 0; for (size_t i = 1; i < on.size(); ++i) { double g = 60. / e.bpm / 4 * 48000, d = on[i] - on[0]; worst = std::max(worst, std::fabs(d - std::round(d / g) * g)); } snprintf(s, 256, "%zu batidas, maior erro %.2f amostra", on.size(), worst); ok(on.size() >= 24 && worst <= 1, "relógio", s); /* 24: o bumbo quebrado do Drum & Bass tem menos batidas que o 4x4 */ e.swing = sw0;
       // variação: a mesma batida (mesmo lugar do compasso, 16 compassos) nunca igual à anterior, linha por linha
       e.opt.human = true; e.opt.bus = false; std::string out; bool diff = true;
       for (int l = 0; l < NDRUM; ++l) { std::vector<std::vector<float>> h; e.prepare(k, 48000, 99); for (int z = 0; z < 16; ++z) { e.push({ Cmd::HitNow, l, RIDE, 1 }); std::vector<float> a(19200), b(19200); e.process(a.data(), b.data(), 19200); std::vector<float> z0(96000), z1(96000); e.process(z0.data(), z1.data(), 96000); h.push_back(a); }
