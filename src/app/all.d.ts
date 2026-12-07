@@ -244,6 +244,7 @@ export declare const hRow: any;
 export declare const hTile: any;
 export declare const hartReg: any;
 export declare const hartStart: any;
+export declare const hasFeature: any;
 export declare const hat: any;
 export declare const hat909: any;
 export declare const hexA: any;

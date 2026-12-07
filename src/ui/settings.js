@@ -1,4 +1,4 @@
-import { $, APPV, BIP, CFG, DEV, I18N_READY, LANG, LANG_NAMES, MAIN, MIDI, act, bkClose, bkExport, bkPick, bkSheet, closeModal, engine, fmtDate, fmtDay, fmtMB, idbDo, idbEntries, installNow, isStandalone, kbTitles, langChoice, layoutRows, midiClear, midiLearn, openDoc, openKb, playing, plural, saveCfg, setLangChoice, showOnb, startTour, termsAt, tr } from '../app/all.js';
+import { $, APPV, BIP, CFG, DEV, I18N_READY, LANG, LANG_NAMES, MAIN, MIDI, act, bkClose, bkExport, bkPick, bkSheet, closeModal, engine, fmtDate, fmtDay, fmtMB, hasFeature, idbDo, idbEntries, installNow, isStandalone, kbTitles, langChoice, layoutRows, midiClear, midiLearn, openDoc, openKb, playing, plural, saveCfg, setLangChoice, showOnb, startTour, termsAt, tr } from '../app/all.js';
 // ---------- Configurações ----------
 const WAKE={s:null};
 async function wakeOn(){if(!CFG.wake||!playing||WAKE.s||!navigator.wakeLock)return;try{const s=await navigator.wakeLock.request('screen');if(!playing||!CFG.wake){s.release().catch(()=>{});return}WAKE.s=s;s.addEventListener('release',()=>{if(WAKE.s===s)WAKE.s=null})}catch(e){}}
@@ -51,6 +51,9 @@ const midiMapsText=()=>MIDI.map.length?tr(MIDI.map.length===1?'midi.maps.1':'mid
 function midiSection(){
   const sec=document.createElement('section');sec.className='cfgsec';sec.id='cfgMidi';sec.innerHTML='<h3></h3>';sec.querySelector('h3').textContent=tr('midi.sec');
   sec.appendChild(cfgRow(tr('midi.row'),midiText()));
+  // iPad (app): parear teclado MIDI por Bluetooth na janela do sistema (C5c)
+  if(hasFeature('midiBluetooth')){const rb=cfgRow(tr('midi.bt.row'),tr('midi.bt.d'));rb.querySelector('.cc').innerHTML='<button class="hw" id="cfgMidiBt"></button>';
+    const bb=rb.querySelector('button');bb.textContent=tr('midi.bt.go');bb.onclick=()=>window.__JUCE__.backend.emitEvent('gsMidiBluetooth',{});sec.appendChild(rb)}
   // MIDI Learn: fecha Configurações, entra no último gênero (se estiver na tela inicial) e liga o modo de ligar controles
   const rl=cfgRow(tr('midi.learn.row'),tr('midi.learn.d'));rl.querySelector('.cc').innerHTML='<button class="hw" id="cfgMidiLearn"></button>';
   const lb=rl.querySelector('button');lb.textContent=tr('midi.learn.go');

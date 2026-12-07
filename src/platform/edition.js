@@ -7,8 +7,8 @@
 const EDITION=typeof __GS_EDITION__!=='undefined'?__GS_EDITION__:'web';
 const FEATURES={
   web:{},     // o site (PWA), no iPad e no computador
-  ipad:{},    // app nativo do iPad (futuro)
+  ipad:{midiBluetooth:1}, // app nativo do iPad: parear teclado MIDI por Bluetooth (C5c; no Mac é pelo Configuração de Áudio e MIDI)
   desktop:{}, // app nativo de Mac e, depois, Windows
 };
 const hasFeature=f=>!!(FEATURES[EDITION]||{})[f];
-export { EDITION };
+export { EDITION, hasFeature };

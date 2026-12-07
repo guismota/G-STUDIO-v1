@@ -49,9 +49,10 @@ endif()
 if(GS_IOS) # só iPad, deitado (as duas posições), tela cheia sem barra de status e sem dividir a tela com outro app
   set(GS_PLAT TARGETED_DEVICE_FAMILY 2 IPAD_SCREEN_ORIENTATIONS UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
       STATUS_BAR_HIDDEN TRUE REQUIRES_FULL_SCREEN TRUE
+      BLUETOOTH_PERMISSION_ENABLED TRUE BLUETOOTH_PERMISSION_TEXT "O G-STUDIO usa o Bluetooth só para conectar teclados e controladores MIDI sem fio." # C5c
       BACKGROUND_AUDIO_ENABLED TRUE) # C5b (dono, 2026-12-07): continua tocando com a tela bloqueada ou com outro app na frente
   # C5c: o .gstudio vira um tipo de arquivo do app (o app Arquivos e o AirDrop oferecem "abrir no G-STUDIO"); o iPad entrega
-  # uma cópia (sem abrir no lugar) e o Main.cpp a manda para a página, igual aos dois cliques no Finder
+  # o arquivo (abrindo no lugar; o Main.cpp copia) e o Main.cpp a manda para a página, igual aos dois cliques no Finder
   set(GS_DOCS "<plist><dict>
     <key>UTExportedTypeDeclarations</key><array><dict>
       <key>UTTypeIdentifier</key><string>io.github.guismota.gstudio.projeto</string>
@@ -66,6 +67,8 @@ if(GS_IOS) # só iPad, deitado (as duas posições), tela cheia sem barra de sta
       <key>LSItemContentTypes</key><array><string>io.github.guismota.gstudio.projeto</string></array>
     </dict></array>
     <key>LSSupportsOpeningDocumentsInPlace</key><true/>
+    <key>CFBundleLocalizations</key><array><string>pt-BR</string><string>en</string></array>
+    <key>CFBundleAllowMixedLocalizations</key><true/>
   </dict></plist>")
   list(APPEND GS_PLAT PLIST_TO_MERGE "${GS_DOCS}")
   set(GS_DOCEXT "")
@@ -104,6 +107,9 @@ target_compile_definitions(GStudio PRIVATE
 target_link_libraries(GStudio
   PRIVATE juce::juce_gui_extra juce::juce_audio_devices juce::juce_audio_formats
   PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+if(GS_IOS)
+  target_link_libraries(GStudio PRIVATE "-framework CoreAudioKit") # C5c: janela do sistema para parear teclado MIDI por Bluetooth
+endif()
 
 # as telas vão dentro do app: Contents/Resources/web (cópia nova a cada montagem, sem sobras de versões antigas)
 if(NOT EXISTS "${GS_WEB}/index.html")

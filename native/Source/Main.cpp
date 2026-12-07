@@ -12,6 +12,7 @@
  #import <WebKit/WebKit.h>
  #import <AVFoundation/AVFoundation.h>
  #include <objc/runtime.h>
+ #import <CoreAudioKit/CoreAudioKit.h>
 
 // C5c: janela de escolher arquivo da página (abrir projeto, restaurar backup, importar som). No iPadOS 18.4 em diante o
 // JUCE troca a janela do sistema pela dele, que entrega à página um caminho que ela não consegue ler (nada acontece
@@ -42,6 +43,34 @@ static void gsEscolherArquivos (id, SEL, WKWebView* w, WKOpenPanelParameters* p,
     [d release];
     [vc presentViewController: pk animated: YES completion: nil];
     [pk release];
+}
+
+// C5c: teclado ou controlador MIDI sem fio. Configurações > MIDI > Conectar abre a janela do sistema que procura e pareia
+// aparelhos MIDI por Bluetooth; depois de pareado, o aparelho entra na lista sozinho (MidiDeviceListConnection, openMidi)
+@interface GSFecharJanela : NSObject
+@property (nonatomic, assign) UIViewController* janela;
+- (void) fechar;
+@end
+@implementation GSFecharJanela
+- (void) fechar { [self.janela dismissViewControllerAnimated: YES completion: nil]; }
+@end
+static char gsChaveBluetooth;
+static void gsParearBluetooth (UIView* v)
+{
+    UIViewController* vc = v.window.rootViewController;
+    while (vc.presentedViewController != nil) vc = vc.presentedViewController;
+    if (vc == nil) return;
+    auto* bt = [[CABTMIDICentralViewController alloc] init];
+    auto* nav = [[UINavigationController alloc] initWithRootViewController: bt];
+    auto* f = [[GSFecharJanela alloc] init];
+    f.janela = nav;
+    bt.navigationItem.rightBarButtonItem = [[[UIBarButtonItem alloc] initWithBarButtonSystemItem: UIBarButtonSystemItemDone target: f action: @selector (fechar)] autorelease];
+    objc_setAssociatedObject (nav, &gsChaveBluetooth, f, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [f release];
+    nav.modalPresentationStyle = UIModalPresentationFormSheet;
+    [vc presentViewController: nav animated: YES completion: nil];
+    [bt release];
+    [nav release];
 }
 #endif
 
@@ -264,6 +293,9 @@ private:
                      .withEventListener ("gsEngineStart", [this] (const var&) { startMotor(); })
                      .withEventListener ("gsEngine", [this] (const var& v) { if (motor != nullptr) motor->command (v); })
                      .withEventListener ("gsEngineFile", [this] (const var& v) { if (motor != nullptr) motor->file (v); });
+       #if JUCE_IOS
+        o = o.withEventListener ("gsMidiBluetooth", [this] (const var&) { if (auto* p = getPeer()) gsParearBluetooth ((UIView*) p->getNativeHandle()); });
+       #endif
        #if GS_AUTOTESTE
         o = o.withUserScript (String (SystemStats::getEnvironmentVariable ("GS_MOTOR_AUTO", "") == "1" ? "window.GS_MOTOR_AUTO=1;" : "") + (SystemStats::getEnvironmentVariable ("GS_MOTOR_LONGA", "") == "1" ? "window.GS_MOTOR_LONGA=1;" : "") + (GS_COPIA_OUVIR ? "window.GS_COPIA_OUVIR=1;" : "") + autotesteScript)
               .withEventListener ("gsEngineSound", [this] (const var& v) { if (motor != nullptr) motor->setSound ((bool) v.getProperty ("on", false)); }) // só no app de teste: a chave Som
