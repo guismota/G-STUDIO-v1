@@ -17,7 +17,7 @@ const DEV=(()=>{const ua=navigator.userAgent||'',pf=navigator.platform||'',tp=na
   const ipad=/iPad/.test(ua)||((pf==='MacIntel'||/Macintosh/.test(ua))&&tp>1),iphone=/iPhone|iPod/.test(ua),android=/Android/.test(ua);
   const os=ipad?'ipados':iphone?'ios':android?'android':(/Mac/.test(pf)||/Macintosh/.test(ua))?'mac':(/Win/.test(pf)||/Windows/.test(ua))?'windows':/CrOS/.test(ua)?'chromeos':/Linux/.test(ua)?'linux':'other';
   const kind=iphone||(android&&/Mobile/.test(ua))?'phone':(ipad||android)?'tablet':'desktop';
-  const br=/Edg\//.test(ua)?'Edge':/OPR\//.test(ua)?'Opera':/SamsungBrowser/.test(ua)?'Samsung Internet':/CriOS/.test(ua)?'Chrome':/FxiOS|Firefox\//.test(ua)?'Firefox':/Chrome\//.test(ua)?'Chrome':/Safari\//.test(ua)?'Safari':tr('dev.browser');
+  const br=window.__JUCE__&&window.__JUCE__.backend?tr('dev.app'):/Edg\//.test(ua)?'Edge':/OPR\//.test(ua)?'Opera':/SamsungBrowser/.test(ua)?'Samsung Internet':/CriOS/.test(ua)?'Chrome':/FxiOS|Firefox\//.test(ua)?'Firefox':/Chrome\//.test(ua)?'Chrome':/Safari\//.test(ua)?'Safari':tr('dev.browser');
   const label={ipados:'iPad',ios:'iPhone',android:kind==='phone'?tr('dev.androidPhone'):tr('dev.androidTablet'),mac:'Mac',windows:tr('dev.windows'),chromeos:'Chromebook',linux:tr('dev.linux'),other:tr('dev.other')}[os];
   return {os,kind,br,label,apple:os==='mac'||os==='ipados'||os==='ios'}})();
 document.body.classList.add('dev-'+DEV.kind,'os-'+DEV.os);

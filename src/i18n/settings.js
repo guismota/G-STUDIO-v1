@@ -131,6 +131,7 @@ const TX_SETTINGS={
  'dev.linux':{pt:'PC com Linux',en:'Linux PC'},
  'dev.other':{pt:'Computador',en:'Computer'},
  'dev.browser':{pt:'navegador',en:'browser'},
+ 'dev.app':{pt:'app do G-STUDIO',en:'G-STUDIO app'}, // dentro do app nativo (Mac e iPad) não é navegador
 // MIDI (só no app nativo)
  'midi.sec':{pt:'MIDI',en:'MIDI'},
  'midi.row':{pt:'Aparelhos MIDI',en:'MIDI devices'},
