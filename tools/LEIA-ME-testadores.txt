@@ -24,6 +24,12 @@ O QUE TEM DE NOVO
 - Projetos feitos antes desta versão abrem normalmente, mas tocam com os sons novos.
   O app avisa uma vez ("Sons novos"); depois de salvar de novo o aviso não volta.
 - Na tela Livre e no Criar novo cabem até 50 instrumentos.
+- Efeitos (reverb, delay, echo, distorção e filtro) sem chiado, também no X-Pad.
+- Seus projetos salvos aparecem na tela inicial, acima dos Clássicos: um toque abre.
+- O "+" da tela inicial sempre começa uma página nova do Criar novo. Se a anterior
+  tiver sons e não foi salva, o app pergunta antes.
+- Ao fechar o app com mudanças que não foram salvas em Projetos, o app pergunta se
+  quer salvar.
 
 Continua como antes:
 - Controladores MIDI: conecte o aparelho e veja em Configurações > MIDI ("Ligar controles"

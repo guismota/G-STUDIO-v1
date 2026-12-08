@@ -23,6 +23,7 @@ const TX_HOME={
  'home.start':{pt:'Comece por aqui',en:'Start here'},
  'home.byYou1':{pt:'Criado por você · 1 som',en:'Created by you · 1 sound'},
  'home.byYouN':{pt:'Criado por você · {n} sons',en:'Created by you · {n} sounds'},
+ 'home.myProjects':{pt:'Seus projetos',en:'Your projects'},
  'home.classics':{pt:'Clássicos',en:'Classics'},
  'home.yours':{pt:'Seu espaço',en:'Your space'},
  'home.preview':{pt:'Ouvir prévia',en:'Play preview'},

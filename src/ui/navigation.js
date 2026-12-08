@@ -1,5 +1,5 @@
 import { LATE } from '../app/late.js';
-import { $, FX, FXKEYS, LASTK, MAIN, RECU, RL, SC, TOUR, buildHome, closeFx, closeMixer, closeOs, closeRmx, closeRoll, engine, enterNovo, histPush, maybeTour, mixerTip, mixerWarm, playing, powerOnHome, qClose, reduceMotion, saveNovo, screen, setScreen, setStyle, syncLanes, szClose, tr, undoReset } from '../app/all.js';
+import { $, EDITION, FX, FXKEYS, LASTK, MAIN, RECU, RL, SC, TOUR, askSave, buildHome, closeFx, closeMixer, closeOs, closeRmx, closeRoll, engine, enterNovo, histPush, markClean, maybeTour, mixerTip, mixerWarm, playing, powerOnHome, qClose, reduceMotion, saveNovo, screen, setScreen, setStyle, syncLanes, szClose, tr, undoReset } from '../app/all.js';
 // troca de página: uma faixa na cor do canal atravessa a tela
 function pageWipe(o,mid){
   const w=$('#wipe');if(reduceMotion()||!w){mid();return}
@@ -16,7 +16,7 @@ function enterGenre(k){
   engine.send({type:'audio.unlock'});setStyle(k);
   document.body.classList.add('in-session');
   const d=document.querySelector('.dev');d.classList.remove('enter');void d.offsetWidth;d.classList.add('enter');
-  setScreen(screen);
+  setScreen(screen);markClean(); // entrar num gênero é um ponto limpo (abrir projeto marca de novo no fim do restore)
   setTimeout(()=>{if(typeof maybeTour==='function')maybeTour('sess');if(!TOUR.on)mixerTip();mixerWarm()},900);
 }
 function goHome(){
@@ -34,7 +34,7 @@ function goHome(){
 {const eg=enterGenre;enterGenre=function(){const r=eg.apply(this,arguments);undoReset();return r}}
 // voltar ao início fecha o Remix FX e o Tamanho (estava em ui/remix.js; fica junto da função que modifica)
 {const gh=goHome;goHome=function(){closeRmx();szClose();qClose();closeMixer(true);return gh.apply(this,arguments)}}
-$('#homeBtn').addEventListener('click',goHome);
+$('#homeBtn').addEventListener('click',()=>{if(EDITION==='desktop')goHome();else askSave(goHome)});
 buildHome();
 
 export { enterGenre, goHome, pageWipe };

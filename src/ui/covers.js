@@ -9,7 +9,7 @@ function coverOf(sp){
   const lays=['band','block','outline'],L=lays[sp.seed%3],w=(String(sp.name||tr('home.myCover')).trim().split(/\s+/)[0]||tr('home.myCover')).toUpperCase().slice(0,8);
   return {lay:L,bg:L==='block'?'#ECE9E1':'#0c0c0c',blk:'#2F5BEA',ink:L==='block'?'#0c0c0c':(L==='outline'?'#5B86FF':'#f2f2ee'),lab:L==='band'?'#f2f2ee':(L==='block'?'#0c0c0c':'#f2f2ee'),w,user:true};
 }
-function coverCat(sp){let i=-1;if(sp.style==='user'){const u=ugenList();i=GENRES.length+u.findIndex(x=>x.id===sp.id)}else i=GENRES.findIndex(x=>x.k===sp.style);return 'G—'+String(Math.max(1,i+1)).padStart(3,'0')}
+function coverCat(sp){if(sp.cat)return sp.cat;let i=-1;if(sp.style==='user'){const u=ugenList();i=GENRES.length+u.findIndex(x=>x.id===sp.id)}else i=GENRES.findIndex(x=>x.k===sp.style);return 'G—'+String(Math.max(1,i+1)).padStart(3,'0')}
 // fonte do tamanho que faz a palavra "estourar" a largura, como nas capas
 function coverFit(x,word,maxW,maxH){let f=maxH;x.font='900 '+f+'px '+COVF;const m=x.measureText(word).width;if(m>maxW)f=f*maxW/m;return Math.max(10,f)}
 function drawCover(cv,sp,t,mode){

@@ -1,5 +1,5 @@
 import { LATE } from '../app/late.js';
-import { $, ALL, DEV, FREE, FX, FXKEYS, K, LANG, NOVO, NOVO_STY, NV, OS, SC, STYLES, TYPES, abrirExtras, bkClose, bkSheet, bpm, engine, enterGenre, flash, freeN, fxSyncAll, kFiltK, kMstK, kPump, makeLane, nomesExtras, novoFill, novoSer, pickProjectFile, playing, refreshFx, saveAsGenre, saveFree, saveFx, saveNovo, saveOs, saveProjectFile, saveScenes, saveUser, screen, setBpm, setScreen, showXMenu, snapExtras, style, syncLanes, tr, ugenList, updOsUI, userPats } from '../app/all.js';
+import { $, ALL, DEV, FREE, FX, FXKEYS, K, LANG, NOVO, NOVO_STY, NV, OS, SC, STYLES, TYPES, abrirExtras, bkClose, bkSheet, bpm, buildHome, engine, enterGenre, flash, freeN, fxSyncAll, kFiltK, kMstK, kPump, makeLane, nomesExtras, novoFill, novoSer, pickProjectFile, playing, refreshFx, saveAsGenre, saveFree, saveFx, saveNovo, saveOs, saveProjectFile, saveScenes, saveUser, screen, setBpm, setScreen, showXMenu, snapExtras, style, syncLanes, tr, ugenList, updOsUI, userPats } from '../app/all.js';
 // ---------- Projetos: guardar e abrir ideias com nome ----------
 const PROJ={list:[],cur:null};
 (()=>{try{const a=JSON.parse(localStorage.getItem('gstudio_projects'));if(Array.isArray(a))PROJ.list=a.filter(x=>x&&x.id&&x.data)}catch(e){}
@@ -36,6 +36,7 @@ function restore(d){
   setScreen(screen);refreshFx();updOsUI();
   const falta=abrirExtras(d),sons=!!(LATE.motorNativo&&!d.motor); // app nativo: projeto salvo antes dos sons novos (opção A do dono)
   if(sons||falta.length)setTimeout(()=>avisoProjeto(sons,falta),400);
+  markClean();
 }
 // avisos ao abrir: sons novos (uma vez a cada abertura, até o projeto ser salvo de novo e ganhar motor:'cpp') e partes
 // que só outro app tem (até o projeto ser aberto no app que as tem); os dois numa janela só, se vierem juntos
@@ -50,9 +51,10 @@ function storeProject(asNew){
   Object.assign(pr,{name,style,bpm,updated:Date.now(),data:snapshot()});
   PROJ.list.sort((a,b)=>b.updated-a.updated);PROJ.cur=pr.id;
   closeModal('projSave');updProjN();
-  {const ok=saveProjList();flash(ok?tr('proj.saved',{name}):tr('proj.noSpace'),!ok)}
+  {const ok=saveProjList();flash(ok?tr('proj.saved',{name}):tr('proj.noSpace'),!ok);if(ok){markClean();if(afterSave){const f=afterSave;afterSave=null;setTimeout(f,350)}}}
 }
 function openProjSave(){
+  afterSave=null;
   const c=curProj();
   $('#psName').value=c?c.name:STYLES[style].name+' '+fmtDate(Date.now());
   $('#psInfo').textContent=c?tr('proj.editing',{name:c.name}):tr('proj.new');
@@ -69,19 +71,36 @@ function renderProjList(){
     r.innerHTML='<div class="pinfo"><b></b><small></small></div><div class="pacts"><button class="hw pri" data-a="open">'+tr('proj.open')+'</button><button class="hw" data-a="ren">'+tr('x.rename')+'</button><button class="hw danger" data-a="del">'+tr('x.delete')+'</button></div>';
     r.querySelector('b').textContent=pr.name;
     r.querySelector('small').textContent=(STYLES[pr.style]?STYLES[pr.style].name:'')+' · '+pr.bpm+' BPM · '+fmtDate(pr.updated)+(pr.id===PROJ.cur?' · '+tr('proj.isOpen'):'');
-    r.querySelector('[data-a=open]').onclick=()=>{closeModal('projList');closeModal('projSave');PROJ.cur=pr.id;saveProjList();restore(pr.data);flash(tr('proj.opened',{name:pr.name}),false)};
+    r.querySelector('[data-a=open]').onclick=()=>openProj(pr);
     r.querySelector('[data-a=ren]').onclick=()=>{
       const inf=r.querySelector('.pinfo');inf.innerHTML='<input class="pinput small" maxlength="40">';const i=inf.querySelector('input');i.value=pr.name;i.focus();i.select();
-      const done=()=>{const v=i.value.trim().slice(0,40);if(v){pr.name=v;saveProjList()}renderProjList()};
+      const done=()=>{const v=i.value.trim().slice(0,40);if(v){pr.name=v;saveProjList();homeProjSync()}renderProjList()};
       i.onkeydown=e=>{if(e.key==='Enter')done();if(e.key==='Escape')renderProjList()};i.onblur=done;
     };
     const del=r.querySelector('[data-a=del]');let armed=null;
     del.onclick=()=>{
       if(!armed){del.textContent=tr('proj.sure');del.classList.add('armed');armed=setTimeout(()=>{armed=null;del.textContent=tr('x.delete');del.classList.remove('armed')},2600);return}
-      clearTimeout(armed);PROJ.list=PROJ.list.filter(x=>x.id!==pr.id);if(PROJ.cur===pr.id)PROJ.cur=null;saveProjList();updProjN();renderProjList();
+      clearTimeout(armed);PROJ.list=PROJ.list.filter(x=>x.id!==pr.id);if(PROJ.cur===pr.id)PROJ.cur=null;saveProjList();updProjN();renderProjList();homeProjSync();
     };
     box.appendChild(r);
   });
+}
+// abrir um projeto salvo (pela lista de Projetos ou pelo card na tela inicial)
+function openProj(pr){closeModal('projList');closeModal('projSave');PROJ.cur=pr.id;saveProjList();restore(pr.data);flash(tr('proj.opened',{name:pr.name}),false)}
+// a fileira "Seus projetos" da tela inicial acompanha a lista quando ela muda com a tela inicial à vista
+function homeProjSync(){if(!document.body.classList.contains('in-session'))buildHome()}
+// mudanças não salvas (F4, pedido do dono): o retrato da sessão no último ponto salvo ou aberto (ou ao entrar num gênero);
+// se o de agora for diferente, algo mudou. O Criar novo fica de fora: a página dele se guarda sozinha e o "+" já pergunta.
+let BASE=null,afterSave=null; // afterSave: o que fazer depois de salvar pela pergunta (voltar para a tela inicial ou fechar o app)
+function markClean(){try{BASE=JSON.stringify(snapshot())}catch(e){BASE=null}}
+function isDirty(){if(BASE===null||style==='novo'||document.body.classList.contains('novo'))return false;try{return JSON.stringify(snapshot())!==BASE}catch(e){return false}}
+// pergunta antes de sair (quit: ao fechar o app de Mac; cancel: o que fazer se desistir)
+function askSave(go,quit,cancel){
+  if(!isDirty()){go();return}
+  bkSheet(tr('proj.unsaved.title'),'','<div class="bkmsg"><span>'+tr(quit?'proj.unsaved.quit':'proj.unsaved.home')+'</span></div>',
+    [{l:tr('ui.cancel'),f:()=>{bkClose();cancel&&cancel()}},
+     {l:tr(quit?'proj.unsaved.quitNo':'proj.unsaved.homeNo'),dz:true,f:()=>{bkClose();go()}},
+     {l:tr('proj.unsaved.save'),pri:true,f:()=>{bkClose();openProjSave();afterSave=go}}]);
 }
 function openProjList(){renderProjList();$('#projList').classList.add('open')}
 // Salvar (1.7.10): "Salvar no computador" (no iPad, "Salvar em arquivo"): o arquivo .gstudio, src/state/project-file.js;
@@ -90,9 +109,9 @@ $('#saveBtn').onclick=e=>{const nv=document.body.classList.contains('novo'),ug=n
   showXMenu(e.currentTarget,[{l:tr(DEV.kind==='desktop'?'file.saveComputer':'file.saveFile'),f:saveProjectFile},{l:tr(ug?'novo.saveNewGenre':'file.saveHome'),f:nv?saveAsGenre:openProjSave}])};
 $('#plOpenFile').onclick=()=>{closeModal('projList');pickProjectFile()};
 $('#psSave').onclick=()=>storeProject(false);$('#psNew').onclick=()=>storeProject(true);
-$('#psCancel').onclick=()=>closeModal('projSave');$('#psList').onclick=()=>{closeModal('projSave');openProjList()};
+$('#psCancel').onclick=()=>{afterSave=null;closeModal('projSave')};$('#psList').onclick=()=>{closeModal('projSave');openProjList()};
 $('#psName').onkeydown=e=>{if(e.key==='Enter')storeProject(false)};
 $('#projOpen').onclick=openProjList;$('#plClose').onclick=()=>closeModal('projList');
 updProjN();
 
-export { PROJ, closeModal, curProj, fmtDate, openProjList, openProjSave, restore, saveProjList, snapshot, two };
+export { PROJ, askSave, closeModal, curProj, fmtDate, isDirty, markClean, openProj, openProjList, openProjSave, restore, saveProjList, snapshot, two };

@@ -34,3 +34,5 @@ body.ugen #sceneFx{--yel:#2F5BEA}
 #tourAgain{background:none;border:0;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;text-decoration:underline;cursor:pointer;padding:0}
 
 
+/* nomes com acento nos cards dos gêneros do usuário e dos projetos (Ã, Ç...): a linha apertada cortava o acento de cima */
+.htile.ug .tn{padding-top:.14em;margin-top:-.14em}

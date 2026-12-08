@@ -1,4 +1,4 @@
-import { $, CFG, CHN, GENRES, HART, HPAL, ICO_SPK, LASTK, STYLES, artSpec, hEnterUg, hEsc, hNameHTML, hRow, hTile, hartReg, hartStart, histList, maybeTour, newNovo, togglePreview, tr, tuneIn, tuneInX, ugenList } from '../app/all.js';
+import { $, CFG, CHN, GENRES, HART, HPAL, ICO_SPK, LASTK, PROJ, STYLES, artSpec, hEnterUg, hEsc, hNameHTML, hRow, hTile, hartReg, hartStart, histList, maybeTour, newNovo, openProj, togglePreview, tr, tuneIn, tuneInX, ugenList } from '../app/all.js';
 function buildHome(){
   const box=$('#cards');box.innerHTML='';HART.list=[];if(HART.io){HART.io.disconnect();HART.io=null}
   const ug=ugenList();let last=null;try{last=localStorage.getItem(LASTK)}catch(e){}
@@ -31,6 +31,8 @@ function buildHome(){
     return {trend:!!g.trend,lock:!!g.artist,cls:(g.artist?'art':'')+(g.theme?' t-'+g.theme:'')+(g.k===(hg&&hg.k)?' cur':''),gc:c,ch:CHN(i),name:hNameHTML(g,S),art:!!g.artist,sub:S.bpm+' BPM',label:S.name,pk:g.k,enter:el=>tuneIn(el,g.k),after:t=>hartReg(t.querySelector('canvas'),artSpec(g.k),false)}};
   // ordem de uso: o último tocado vem primeiro dentro de cada fileira; o resto fica na ordem original
   const HL=histList(),byUse=(arr,key)=>arr.map((x,n)=>({x,n,h:HL.indexOf(key(x))})).sort((a,b)=>(a.h<0?1e3+a.n:a.h)-(b.h<0?1e3+b.n:b.h)).map(o=>o.x);
+  // projetos salvos em Projetos: em destaque, acima dos Clássicos (pedido do dono; só aparece se houver algum)
+  mk(tr('home.myProjects'),PROJ.list.map((pr,j)=>({cls:'ug proj'+(pr.id===PROJ.cur?' cur':''),noprev:true,gc:'#2F5BEA',ch:STYLES[pr.style]?STYLES[pr.style].name:'',name:hEsc(pr.name),sub:(pr.bpm||124)+' BPM',label:pr.name,pk:pr.id,enter:()=>openProj(pr),after:t=>hartReg(t.querySelector('canvas'),Object.assign(artSpec(null,{id:pr.id,name:pr.name,nv:{bpm:pr.bpm}}),{cat:'P—'+String(PROJ.list.length-j).padStart(3,'0')}),false)})));
   mk(tr('home.classics'),byUse(GENRES.filter(g=>!g.artist),g=>g.k).map(gTile));
   mk('PRO',byUse(GENRES.filter(g=>g.artist),g=>g.k).map(gTile));
   const ut=byUse(ug,g=>'ug:'+g.id).map(g=>{const j=ug.indexOf(g),i=GENRES.length+j;return {cls:'ug'+(hu===g?' cur':''),noprev:true,gc:'#2F5BEA',ch:CHN(i),name:hEsc(g.name),sub:((g.nv&&g.nv.bpm)||124)+' BPM',label:g.name,pk:g.id,enter:el=>hEnterUg(el,g,i),after:t=>hartReg(t.querySelector('canvas'),artSpec(null,g),false)}});

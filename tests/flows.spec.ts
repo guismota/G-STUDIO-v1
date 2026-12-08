@@ -660,3 +660,89 @@ test('"+" da tela inicial abre sempre um Criar novo vazio; com sons no rascunho,
   await page.locator('#hxNew').click(); await inNovo(); await page.waitForTimeout(400);
   expect(await page.locator('#bkModal.open').count()).toBe(0);
 });
+
+test('Tela inicial: projetos salvos aparecem em "Seus projetos", acima dos Clássicos, e abrem pelo card (1.7.11.1)', async ({ page }, info) => {
+  test.skip(!isMainView(info) || TARGET === 'legacy', 'só na versão nova');
+  test.setTimeout(90_000);
+  await prepare(page, info);
+  await page.goto('/');
+  await page.locator('#hero').waitFor({ state: 'visible' }); await page.waitForTimeout(1200);
+  const titles = () => page.evaluate(() => [...document.querySelectorAll('#cards .hrow h2')].map(h => h.textContent));
+  expect(await titles(), 'sem projetos, a fileira não aparece').not.toContain('Seus projetos');
+  const save = async (genre: string, name: string, bpm: number, asNew = false) => {
+    await gs(page, 'enterGenre', genre); await page.waitForTimeout(900); await gs(page, 'setBpm', bpm);
+    await page.locator('#saveBtn').click(); await page.locator('#xMenu.open button', { hasText: 'Salvar na tela inicial' }).click();
+    await page.locator('#psName').fill(name); await page.locator(asNew ? '#psNew' : '#psSave').click(); await page.waitForTimeout(300);
+  };
+  await save('deep', 'Primeiro', 118); await save('techno', 'Segundo', 131, true);
+  await gs(page, 'goHome'); await page.locator('#hero').waitFor({ state: 'visible' }); await page.waitForTimeout(900);
+  const t = await titles();
+  expect(t.indexOf('Seus projetos'), 'fileira acima dos Clássicos').toBeGreaterThanOrEqual(0);
+  expect(t.indexOf('Seus projetos')).toBeLessThan(t.indexOf('Clássicos'));
+  const cards = page.locator('.hrow:has(h2:text-is("Seus projetos")) .htile');
+  await expect(cards).toHaveCount(2);
+  await expect(cards.nth(0)).toContainText('Segundo'); await expect(cards.nth(0)).toContainText('131 BPM'); await expect(cards.nth(1)).toContainText('Primeiro');
+  // abrir pelo card
+  await cards.nth(1).click(); await page.waitForFunction(() => document.body.classList.contains('in-session')); await page.waitForTimeout(800);
+  const st = await page.evaluate(() => (window as any).__gs.state());
+  expect([st.style, st.bpm]).toEqual(['deep', 118]);
+  // apagar pela lista com a tela inicial à vista: a fileira acompanha
+  await gs(page, 'goHome'); await page.locator('#hero').waitFor({ state: 'visible' }); await page.waitForTimeout(900);
+  await page.locator('#projOpen').click(); await page.locator('#projList.open').waitFor();
+  const del = page.locator('#plItems .prow', { hasText: 'Segundo' }).locator('[data-a=del]'); await del.click(); await del.click();
+  await page.keyboard.press('Escape'); await page.waitForTimeout(500);
+  await expect(page.locator('.hrow:has(h2:text-is("Seus projetos")) .htile')).toHaveCount(1);
+});
+
+test('Lembrar de salvar: voltar para a tela inicial com mudanças pergunta (iPad e site); fechar o app de Mac também (1.7.11.1)', async ({ page }, info) => {
+  test.skip(!isMainView(info) || TARGET === 'legacy', 'só na versão nova');
+  test.setTimeout(120_000);
+  await prepare(page, info);
+  await page.goto('/');
+  await page.locator('#hero').waitFor({ state: 'visible' }); await page.waitForTimeout(1200);
+  const mac = await page.evaluate(() => (window as any).__gs.edition === 'desktop');
+  const sheet = page.locator('#bkModal.open'), btn = (t: string | RegExp) => page.locator('#bkFoot button', { hasText: t });
+  const atHome = () => page.waitForFunction(() => !document.body.classList.contains('in-session'));
+  const enter = async (g: string) => { await gs(page, 'enterGenre', g); await page.waitForTimeout(3000); };
+  // sem mudanças (mesmo depois de 3 s na sessão): volta direto
+  await enter('house');
+  expect(await gs(page, 'dirty')).toBe(false);
+  await page.locator('#homeBtn').click(); await atHome(); expect(await sheet.count()).toBe(0);
+  // com mudança
+  await enter('deep'); await gs(page, 'setBpm', 127);
+  expect(await gs(page, 'dirty')).toBe(true);
+  // fechar o app de Mac (sem o lado nativo): pede para esperar e pergunta; Cancelar desiste
+  await gs(page, 'quitAsk'); await sheet.waitFor();
+  await expect(page.locator('#bkBody')).toContainText('antes de fechar o G-STUDIO');
+  await btn('Cancelar').click();
+  expect(await page.evaluate(() => (window as any).__gsQuit)).toEqual(['gsQuitWait', 'gsQuitCancel']);
+  if (mac) { // no app de Mac a casa não pergunta (a pergunta é ao fechar)
+    await page.locator('#homeBtn').click(); await atHome(); expect(await sheet.count()).toBe(0); return;
+  }
+  // casa: Cancelar fica na sessão
+  await page.locator('#homeBtn').click(); await sheet.waitFor();
+  await expect(page.locator('#bkBody')).toContainText('antes de voltar para a tela inicial');
+  await btn('Cancelar').click(); await page.waitForTimeout(400);
+  expect(await page.evaluate(() => document.body.classList.contains('in-session'))).toBe(true);
+  // Sair sem salvar
+  await page.locator('#homeBtn').click(); await sheet.waitFor(); await btn('Sair sem salvar').click(); await atHome();
+  expect(await gs(page, 'projects')).toHaveLength(0);
+  // Salvar: abre a janela de salvar; salvando, volta sozinho para a tela inicial e o projeto aparece na fileira
+  await enter('techno'); await gs(page, 'setBpm', 133);
+  await page.locator('#homeBtn').click(); await sheet.waitFor(); await btn(/^Salvar$/).click();
+  await page.locator('#projSave.open').waitFor(); await page.locator('#psName').fill('Antes de sair'); await page.locator('#psSave').click();
+  await atHome(); await page.waitForTimeout(800);
+  expect((await gs(page, 'projects')).map((p: any) => p.name)).toEqual(['Antes de sair']);
+  await expect(page.locator('.hrow .htile', { hasText: 'Antes de sair' })).toHaveCount(1);
+  // salvo: o app de Mac fecha sem perguntar; abrir pelo card e voltar também não pergunta
+  await gs(page, 'quitAsk'); expect(await page.evaluate(() => (window as any).__gsQuit)).toEqual(['gsQuit']);
+  await page.locator('.hrow .htile', { hasText: 'Antes de sair' }).click(); await page.waitForFunction(() => document.body.classList.contains('in-session')); await page.waitForTimeout(3000);
+  await page.locator('#homeBtn').click(); await atHome(); expect(await sheet.count()).toBe(0);
+  // cancelar a janela de salvar não deixa a volta pendente: salvar depois pelo disquete não sai da sessão
+  await enter('acid'); await gs(page, 'setBpm', 125);
+  await page.locator('#homeBtn').click(); await sheet.waitFor(); await btn(/^Salvar$/).click();
+  await page.locator('#projSave.open').waitFor(); await page.locator('#psCancel').click();
+  await page.locator('#saveBtn').click(); await page.locator('#xMenu.open button', { hasText: 'Salvar na tela inicial' }).click();
+  await page.locator('#psNew').click(); await page.waitForTimeout(800);
+  expect(await page.evaluate(() => document.body.classList.contains('in-session'))).toBe(true);
+});

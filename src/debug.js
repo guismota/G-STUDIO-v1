@@ -1,6 +1,6 @@
 // Gancho de teste window.__gs: só existe em desenvolvimento e teste, nunca no build final (veja tests/README.md).
 import { LATE } from './app/late.js';
-import { ALL, APPV, CFG, COVER, DICT, EDITION, EL, ES, FX, GENRES, GSYM, HPAL, K, LANG, LIBM, MIDI, PROJ, PX, STYLES, VBS, VZ, bkKeys, bpm, cols, ctx, dbv, engine, enterGenre, enterNovo, enterUgen, fin, flickLoop, flickT, getPat, goHome, idbEntries, initAudio, laneDefs, midiIn, midiLearn, nm, novoAdd, openClipEditor, patDefs, playing, recursoDeTeste, refreshFx, refreshSlots, registrarRecurso, saveFx, saveScenes, saveUser, sceneOn, scenes, screen, setBpm, snapshot, startTransport, stopTransport, style, ugenList, userPats } from './app/all.js';
+import { ALL, APPV, CFG, COVER, DICT, EDITION, EL, ES, FX, GENRES, GSYM, HPAL, K, LANG, LIBM, MIDI, PROJ, PX, STYLES, VBS, VZ, bkKeys, bpm, cols, ctx, dbv, engine, enterGenre, enterNovo, enterUgen, fin, flickLoop, flickT, getPat, goHome, idbEntries, initAudio, isDirty, laneDefs, midiIn, midiLearn, nm, novoAdd, openClipEditor, patDefs, playing, quitAsk, recursoDeTeste, refreshFx, refreshSlots, registrarRecurso, saveFx, saveScenes, saveUser, sceneOn, scenes, screen, setBpm, snapshot, startTransport, stopTransport, style, ugenList, userPats } from './app/all.js';
 // escolhe o loop i em todas as linhas da tela (o transporte está parado); devolve as que têm esse loop
 function setSlot(i){ES.scene=-1;EL.cols.forEach(l=>{l.queued=null});const on=[],lanes={};cols.forEach(c=>{const p=getPat(c,i);lanes[c.key]=p?i:-1;if(p)on.push(c.key)});engine.send({type:'clips.set',lanes});return on}
 window.__gs={
@@ -63,6 +63,8 @@ window.__gs={
   // dados de todos os gêneros (padrões, sons, card, paleta, capa e símbolo), para conferir que nada mudou
   genreData:()=>JSON.parse(JSON.stringify({styles:Object.fromEntries(Object.entries(STYLES).filter(([k])=>k!=='novo')),styleOrder:Object.keys(STYLES),genres:GENRES,hpal:HPAL,cover:COVER,gsym:GSYM})),
   projects:()=>JSON.parse(JSON.stringify(PROJ.list)),
+  dirty:()=>isDirty(),
+  quitAsk:()=>{window.__gsQuit=[];quitAsk(n=>window.__gsQuit.push(n))}, // fechar o app de Mac, sem o lado nativo
   ugen:()=>JSON.parse(JSON.stringify(ugenList())),
   voices:()=>Object.assign({},VBS),
   // sessão longa: folga do agendador (quanto ele está adiantado em relação ao relógio do áudio; abaixo de 0 = nota

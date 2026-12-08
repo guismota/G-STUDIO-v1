@@ -289,6 +289,9 @@ private:
                      .withEventListener ("gsSaveFile", [this] (const var& v) { saveFile (v); })
                      .withEventListener ("gsMidiHello", [this] (const var&) { sendMidiDevices(); })
                      .withEventListener ("gsFileHello", [this] (const var&) { pageReady = true; sendPendingFile(); })
+                     .withEventListener ("gsQuit", [] (const var&) { JUCEApplication::getInstance()->quit(); })
+                     .withEventListener ("gsQuitWait", [this] (const var&) { quitWaiting = true; })
+                     .withEventListener ("gsQuitCancel", [this] (const var&) { quitAsked = quitWaiting = false; })
                      // motor em C++ (C4d): a página pede para ligar e manda os comandos e os sons do usuário
                      .withEventListener ("gsEngineStart", [this] (const var&) { startMotor(); })
                      .withEventListener ("gsEngine", [this] (const var& v) { if (motor != nullptr) motor->command (v); })
@@ -398,7 +401,21 @@ private:
         pendingFile = var();
     }
 
-    bool pageReady = false;
+    bool pageReady = false, quitAsked = false, quitWaiting = false;
+public:
+    // fechar o app de Mac: a página confere se há mudanças não salvas e, se houver, pergunta (F4). Devolve false se a página
+    // ainda não está pronta (fecha na hora); se ela não responder em 2,5 s (travada), fecha assim mesmo
+    bool askQuit()
+    {
+        if (! pageReady) return false;
+        if (quitAsked) return true;
+        quitAsked = true; quitWaiting = false;
+        browser.emitEventIfBrowserIsVisible ("gsQuitAsk", var());
+        Component::SafePointer<MainComponent> self (this);
+        Timer::callAfterDelay (2500, [self] { if (self != nullptr && self->quitAsked && ! self->quitWaiting) JUCEApplication::getInstance()->quit(); });
+        return true;
+    }
+private:
     var pendingFile;
 
     // ---------- MIDI: o lado nativo ouve todos os aparelhos e manda cada mensagem para a página (evento gsMidi);
@@ -542,7 +559,11 @@ public:
     void shutdown() override                         { window = nullptr; }
     void suspended() override                        { if (window != nullptr) window->content->segundoPlano (true); }
     void resumed() override                          { if (window != nullptr) window->content->segundoPlano (false); }
+   #if JUCE_MAC
+    void systemRequestedQuit() override              { if (window != nullptr && window->content != nullptr && window->content->askQuit()) return; quit(); }
+   #else
     void systemRequestedQuit() override              { quit(); }
+   #endif
     // arquivo entregue pelo sistema fora da linha de comando (no iPad, "abrir no G-STUDIO" pelo app Arquivos ou AirDrop)
     void abrir (const File& f) { if (window != nullptr) window->content->openDocument (f); else pending.add (f); }
 

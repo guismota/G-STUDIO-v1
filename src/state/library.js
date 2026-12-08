@@ -130,9 +130,8 @@ function draftHasSounds(){
 function novoBlank(){
   if(playing)engine.send({type:'transport.stop'});
   if(NV.ctx!=='draft')saveNovo(); // estava num gênero do usuário: guarda ele antes
-  let old=[];if(NV.ctx==='draft')old=NOVO.map(c=>c.key);else{try{const j=JSON.parse(localStorage.getItem('gstudio_novo'));old=((j&&j.lanes)||[]).map(o=>o&&o.key)}catch(e){}}
-  novoFill({},'draft');old.forEach(k=>{if(k)delete userPats[k]});saveNovo();saveUser();
-  NOVO_STY.name=tr('home.new');openNovoSession();undoReset();
+  novoFill({},'draft');saveNovo(); // a página fica vazia (os loops das linhas antigas são trocados quando um som novo entra)
+  enterNovo();
 }
 function newNovo(go){
   if(!draftHasSounds()){go(novoBlank);return}

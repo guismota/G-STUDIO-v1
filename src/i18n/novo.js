@@ -70,6 +70,12 @@ const TX_NOVO={
  'proj.isOpen':{pt:'aberto',en:'open'},
  'proj.opened':{pt:'Abriu: {name}',en:'Opened: {name}'},
  // app de Mac, motor novo (C4d): projeto salvo antes dos sons novos
+ 'proj.unsaved.title':{pt:'Mudanças não salvas',en:'Unsaved changes'},
+ 'proj.unsaved.home':{pt:'Esta sessão tem mudanças que ainda não foram salvas em Projetos. Salvar antes de voltar para a tela inicial?',en:"This session has changes that haven't been saved to Projects. Save before going back to the home screen?"},
+ 'proj.unsaved.quit':{pt:'Esta sessão tem mudanças que ainda não foram salvas em Projetos. Salvar antes de fechar o G-STUDIO?',en:"This session has changes that haven't been saved to Projects. Save before quitting G-STUDIO?"},
+ 'proj.unsaved.homeNo':{pt:'Sair sem salvar',en:"Don't save"},
+ 'proj.unsaved.quitNo':{pt:'Fechar sem salvar',en:"Don't save"},
+ 'proj.unsaved.save':{pt:'Salvar',en:'Save'},
  'proj.newSounds':{pt:'Sons novos',en:'New sounds'},
  'proj.newSoundsInfo':{pt:'Este projeto foi salvo antes dos sons novos do app. Os timbres e os loops prontos dos gêneros mudaram; seus loops, notas, sons, volumes e efeitos continuam iguais. Salve de novo para não ver mais este aviso.',en:"This project was saved before the app's new sounds. The genres' sounds and ready-made loops have changed; your loops, notes, sounds, volumes and effects stay the same. Save it again to stop seeing this notice."},
  // projeto entre apps (caminho B, S3): partes que só outro app tem (src/state/project-extras.js)

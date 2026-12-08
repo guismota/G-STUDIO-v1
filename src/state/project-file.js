@@ -1,4 +1,4 @@
-import { $, APPV, DEV, IS_NATIVE, LIBM, PROJ, STYLES, ab2b64, b642ab, bkClose, bkSheet, curProj, drawProjectThumb, engine, flash, fmtDate, fmtMB, idbGet, idbPut, nativeSave, playing, projectIcon, restore, saveLib, saveProjList, snapshot, style, tr, two } from '../app/all.js';
+import { $, APPV, DEV, IS_NATIVE, LIBM, PROJ, STYLES, ab2b64, askSave, b642ab, bkClose, bkSheet, curProj, drawProjectThumb, engine, flash, fmtDate, fmtMB, idbGet, idbPut, isDirty, markClean, nativeSave, playing, projectIcon, restore, saveLib, saveProjList, snapshot, style, tr, two } from '../app/all.js';
 // ---------- Arquivo .gstudio (1.7.10): salvar o projeto num arquivo e abrir de novo, em qualquer aparelho ----------
 // Um arquivo só (texto JSON por dentro), que abre no G-STUDIO e pode ser mandado para outra pessoa (AirDrop, WhatsApp,
 // e-mail). Leva:
@@ -29,12 +29,12 @@ async function saveProjectFile(){
   if(PF.busy)return;PF.busy=true;
   try{
     const {file,name,icon}=await buildProjectFile();PF.busy=false;
-    if(IS_NATIVE){const ok=await nativeSave(file,file.name,{icon});if(ok)flash(tr('file.saved',{name:file.name}),false);return}
+    if(IS_NATIVE){const ok=await nativeSave(file,file.name,{icon});if(ok){markClean();flash(tr('file.saved',{name:file.name}),false)}return}
     const canSh=DEV.kind!=='desktop'&&!!(navigator.canShare&&navigator.canShare({files:[file]}));
     bkSheet(tr('file.ready'),fmtMB(file.size),'<div class="bkmsg"><b></b><span>'+tr(canSh?'file.share':'file.downloads')+'</span></div>',
       [{l:tr('ui.close'),f:bkClose},{l:tr('proj.saveBtn'),pri:true,f:async()=>{
-        if(canSh){try{await navigator.share({files:[file],title:file.name});bkClose();flash(tr('file.saved',{name:file.name}),false)}catch(e){if(e&&e.name==='AbortError')return;dlFile(file);bkClose()}}
-        else{dlFile(file);bkClose();flash(tr('file.saved',{name:file.name}),false)}}}]);
+        if(canSh){try{await navigator.share({files:[file],title:file.name});markClean();bkClose();flash(tr('file.saved',{name:file.name}),false)}catch(e){if(e&&e.name==='AbortError')return;dlFile(file);bkClose()}}
+        else{dlFile(file);markClean();bkClose();flash(tr('file.saved',{name:file.name}),false)}}}]);
     const b=$('#bkBody b');if(b)b.textContent=name;
   }catch(e){PF.busy=false;flash(tr('file.fail'),true)}
 }
@@ -76,10 +76,14 @@ async function openProjectData(d,fname){
     flash(tr('proj.opened',{name:d.name||fname}),false);
   }catch(e){bkClose();flash(tr('file.fail'),true)}
 }
+// fechar o app de Mac: tell(nome) responde ao lado nativo (gsQuit fecha, gsQuitWait pede para esperar, gsQuitCancel desiste)
+function quitAsk(tell){if(!isDirty()){tell('gsQuit');return}tell('gsQuitWait');askSave(()=>tell('gsQuit'),true,()=>tell('gsQuitCancel'))}
 // no app nativo: arquivo aberto com dois cliques no Finder (o lado nativo manda gsOpenFile; a página avisa que está pronta)
 if(IS_NATIVE){
   const b=window.__JUCE__.backend;
   b.addEventListener('gsOpenFile',e=>{if(!e||typeof e.data!=='string')return;b642ab(e.data).then(ab=>readProjectFile(new File([ab],e.name||'projeto.gstudio')))});
+  // fechar o app de Mac (botão vermelho ou Cmd+Q): o lado nativo pergunta; com mudanças não salvas, a página pede para esperar e mostra a pergunta (F4)
+  b.addEventListener('gsQuitAsk',()=>quitAsk(n=>b.emitEvent(n,{})));
   b.emitEvent('gsFileHello',{});
 }
-export { pickProjectFile, saveProjectFile };
+export { pickProjectFile, quitAsk, saveProjectFile };
