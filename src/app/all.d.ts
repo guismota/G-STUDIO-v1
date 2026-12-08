@@ -238,6 +238,7 @@ export declare const gateTerms: any;
 export declare const genreName: any;
 export declare const genreSting: any;
 export declare const getPat: any;
+export declare const getView: any;
 export declare const goHome: any;
 export declare const guessHit: any;
 export declare const guiro: any;

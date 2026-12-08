@@ -1,5 +1,5 @@
 import { LATE } from '../app/late.js';
-import { $, ALL, CFG, HW, ICON, LAY, LN, STYLES, SW, act, cols, editMode, engine, flash, getPat, makeKnob, nm, openClipEditor, openExplore, openPicker, refreshFx, removeLane, saveLay, screen, style, tr } from '../app/all.js';
+import { $, ALL, CFG, HW, ICON, LAY, LN, STYLES, SW, act, cols, editMode, engine, flash, getPat, getView, makeKnob, nm, openClipEditor, openExplore, openPicker, refreshFx, removeLane, saveLay, screen, style, tr } from '../app/all.js';
 // ---------- Interface ----------
 function refreshPads(){
   cols.forEach(c=>c.padEls.forEach((el,pi)=>{
@@ -8,6 +8,8 @@ function refreshPads(){
     el.classList.toggle('user',pi>=4&&!!pat);
     c.padNm[pi].textContent=pat?nm(pat.name):'+';
   }));
+  // layout Performance (1.7.11.6): as colunas M1 a M4 só aparecem se alguma linha tiver um loop seu nelas
+  const s=$('#session');if(s){let n=4;for(let pi=4;pi<8;pi++){const on=cols.some(c=>!!getPat(c,pi));s.classList.toggle('pm'+pi,on);if(on)n++}s.style.setProperty('--pc',String(n))}
 }
 // solo: as outras linhas ficam apagadas
 function updSoloUI(){const any=cols.some(x=>x.solo);cols.forEach(c=>{if(c.padEls&&c.padEls[0]){const row=c.padEls[0].parentElement;row.classList.toggle('soloff',any&&!c.solo);const sb=row.querySelector('.solo');if(sb)sb.classList.toggle('on',!!c.solo)}})}
@@ -58,6 +60,7 @@ function layoutRows(){
   // linhas já ficam no mínimo. Sem gw (o padrão), tudo fica como sempre foi.
   const gwOn=screen==='main'&&!!LAY.gw&&!fix,fr=x=>{const w=x.kind==='drum'?LAY.gw:1;return isMini(x.type)?'minmax(16px,'+(.55*w).toFixed(3)+'fr)':'minmax(22px,'+w.toFixed(3)+'fr)'};
   requestAnimationFrame(()=>fitGrid(g));
+  if(getView()==='perf'){g.style.gridTemplateRows=g._spec.map(x=>typeof x==='string'?x:isMini(x.type)?'minmax(26px,.75fr)':'minmax(34px,1fr)').join(' ');return} // Performance: linhas iguais, sem os tamanhos ajustados à mão
   g.style.gridTemplateRows=g._spec.map(x=>typeof x==='string'?x:(x.h?x.h+'px':fix?fix(x.type):gwOn?fr(x):isMini(x.type)?mini:auto)).join(' ');
 }
 // a linha entre os grupos: arrastar muda o tamanho de todas as linhas de Drums e de Synth juntas; dois toques voltam ao automático

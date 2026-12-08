@@ -329,6 +329,32 @@ test('layouts da sessão: Clássico, Performance e Edição trocam e ficam guard
   await expect(page.locator('#viewSel button.on')).toHaveAttribute('data-v', 'perf');
 });
 
+test('layout Performance: só nome e loops, colunas M só com loop seu, sem rolagem (1.7.11.6)', async ({ page }, info) => {
+  test.skip(TARGET === 'legacy', 'só na versão nova');
+  await prepare(page, info);
+  await enterHouse(page);
+  await page.locator('#editTog').click(); // modo editar ligado: o Performance desliga
+  await gs(page, 'act', 'view.set', 'perf');
+  await expect(page.locator('body')).not.toHaveClass(/editing/);
+  const vis = (sel: string) => page.locator(sel).first().isVisible();
+  for (const sel of ['#session .lane .ms', '#session .lane [data-kv]', '#session .lane .strip', '#session > .ruler', '#editTog', '.top .fxc', '#mixBtn', '#saveBtn']) expect(await vis(sel), sel).toBe(false);
+  for (const sel of ['#play', '#recBtn', '#rmxBtn', '#viewSel', '#session .lane .lh b', '#scenes']) expect(await vis(sel), sel).toBe(true);
+  // M1 a M4 escondidas; com um loop seu em M2, só a coluna M2 aparece
+  expect(await page.locator('#session .lane .clip:visible').count()).toBe(await page.locator('#session .lane').count() * 4);
+  await gs(page, 'setUserPat', 'kick', 1, { name: 'Meu 2', len: 16, data: [0, 4, 8, 12], syn: undefined });
+  const lanes = await page.locator('#session .lane').count();
+  expect(await page.locator('#session .lane .clip:visible').count()).toBe(lanes * 5);
+  await expect(page.locator('#session .lane .clip[data-slot="5"]').first()).toBeVisible();
+  await expect(page.locator('#session .lane .clip[data-slot="4"]').first()).toBeHidden();
+  // tudo cabe sem rolar e os pads ficam maiores que no Clássico
+  expect(await page.evaluate(() => { const g = document.querySelector('#grid') as HTMLElement; return g.scrollHeight - g.clientHeight })).toBeLessThanOrEqual(2);
+  const hPerf = (await page.locator('#session .lane .clip').first().boundingBox())!.height;
+  await gs(page, 'act', 'view.set', 'classic');
+  const hCls = (await page.locator('#session .lane .clip').first().boundingBox())!.height;
+  expect(hPerf).toBeGreaterThanOrEqual(hCls);
+  await expect(page.locator('#session .lane .ms').first()).toBeVisible();
+});
+
 // ---------- 1.7.9.8 ----------
 test('Remix FX: o eco de dub some sozinho depois de soltar (corrigido na 1.7.9.8)', async ({ page }, info) => {
   test.skip(!isMainView(info) || TARGET === 'legacy', 'só na versão nova: na 1.7.8.1 o eco cresce sem parar');

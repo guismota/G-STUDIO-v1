@@ -1,6 +1,6 @@
 // Gancho de teste window.__gs: só existe em desenvolvimento e teste, nunca no build final (veja tests/README.md).
 import { LATE } from './app/late.js';
-import { ALL, APPV, act, CFG, COVER, DICT, EDITION, EL, ES, FX, GENRES, GSYM, HPAL, K, LANG, LIBM, MIDI, PROJ, PX, STYLES, VBS, VZ, bkKeys, bpm, cols, ctx, dbv, emit, engine, enterGenre, enterNovo, enterUgen, fin, flickLoop, flickT, getPat, goHome, idbEntries, initAudio, isDirty, laneDefs, midiIn, midiLearn, nm, novoAdd, openClipEditor, patDefs, playing, quitAsk, recursoDeTeste, refreshFx, refreshSlots, registrarRecurso, saveFx, saveScenes, saveUser, sceneOn, scenes, screen, setBpm, snapshot, startTransport, stopTransport, style, ugenList, userPats } from './app/all.js';
+import { ALL, APPV, CFG, COVER, DICT, EDITION, EL, ES, FX, GENRES, GSYM, HPAL, K, LANG, LIBM, MIDI, PROJ, PX, STYLES, VBS, VZ, act, bkKeys, refreshPads, bpm, cols, ctx, dbv, emit, engine, enterGenre, enterNovo, enterUgen, fin, flickLoop, flickT, getPat, goHome, idbEntries, initAudio, isDirty, laneDefs, midiIn, midiLearn, nm, novoAdd, openClipEditor, patDefs, playing, quitAsk, recursoDeTeste, refreshFx, refreshSlots, registrarRecurso, saveFx, saveScenes, saveUser, sceneOn, scenes, screen, setBpm, snapshot, startTransport, stopTransport, style, ugenList, userPats } from './app/all.js';
 // escolhe o loop i em todas as linhas da tela (o transporte está parado); devolve as que têm esse loop
 function setSlot(i){ES.scene=-1;EL.cols.forEach(l=>{l.queued=null});const on=[],lanes={};cols.forEach(c=>{const p=getPat(c,i);lanes[c.key]=p?i:-1;if(p)on.push(c.key)});engine.send({type:'clips.set',lanes});return on}
 window.__gs={
@@ -48,7 +48,7 @@ window.__gs={
   // para o teste de dados salvos: mexe no estado como o usuário mexeria
   setBpm:v=>setBpm(v),
   setLane:(lane,o)=>{const c=cols.find(x=>x.key===lane);if(!c)return;if(o.vol!=null){c.vol=o.vol;engine.send({type:'mixer.volume',lane,value:o.vol})}if(o.muted!=null){c.muted=o.muted;engine.send({type:'mixer.mute',lane,on:o.muted})}},
-  setUserPat:(lane,idx,pat)=>{if(!userPats[lane])userPats[lane]=[null,null,null,null];userPats[lane][idx]=pat;saveUser();LATE.userVer++},
+  setUserPat:(lane,idx,pat)=>{if(!userPats[lane])userPats[lane]=[null,null,null,null];userPats[lane][idx]=pat;saveUser();LATE.userVer++;if(document.querySelector('#session .lane'))refreshPads()},
   setScene:(i,o)=>{scenes[i]=o;saveScenes();refreshSlots()},
   setFx:(k,on,p)=>{FX[k].on=on;Object.assign(FX[k].p,p||{});saveFx();refreshFx()},
   novoEnter:()=>enterNovo(),

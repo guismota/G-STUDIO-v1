@@ -1,0 +1,23 @@
+/* Layout Performance (1.7.11.6, L2): só o que se toca ao vivo. Cada linha mostra o nome e os loops, bem grandes;
+   saem knobs, M/S, medidor, passos, régua, faixa de letreiro, efeitos da música toda, Editar, +/- do BPM e os botões
+   de edição da fileira das abas (desfazer, mixer, Q, tamanho, salvar). As colunas M1 a M4 só aparecem se alguma linha
+   tiver um loop seu ali (#session.pm4 ... .pm7, marcadas em refreshPads). Fica o Remix FX, que é para tocar ao vivo. */
+body.view-perf .top #editTog,body.view-perf .top .fxc,body.view-perf .top .vbtn,body.view-perf .stape,
+body.view-perf .tabs .urgrp,body.view-perf .tabs #mixBtn,body.view-perf .tabs #qBtn,body.view-perf .tabs #sizeBtn,body.view-perf .tabs #saveBtn{display:none!important}
+body.view-perf #session>.ruler{display:none}
+body.view-perf #session .gl{visibility:hidden}
+body.view-perf #session .lane{grid-template-columns:var(--hwp,170px) repeat(var(--pc,4),minmax(0,1fr))!important;gap:6px}
+body.view-perf #session .lane>.strip,body.view-perf #session .rz-h,body.view-perf #session .rz-w,body.view-perf #session .rz-s{display:none}
+body.view-perf #session .lane>.clip[data-slot="4"],body.view-perf #session .lane>.clip[data-slot="5"],
+body.view-perf #session .lane>.clip[data-slot="6"],body.view-perf #session .lane>.clip[data-slot="7"]{display:none}
+body.view-perf #session.pm4 .lane>.clip[data-slot="4"],body.view-perf #session.pm5 .lane>.clip[data-slot="5"],
+body.view-perf #session.pm6 .lane>.clip[data-slot="6"],body.view-perf #session.pm7 .lane>.clip[data-slot="7"]{display:flex}
+body.view-perf #session .lh .tab{left:9px!important}
+body.view-perf #session .lh{flex-wrap:nowrap!important;gap:10px;padding:0 10px 0 22px!important}
+body.view-perf #session .lh .ix,body.view-perf #session .lh .ms,body.view-perf #session .lh .kv,body.view-perf #session .lh .lm,
+body.view-perf #session .lh .fxt,body.view-perf #session .lh .rm,body.view-perf #session .lh [data-kv]{display:none!important}
+body.view-perf #session .lh .nmw{flex:1 1 auto;flex-basis:auto!important;min-width:0}
+body.view-perf #session .lh b{font-size:clamp(15px,1.7vw,21px)!important;letter-spacing:.04em}
+body.view-perf #session .clip{font-size:clamp(15px,1.7vw,21px)!important;padding:0 12px 0 14px}
+body.view-perf #session .lane.lmini .lh b,body.view-perf #session .lane.lmini .clip{font-size:clamp(13px,1.4vw,17px)!important;opacity:1}
+body.view-perf #session .lane.muted .lh{opacity:.4}
