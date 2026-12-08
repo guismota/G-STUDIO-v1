@@ -30,6 +30,11 @@ O QUE TEM DE NOVO
   tiver sons e não foi salva, o app pergunta antes.
 - Ao fechar o app com mudanças que não foram salvas em Projetos, o app pergunta se
   quer salvar.
+- Gravação (botão Rec): além da música inteira (WAV), dá para baixar o MIDI (as notas
+  de cada instrumento) e as faixas separadas (um WAV por instrumento, mais "Efeitos" e
+  "One Shots", num arquivo .zip). Arrastadas para outro programa de música, as faixas e o
+  MIDI se encaixam no mesmo ponto. Os efeitos na música toda e o Remix FX ficam só na
+  música inteira.
 
 Continua como antes:
 - Controladores MIDI: conecte o aparelho e veja em Configurações > MIDI ("Ligar controles"
