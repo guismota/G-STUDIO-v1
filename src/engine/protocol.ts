@@ -99,7 +99,7 @@ export type Command =
   | { type: 'preview.volume'; value: number } // volume das prévias (Ajustes)
   | { type: 'sting.play'; genre: string } // som ao entrar num canal (desligado hoje)
   // gravação da saída (com contagem de 3 tempos)
-  | { type: 'rec.start' }
+  | { type: 'rec.start'; names?: Record<string, unknown> } // names: nome de cada linha (faixas separadas no motor em C++), '#fx', '#os' e '#ordem'
   | { type: 'rec.stop' }
   | { type: 'rec.cancel' } // durante a contagem
   | { type: 'rec.discard' }
@@ -130,7 +130,8 @@ export type EngineEvent =
   | { type: 'meters'; l: number; r: number; lanes: Record<LaneKey, number>; spectrum: ArrayLike<number>; sr: number }
   | { type: 'preview.state'; id: string; playing: boolean } // a prévia pedida com esse id terminou sozinha
   | { type: 'rec.state'; on: boolean; count: number; t0: number } // count: contagem antes de gravar (3, 2, 1; 0 = gravando)
-  | { type: 'rec.done'; seconds: number; mime: string; wav: { id: string; size: number } | null; m4a: { id: string; size: number } | null; notes?: { id: string; count: number } | null } // notes: as notas da gravação (JSON), para o .mid
+  | { type: 'rec.done'; seconds: number; mime: string; wav: { id: string; size: number } | null; m4a: { id: string; size: number } | null; notes?: { id: string; count: number } | null; stems?: { count: number; ready: boolean } | null } // notes: as notas da gravação (JSON), para o .mid; stems: faixas separadas (só no motor em C++), prontas quando chegar rec.stems
+  | { type: 'rec.stems'; ok: boolean; size: number; count: number } // o .zip das faixas separadas ficou pronto (o app salva direto do disco)
   | { type: 'mic.state'; on: boolean }
   | { type: 'mic.level'; value: number; t0: number }
   | { type: 'mic.done'; ok: boolean; seconds?: number } // ok=false: não captou som

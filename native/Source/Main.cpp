@@ -334,7 +334,7 @@ private:
         Base64::convertFromBase64 (*bytes, v.getProperty ("data", "").toString());
         Base64::convertFromBase64 (*icon, v.getProperty ("icon", "").toString()); // prévia do projeto .gstudio (1.7.10)
         const auto name = File::createLegalFileName (v.getProperty ("name", "G-STUDIO").toString());
-        const auto src = v.getProperty ("arquivo", "").toString() == "rec" && motor != nullptr ? motor->gravacao() : File(); // a gravação já está no disco
+        const auto arq = v.getProperty ("arquivo", "").toString(); const auto src = motor == nullptr ? File() : arq == "rec" ? motor->gravacao() : arq == "faixas" ? motor->faixasZip() : File(); // a gravação e as faixas separadas já estão no disco
 
        #if JUCE_IOS
         // o arquivo vai para uma pasta temporária com o nome certo e a janela de compartilhar oferece os destinos

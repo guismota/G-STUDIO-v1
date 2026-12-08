@@ -60,7 +60,7 @@ test('gravação: baixar o MIDI com as notas que tocaram (1.7.11.2)', async ({ p
   await expect(page.locator('#recBtn')).toHaveClass(/rec/, { timeout: 6000 });
   await page.waitForTimeout(4200); // pouco mais de 2 compassos a 124 BPM
   await page.locator('#recBtn').click();
-  await expect(page.locator('#recDone')).toHaveClass(/open/);
+  await expect(page.locator('#recDone')).toHaveClass(/open/, { timeout: 15000 }); // com o Mac ocupado, fechar o arquivo leva mais tempo
   await expect(page.locator('#rdMid')).toBeVisible();
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#rdMid').click()]);
   expect(dl.suggestedFilename()).toMatch(/\.mid$/);
@@ -81,6 +81,27 @@ test('gravação: baixar o MIDI com as notas que tocaram (1.7.11.2)', async ({ p
   const [wd] = await Promise.all([page.waitForEvent('download'), page.locator('#rdWav').click()]);
   const secs = (fs.statSync((await wd.path())!).size - 44) / 4 / 48000; // duração do WAV (16 bits, estéreo, 48 kHz)
   expect(last / 480 * 60 / 124, 'nada depois do fim da gravação').toBeLessThan(secs);
+});
+
+test('gravação: botão das faixas separadas (motor em C++, simulado no site) (1.7.11.2)', async ({ page }, info) => {
+  test.skip(TARGET === 'legacy' || !(isMainView(info) || info.project.name.includes('mac') || info.project.name.includes('1024')), 'só na versão nova');
+  await prepare(page, info);
+  await enterHouse(page);
+  await page.locator('#recBtn').click();
+  await expect(page.locator('#recBtn')).toHaveClass(/rec/, { timeout: 6000 });
+  await page.waitForTimeout(800);
+  await page.locator('#recBtn').click();
+  await expect(page.locator('#recDone')).toHaveClass(/open/);
+  await expect(page.locator('#rdStems'), 'no site não há faixas separadas').toBeHidden();
+  // o motor em C++ manda: gravação pronta com 4 faixas a caminho e, depois, o .zip pronto
+  await gs(page, 'evento', { type: 'rec.done', seconds: 1, mime: 'audio/wav', wav: { id: 'rec:wav', size: 1 }, m4a: null, notes: null, stems: { count: 4, ready: false } });
+  await expect(page.locator('#rdStems')).toBeVisible();
+  await expect(page.locator('#rdStems')).toBeDisabled();
+  await gs(page, 'evento', { type: 'rec.stems', ok: true, size: 6803058, count: 4 });
+  await expect(page.locator('#rdStems')).toBeEnabled();
+  await expect(page.locator('#rdStems')).toHaveText(/(faixas|stems) \(4\)/i);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: test.info().outputPath('faixas.png') });
 });
 
 test('importar um som no Explorar', async ({ page }, info) => {

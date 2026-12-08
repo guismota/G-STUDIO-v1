@@ -68,7 +68,10 @@ async function teste(){
   const c4={};let om=0;const offO2=engine.on('meters',e=>{om=Math.max(om,e.l,e.r)});
   const hits=[];const offH=engine.on('oneshot.hit',e=>hits.push(e.index));for(let i=0;i<8;i++){om=0;engine.send({type:'oneshot.fire',index:i,quantize:false,volume:.8});await espera(900);c4['oneShot'+i]=om>.01}c4.oneShotsAvisados=hits.length===8;
   const rs=[];let done=null;const offR1=engine.on('rec.state',e=>rs.push(e.count)),offR2=engine.on('rec.done',e=>{done=e});
-  engine.send({type:'clips.set',lanes:{kick:0,hat:0}});engine.send({type:'rec.start'});await espera(5200);engine.send({type:'rec.stop'});await espera(2500);engine.send({type:'transport.stop'});
+  let stz=null;const offR3=engine.on('rec.stems',e=>{stz=e});
+  engine.send({type:'clips.set',lanes:{kick:0,hat:0}});engine.send({type:'rec.start',names:{kick:'Kick',hat:'Hi-hat','#fx':'Efeitos','#os':'One Shots'}});await espera(5200);engine.send({type:'rec.stop'});await espera(2500);engine.send({type:'transport.stop'});
+  for(let i=0;i<40&&!stz;i++)await espera(250);offR3(); // faixas separadas (1.7.11.2): bumbo, chimbal e a sala da bateria (efeitos); os One Shots entram se o rabo do último tocado antes cair na gravação
+  c4.faixas=!!(done&&done.stems&&done.stems.count>=3&&stz&&stz.ok&&stz.count===done.stems.count&&stz.size>48000*8*3*stz.count);c4.faixasTamanho=stz?stz.size:0;
   const wav=engine.file('rec:wav');c4.contagem=rs.join(',');c4.gravou=!!(done&&done.wav&&wav&&wav.size>48000);c4.segundos=done&&+done.seconds.toFixed(2);
   // MIDI da gravação (1.7.11.2): as notas chegam por endereço (rec:notas); bumbo 36 e chimbal 42, dentro da gravação, bumbos nos tempos
   {const nb=done&&done.notes?engine.file(done.notes.id):null;let nj=null;try{nj=nb?JSON.parse(await nb.text()):null}catch(e){}

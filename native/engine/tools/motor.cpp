@@ -2,6 +2,7 @@
 //   motor gera   <house.json> <roteiros.json> <pasta smp> <saída> [A|B|C|D]   gera os WAVs dos roteiros
 //   motor mede   <a.wav> [...]                                             pico, volume percebido e faixas
 //   motor confere <house.json> <pasta smp>                                 relógio, variação, mudo, limites e custo
+//   motor faixas <gênero.json> <pasta smp> [saída]                         faixas separadas: soma x mistura e mistura igual
 //   motor monta  <saída.wav> <silêncio em s>[:volume LUFS] <a.wav> [...]   junta vários, com o volume equilibrado
 #include "../src/engine.h"
 #include <ctime>
@@ -108,6 +109,34 @@ int main(int c, char** v) try {
       if (!out.empty() && style == 0) { writeWav24(out + "/" + FK[f] + "-xpad.wav", a2); writeWav24(out + "/" + FK[f] + "-parado.wav", a0); writeWav24(out + "/" + FK[f] + "-repete.wav", a1); writeWav24(out + "/" + FK[f] + "-liga.wav", a3); }
     }
     return 0;
+  }
+  if (m == "faixas" && c >= 4) { // faixas separadas (X2): a soma das faixas tem que bater com a mistura; com elas ligadas, a mistura não muda
+    const Json J = Json::parse(slurp(v[2])); float limG = 1; const std::string out = c > 4 ? v[4] : ""; if (!out.empty()) std::filesystem::create_directories(out);
+    std::vector<float> buf(size_t(Engine::NST) * 2 * Engine::MAXB);
+    auto caso = [&](const char* nome, float master, bool sends, bool stems, std::vector<Audio>* st) {
+      auto E = std::make_unique<Engine>(); Engine& e = *E; e.load(J); loadSmp(e, v[3]); // um motor novo por rodada: o mesmo começo
+      e.fx.st = {}; e.prepare(kit(e.kitId), 48000); e.bpm = 124; e.push({ Cmd::Master, 0, 0, master });
+      const char* so = std::getenv("GS_SO"); if (std::getenv("GS_SEMBUS")) e.opt.bus = false; if (std::getenv("GS_SEMVAR")) e.opt.human = false;
+      for (int l = 0; l < NLANES; ++l) if (!so || laneName(l) == std::string(so)) e.push({ Cmd::SetClip, l, l == FX ? 1 : 0 });
+      if (sends) { auto fxs = [&](int f, uint32_t mask) { e.push({ Cmd::Fx, f, P_MIX, .5f }); e.push({ Cmd::Fx, f, FF_MASK, float(mask) }); e.push({ Cmd::Fx, f, FF_ACT, 1 }); }; fxs(0, (1u << CLAP) | (1u << CHORD) | (1u << PAD)); fxs(1, (1u << LEAD) | (1u << HAT)); }
+      e.push({ Cmd::Play }); e.stemBuf = stems ? buf.data() : nullptr;
+      const size_t n = size_t(8 * 240 / 124. * 48000); Audio a; a.L.resize(n); a.R.resize(n); if (st) st->assign(Engine::NST, Audio());
+      for (size_t i = 0; i < n; i += 512) { const int k = int(std::min<size_t>(512, n - i)); if (i == 48000 * 3) e.push({ Cmd::Shot, 3, 0 }); e.process(&a.L[i], &a.R[i], k);
+        if (st) for (int q = 0; q < Engine::NST; ++q) { auto& A = (*st)[size_t(q)]; if (A.L.empty()) { A.L.assign(n, 0); A.R.assign(n, 0); } if (!e.stemOn[size_t(q)]) continue; const float* sl = &buf[size_t(q) * 2 * Engine::MAXB]; for (int j = 0; j < k; ++j) { A.L[i + size_t(j)] = sl[j]; A.R[i + size_t(j)] = sl[Engine::MAXB + j]; } } }
+      e.stemBuf = nullptr; limG = e.limiterGain(); (void) nome; return a; };
+    int bad = 0;
+    for (auto [nome, master, sends] : std::vector<std::tuple<const char*, float, bool>> { { "normal", .8f, false }, { "reverb e delay", .8f, true }, { "limitador forte", 2.5f, true } }) {
+      Audio semF = caso(nome, master, sends, false, nullptr); std::vector<Audio> st; Audio a = caso(nome, master, sends, true, &st);
+      bool igual = semF.L == a.L && semF.R == a.R; const size_t W = 0, n = a.size(); /* as faixas já saem com o atraso do limitador */ double s = 0, d = 0; int usadas = 0; float pk = 0;
+      for (auto& x : st) { float m = 0; for (float y : x.L) m = std::max(m, std::fabs(y)); if (m > 1e-6f) usadas++; pk = std::max(pk, m); }
+      for (size_t i = 48000; i + W < n; ++i) { double sl = 0, sr = 0; for (auto& x : st) { sl += x.L[i]; sr += x.R[i]; } const double ol = a.L[i + W], orr = a.R[i + W]; s += ol * ol + orr * orr; d += (ol - sl) * (ol - sl) + (orr - sr) * (orr - sr); }
+      const double dif = 10 * std::log10((d + 1e-30) / (s + 1e-30));
+      if (std::getenv("GS_DEPURA")) { int best = 0; double bd = 1e30; std::vector<double> S(n); for (size_t i = 0; i < n; ++i) { double x = 0; for (auto& y : st) x += y.L[i]; S[i] = x; } for (int w = 0; w < 400; ++w) { double dd = 0; for (size_t i = 48000; i + 400 < n; ++i) dd += (a.L[i + size_t(w)] - S[i]) * (a.L[i + size_t(w)] - S[i]); if (dd < bd) { bd = dd; best = w; } } double sx = 0, sy = 0; for (size_t i = 48000; i + 400 < n; ++i) { sx += S[i] * a.L[i + size_t(best)]; sy += S[i] * S[i]; } printf("  melhor atraso %d, escala %.3f, dif nele %.1f dB\n", best, sx / sy, 10 * std::log10(bd / (s / 2))); } const bool ok = igual && dif < -20; // a sobra é a distorção da saturação da bateria, que nenhuma faixa sozinha tem
+      printf("%s  %-16s mistura igual com as faixas ligadas: %s; %d faixas com som; soma das faixas x mistura: %6.1f dB; maior pico de faixa %.2f; limitador %.1f dB\n", ok ? "ok   " : "FALHA", nome, igual ? "sim" : "NÃO", usadas, dif, pk, 20 * std::log10(limG));
+      bad += !ok;
+      if (!out.empty() && sends && master < 1) { writeWav24(out + "/mistura.wav", a); for (int q = 0; q < Engine::NST; ++q) { float m = 0; for (float y : st[size_t(q)].L) m = std::max(m, std::fabs(y)); if (m > 1e-6f) writeWav24(out + "/" + (q == Engine::ST_FX ? std::string("efeitos") : q == Engine::ST_OS ? std::string("oneshots") : std::string(laneName(q))) + ".wav", st[size_t(q)]); } }
+    }
+    puts(bad ? "faixas: com falhas" : "faixas: tudo certo"); return bad ? 1 : 0;
   }
   if (m == "oneshots" && c >= 5) { // os 8 One Shots no motor novo, um WAV cada (volume 1)
     Engine e; e.load(Json::parse(slurp(v[2]))); loadSmp(e, v[3]); std::filesystem::create_directories(v[4]);

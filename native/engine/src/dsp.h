@@ -65,6 +65,7 @@ struct Glue {
 // limitador final com antecipação: nunca deixa passar do teto
 struct Limiter {
   static constexpr int W = 96; // 2 ms a 48 kHz
+  float last = 1; // o ganho do último instante (faixas separadas)
   float ceil = .97f, rel = 0, hold = 1; std::array<float, W> dl {}, dr {}, req {}, box {}; int p = 0; double sum = W; float minGain = 1;
   void init(float sr, float c) { ceil = c; rel = 1 - std::exp(-1 / (.09f * sr)); req.fill(1); box.fill(1); sum = W; hold = 1; p = 0; dl.fill(0); dr.fill(0); }
   void run(float& l, float& r) {
@@ -72,7 +73,7 @@ struct Limiter {
     float m = 1; for (float x : req) m = std::min(m, x);
     hold = m < hold ? m : hold + (m - hold) * rel;
     sum += double(hold) - double(box[size_t(p)]); box[size_t(p)] = hold;
-    float G = float(sum / W); minGain = std::min(minGain, G);
+    float G = float(sum / W); minGain = std::min(minGain, G); last = G;
     float ol = dl[size_t(p)], or_ = dr[size_t(p)]; dl[size_t(p)] = l; dr[size_t(p)] = r; if (++p >= W) p = 0;
     l = clampf(ol * G, -ceil, ceil); r = clampf(or_ * G, -ceil, ceil);
   }

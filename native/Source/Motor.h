@@ -39,7 +39,7 @@ public:
        #if JUCE_MAC
         if (escutando) AudioObjectRemovePropertyListener (kAudioObjectSystemObject, &saidaPadrao, saidaMudou, this);
        #endif
-        stopTimer(); dm.removeAudioCallback (this); dm.closeAudioDevice(); recW = nullptr; recWriter.reset(); recThread.stopThread (2000); } // os loops montados (owned) somem depois do áudio parar
+        stopTimer(); dm.removeAudioCallback (this); dm.closeAudioDevice(); recW = nullptr; recWriter.reset(); fxOn = false; eng.stemBuf = nullptr; faixas.clear(); zipJob.stopThread (20000); recThread.stopThread (2000); } // os loops montados (owned) somem depois do áudio parar
 
     static double wallMs() { return (double) std::chrono::duration_cast<std::chrono::microseconds> (std::chrono::system_clock::now().time_since_epoch()).count() * .001; }
 
@@ -83,7 +83,7 @@ public:
         else if (t.startsWith ("remix.")) remix (t.fromFirstOccurrenceOf ("remix.", false, false), c);
         else if (t == "oneshot.fire") { const int i = c.getProperty ("index", 0); const bool q = c.getProperty ("quantize", false); put ({ C::ShotVol, 0, 0, (float) (double) c.getProperty ("volume", .8) }); put ({ C::Shot, i, q ? 1 : 0 }); auto* o = obj ("oneshot.hit"); o->setProperty ("index", i); o->setProperty ("inMs", q && eng.snap.playing ? std::max (0., (double) (eng.snap.next - eng.snap.now) / sr * 1000) : 0.); send1 (o); }
         else if (t == "oneshot.volume") put ({ C::ShotVol, 0, 0, val });
-        else if (t == "rec.start") recCountIn(); else if (t == "rec.stop") recStop (false); else if (t == "rec.cancel") recStop (true); else if (t == "rec.discard") recFile.deleteFile();
+        else if (t == "rec.start") recCountIn (c.getProperty ("names", {})); else if (t == "rec.stop") recStop (false); else if (t == "rec.cancel") recStop (true); else if (t == "rec.discard") { recFile.deleteFile(); faixasLimpar(); }
         else if (t == "sample.load") { const auto id = c.getProperty ("id", "").toString(); auto* a = buffer (id); auto* o = obj ("sample.loaded"); o->setProperty ("token", c.getProperty ("token", "")); o->setProperty ("id", id); o->setProperty ("ok", a != nullptr); o->setProperty ("duration", a ? (double) a->size() / a->sr : 0.); send1 (o); }
         else if (t == "sample.forget") { const auto id = c.getProperty ("id", "").toString(); if (! (audBuf != nullptr && samples.count (id) && samples[id].get() == audBuf) && ! usado (id)) keep (id, nullptr); }
         else if (t == "sample.audition") audition (buffer (c.getProperty ("id", "").toString()), c.getProperty ("kind", "").toString() == "loop", c.getProperty ("token", "").toString());
@@ -219,7 +219,7 @@ private:
     void notasLer() { gs::Engine::NoteLog x; while (eng.readNote (x)) if (recOn && x.slot >= 0 && x.slot < gs::MAXL && keyOf[(size_t) x.slot].isNotEmpty()) notas.push_back ({ x.at, keyOf[(size_t) x.slot], x.dur, x.note, x.vel }); }
     std::atomic<int64_t> recFrom { 0 }, recLen { 0 }; juce::File recFile = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("gstudio-gravacao.wav"); int recCount = 0; int64_t recBeat = 0; bool recOn = false;
     void recState (bool on, int count, double startInMs) { auto* o = obj ("rec.state"); o->setProperty ("on", on); o->setProperty ("count", count); o->setProperty ("t0In", startInMs); send1 (o); }
-    void recCountIn()
+    void recCountIn (const juce::var& nomes)
     {
         if (recOn || recCount) return; const int64_t now = eng.snap.now.load(), beat = (int64_t) (60 / bpmNow * sr); int64_t t0 = now + (int64_t) (.12 * sr);
         if (eng.snap.playing) { const int64_t b0 = now - (int64_t) eng.snap.pos.load(); t0 = b0 + ((now + (int64_t) (.06 * sr) - b0 + beat - 1) / beat) * beat; }
@@ -227,6 +227,7 @@ private:
         recFile.deleteFile(); juce::WavAudioFormat wav; std::unique_ptr<juce::OutputStream> os (recFile.createOutputStream());
         if (auto* w = os ? wav.createWriterFor (os, juce::AudioFormatWriterOptions{}.withSampleRate (sr).withNumChannels (2).withBitsPerSample (16)).release() : nullptr)
         { recThread.startThread(); recWriter = std::make_unique<juce::AudioFormatWriter::ThreadedWriter> (w, recThread, 1 << 17); recLen = 0; recFrom = start; recW = recWriter.get(); }
+        if (recW.load() != nullptr) faixasComecar (nomes);
         if (! eng.snap.playing) put ({ gs::Cmd::Play, 0, 0, 0, 0, nullptr, start }); // o relógio já entra no tempo certo depois dos 3 cliques
         { gs::Engine::NoteLog x; while (eng.readNote (x)) {} } notas.clear(); recBpm = bpmNow; eng.logOn = true;
         recOn = true; recCount = 3; recBeat = t0; recState (true, 3, (double) (start - now) / sr * 1000); notice ("rec.countIn");
@@ -240,8 +241,8 @@ private:
     }
     void recStop (bool cancel)
     {
-        if (! recOn) return; recW = nullptr; juce::Thread::sleep (30); recWriter.reset(); eng.logOn = false; notasLer(); recOn = false; const bool counting = recCount > 0; recCount = 0;
-        if (cancel || counting) { notas.clear(); recFile.deleteFile(); recState (false, 0, 0); notice ("rec.cancelled"); return; }
+        if (! recOn) return; recW = nullptr; fxOn = false; juce::Thread::sleep (30); recWriter.reset(); eng.stemBuf = nullptr; eng.logOn = false; notasLer(); recOn = false; const bool counting = recCount > 0; recCount = 0;
+        if (cancel || counting) { notas.clear(); faixasLimpar(); recFile.deleteFile(); recState (false, 0, 0); notice ("rec.cancelled"); return; }
         recState (false, 0, 0); juce::MemoryBlock mb; recFile.loadFileAsData (mb); const double secs = (double) recLen.load() / sr;
         auto* f = obj ("motor.arquivo"); f->setProperty ("id", "rec:wav"); f->setProperty ("mime", "audio/wav"); const auto tam = (juce::int64) mb.getSize(); if (tam > 44) f->setProperty ("url", entrega (std::move (mb), "audio/wav")); else f->setProperty ("data", juce::String()); send1 (f);
         // as notas que caíram dentro da gravação, em ms desde o começo; a tela monta o .mid (src/shared/midi.js)
@@ -249,7 +250,43 @@ private:
         for (const auto& x : notas) { if (x.at < recFrom || x.at >= fim) continue; js << (nn++ ? "," : "") << "[" << juce::JSON::toString (x.key) << "," << juce::String ((double) (x.at - recFrom) / sr * 1000, 2) << "," << juce::String (x.dur / sr * 1000, 2) << "," << juce::roundToInt (x.note) << "," << juce::jlimit (1, 127, juce::roundToInt (x.vel * 100)) << "]"; }
         js << "]}"; notas.clear(); notas.shrink_to_fit();
         if (nn) { auto* m = obj ("motor.arquivo"); m->setProperty ("id", "rec:notas"); m->setProperty ("mime", "application/json"); m->setProperty ("url", entrega (juce::MemoryBlock (js.toRawUTF8(), js.getNumBytesAsUTF8()), "application/json")); send1 (m); }
-        auto* o = obj ("rec.done"); o->setProperty ("seconds", secs); o->setProperty ("mime", "audio/wav"); if (tam > 44) { auto* w = new juce::DynamicObject(); w->setProperty ("id", "rec:wav"); w->setProperty ("size", tam); o->setProperty ("wav", juce::var (w)); } else o->setProperty ("wav", juce::var()); o->setProperty ("m4a", juce::var()); if (nn) { auto* q = new juce::DynamicObject(); q->setProperty ("id", "rec:notas"); q->setProperty ("count", nn); o->setProperty ("notes", juce::var (q)); } else o->setProperty ("notes", juce::var()); send1 (o);
+        auto* o = obj ("rec.done"); o->setProperty ("seconds", secs); o->setProperty ("mime", "audio/wav"); if (tam > 44) { auto* w = new juce::DynamicObject(); w->setProperty ("id", "rec:wav"); w->setProperty ("size", tam); o->setProperty ("wav", juce::var (w)); } else o->setProperty ("wav", juce::var()); o->setProperty ("m4a", juce::var()); { const int nf = faixasFechar(); if (nf > 0) { auto* q = new juce::DynamicObject(); q->setProperty ("count", nf); q->setProperty ("ready", false); o->setProperty ("stems", juce::var (q)); } } if (nn) { auto* q = new juce::DynamicObject(); q->setProperty ("id", "rec:notas"); q->setProperty ("count", nn); o->setProperty ("notes", juce::var (q)); } else o->setProperty ("notes", juce::var()); send1 (o);
+    }
+    // ---- faixas separadas (1.7.11.2, X2): enquanto grava, o motor entrega cada linha da tela, os efeitos e os One Shots
+    // (engine.h, stemBuf) e cada um vai para um WAV de 32 bits (ponto flutuante: nunca clipa) numa pasta temporária. No fim, as
+    // faixas em silêncio saem e as outras entram num .zip (sem compactar), montado por outra linha; a tela é avisada (rec.stems)
+    struct Faixa { int q = 0; juce::String nome; juce::File f; std::unique_ptr<juce::AudioFormatWriter::ThreadedWriter> w; float pk = 0; };
+    std::vector<Faixa> faixas; std::vector<float> stBuf, zeros; std::atomic<bool> fxOn { false }; std::atomic<int> fxPerdidas { 0 }, zipFim { 0 }; int64_t fxLen = 0, fxMax = 0; int zipN = 0;
+    juce::File faixasDir() const { return juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("gstudio-faixas"); }
+    struct ZipJob : juce::Thread { ZipJob() : juce::Thread ("faixas-zip") {} std::vector<std::pair<juce::File, juce::String>> itens; juce::File out; std::atomic<int>* fim = nullptr;
+        void run() override { out.deleteFile(); juce::ZipFile::Builder z; for (auto& [f, nome] : itens) z.addFile (f, 0, nome); bool ok = false; { std::unique_ptr<juce::FileOutputStream> os (out.createOutputStream()); ok = os != nullptr && z.writeToStream (*os, nullptr); if (os) os->flush(); } if (! ok) out.deleteFile(); *fim = ok ? 1 : 2; } } zipJob;
+public:
+    juce::File faixasZip() const { return juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("gstudio-faixas.zip"); } // salvar copia daqui
+private:
+    void faixasLimpar() { fxOn = false; eng.stemBuf = nullptr; juce::Thread::sleep (20); faixas.clear(); zipJob.stopThread (20000); zipFim = 0; faixasDir().deleteRecursively(); faixasZip().deleteFile(); }
+    void faixasComecar (const juce::var& nomes)
+    {
+        faixasLimpar(); const auto dir = faixasDir(); if (! dir.createDirectory()) return;
+        stBuf.assign ((size_t) gs::Engine::NST * 2 * gs::Engine::MAXB, 0.f); zeros.assign ((size_t) gs::Engine::MAXB, 0.f); fxPerdidas = 0; fxLen = 0;
+        std::vector<std::pair<int, juce::String>> lista; // as linhas da tela, na ordem da tela; depois os efeitos e os One Shots
+        for (int i = 0; i < gs::MAXL; ++i) { const auto u = (size_t) i; if (keyOf[u].isNotEmpty() && ! keyOf[u].startsWith ("pv:") && mx[u].view) lista.push_back ({ i, nomes.getProperty (keyOf[u], keyOf[u]).toString() }); }
+        if (const auto* ord = nomes.getProperty ("#ordem", {}).getArray()) { std::vector<std::pair<int, juce::String>> o2; for (auto& k : *ord) for (auto& x : lista) if (keyOf[(size_t) x.first] == k.toString()) o2.push_back (x); for (auto& x : lista) if (std::find (o2.begin(), o2.end(), x) == o2.end()) o2.push_back (x); lista = o2; }
+        lista.push_back ({ gs::Engine::ST_FX, nomes.getProperty ("#fx", "Efeitos").toString() }); lista.push_back ({ gs::Engine::ST_OS, nomes.getProperty ("#os", "One Shots").toString() });
+        juce::WavAudioFormat wav; int n = 0;
+        for (auto& [q, nome] : lista) {
+            Faixa F; F.q = q; F.nome = juce::File::createLegalFileName (nome); F.f = dir.getChildFile (juce::String (++n).paddedLeft ('0', 2) + " " + juce::File::createLegalFileName (nome) + ".wav"); std::unique_ptr<juce::OutputStream> os (F.f.createOutputStream()); if (! os) continue;
+            auto* w = wav.createWriterFor (os, juce::AudioFormatWriterOptions{}.withSampleRate (sr).withNumChannels (2).withBitsPerSample (32).withSampleFormat (juce::AudioFormatWriterOptions::SampleFormat::floatingPoint)).release(); if (! w) continue;
+            F.w = std::make_unique<juce::AudioFormatWriter::ThreadedWriter> (w, recThread, 1 << 15); faixas.push_back (std::move (F)); }
+        // o .zip não passa de 3,5 GB (o formato simples tem limite de 4 GB): com 16 faixas, uns 9 minutos; a gravação inteira continua até 20
+        fxMax = faixas.empty() ? 0 : (int64_t) (3.5e9 / ((double) faixas.size() * 8)); if (faixas.empty()) return;
+        eng.stemBuf = stBuf.data(); fxOn = true;
+    }
+    int faixasFechar() // depois de parar: fecha os arquivos, tira as faixas em silêncio e monta o .zip em outra linha
+    {
+        fxOn = false; eng.stemBuf = nullptr; for (auto& F : faixas) F.w.reset(); std::vector<std::pair<juce::File, juce::String>> itens; const auto pasta = juce::File::createLegalFileName (juce::String ("G-STUDIO faixas"));
+        for (auto& F : faixas) { if (F.pk > 1e-5f) itens.push_back ({ F.f, pasta + "/" + juce::String ((int) itens.size() + 1).paddedLeft ('0', 2) + " " + F.nome + ".wav" }); else F.f.deleteFile(); } // numeradas de novo: só as que entram faixas.clear(); stBuf = {}; zeros = {};
+        zipN = (int) itens.size(); if (itens.empty()) { faixasDir().deleteRecursively(); return 0; }
+        zipJob.itens = itens; zipJob.out = faixasZip(); zipJob.fim = &zipFim; zipFim = 0; zipJob.startThread(); return zipN;
     }
     // ---- sons do usuário: o arquivo chega das telas (gsEngineFile) e é aberto aqui; os do app já estão no motor ----
     std::map<juce::String, std::unique_ptr<gs::Audio>> samples;
@@ -509,6 +546,9 @@ private:
         const double t0 = wallMs(); const int64_t s0 = eng.now; eng.process (l.data(), r.data(), n);
         // gravação da saída: do 1º tempo depois da contagem em diante (o arquivo é escrito por outra linha, sem esperar)
         if (auto* w = recW.load()) { const int64_t a = std::max<int64_t> (s0, recFrom), b = s0 + n; if (b > a) { const float* chs[2] = { l.data() + (a - s0), r.data() + (a - s0) }; w->write (chs, (int) (b - a)); recLen += b - a; } }
+        // faixas separadas: cada linha da tela, os efeitos e os One Shots, do mesmo ponto da gravação (o arquivo é escrito por outra linha)
+        if (fxOn.load (std::memory_order_acquire)) { const int64_t a = std::max<int64_t> (s0, recFrom), b = s0 + n; if (b > a && fxLen < fxMax) { const int o = (int) (a - s0), k = (int) (b - a); fxLen += k;
+            for (auto& F : faixas) { const float* chs[2] = { zeros.data(), zeros.data() }; if (eng.stemOn[(size_t) F.q]) { const float* x = stBuf.data() + (size_t) F.q * 2 * gs::Engine::MAXB; chs[0] = x + o; chs[1] = x + gs::Engine::MAXB + o; float pk = F.pk; for (int i = 0; i < k; ++i) pk = std::max (pk, std::max (std::fabs (chs[0][i]), std::fabs (chs[1][i]))); F.pk = pk; } if (! F.w->write (chs, k)) fxPerdidas++; } } }
         // microfone: só o primeiro canal de entrada, numa memória separada antes
         if (micOn.load() && nin > 0 && in[0] != nullptr) { float pk = micPk.load() * .85f; for (int i = 0; i < n && micLen < (int64_t) mic.size(); ++i) { const float x = in[0][i]; mic[(size_t) micLen++] = x; pk = std::max (pk, std::fabs (x)); } micPk = pk; }
         { int w = spW.load (std::memory_order_relaxed); for (int i = 0; i < n; ++i) { spBuf[(size_t) w] = .5f * (l[(size_t) i] + r[(size_t) i]); w = (w + 1) & (SPN - 1); } spW.store (w, std::memory_order_release); } // para o espectro
@@ -522,6 +562,7 @@ private:
     void timerCallback() override
     {
         if (trocouSaida.exchange (false) || (dm.getCurrentAudioDevice() == nullptr && ++semPlaca % 120 == 0)) seguirSaida(); // sem placa: tenta de novo a cada 2 s
+        if (const int z = zipFim.exchange (0)) { auto* o = obj ("rec.stems"); o->setProperty ("ok", z == 1); o->setProperty ("size", (juce::int64) faixasZip().getSize()); o->setProperty ("count", zipN); send1 (o); }
         freeOld(); { const double t = wallMs(); grave.erase (std::remove_if (grave.begin(), grave.end(), [t] (const auto& g) { return t - g.first > 3000; }), grave.end()); } tailsTick(); recTick(); micTick(); audTick(); pvTick();
         if (fundo) return; // no fundo, a página não recebe nada (ela está dormindo)
         auto& s = eng.snap; juce::Array<juce::var> ev; const bool pl = s.playing && ! this->pv.on; // a prévia da tela inicial não mexe na sessão

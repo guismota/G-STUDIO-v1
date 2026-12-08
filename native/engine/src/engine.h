@@ -100,7 +100,17 @@ public:
   uint32_t cmdRoom() const { return (cr.load(std::memory_order_acquire) + CN - cw.load(std::memory_order_relaxed) - 1) % CN; } // lugares livres na fila de comandos (as telas esperam quando enche)
   bool audible(int l) const { const auto& x = lane[size_t(l)]; bool any = false; for (auto& y : lane) any |= y.solo; return !x.mute && (!any || x.solo); }
   struct { float l = 0, r = 0; } meter;
-  void process(float* L, float* R, int n) { while (n > 0) { int m = std::min(n, 256); block(L, R, m); L += m; R += m; n -= m; } }
+  void process(float* L, float* R, int n) { stemOn.fill(0); stS = n <= MAXB ? stemBuf.load(std::memory_order_acquire) : nullptr; if (stS && !stWas) { for (auto& f : stDc) { f.like(dcL); f.reset(); } stRing.fill(0); stPre.fill(0); } stWas = stS != nullptr; if (stS) stN = n; stBase = 0; while (n > 0) { int m = std::min(n, 256); block(L, R, m); L += m; R += m; n -= m; stBase += m; } }
+  // faixas separadas (1.7.11.2, X2): com stemBuf ligado (memória de quem grava: NST x 2 x MAXB), cada linha sai também sozinha,
+  // já com os ganhos da mesa (Pump, ônibus da bateria e dos sintetizadores, volume da saída e limitador). A faixa ST_FX leva a
+  // sala, o hall, o reverb, o delay e o echo; a ST_OS, os One Shots. Efeitos na música toda, Remix FX, audição e metrônomo ficam
+  // só na mistura. stemOn diz quais faixas receberam algo no último process(); as outras ficaram em silêncio.
+  static constexpr int NST = MAXL + 2, ST_FX = MAXL, ST_OS = MAXL + 1;
+  std::atomic<float*> stemBuf { nullptr }; std::array<uint8_t, NST> stemOn {};
+  float* stS = nullptr; int stN = 0, stBase = 0, stOff = 0;
+  float* stem(int q, int c) { float* b = stS + (size_t(q) * 2 + size_t(c)) * MAXB; if (!stemOn[size_t(q)]) { stemOn[size_t(q)] = 1; float* o = stS + size_t(q) * 2 * MAXB; std::fill(o, o + stN, 0.f); std::fill(o + MAXB, o + MAXB + stN, 0.f); } return b + stOff; }
+  float satX = 0, satY = 0, pxL = 0, pxR = 0, pRL = 0, pRR = 0; std::array<float, size_t(MAXL) * 2> stPre {}; bool stWas = false; std::array<Svf, size_t(NST) * 2> stDc {}; std::array<float, size_t(NST) * 2 * Limiter::W> stRing {}; // e o mesmo atraso do limitador (2 ms): as faixas saem alinhadas com a mistura, amostra por amostra // o mesmo corte de graves da saída (22 Hz), um por faixa e lado: sem ele a fase do bumbo e do baixo não bate com a mistura
+  struct StemP { float* l; float* r; int bus, q; }; std::array<StemP, MAXL> stList {}; int nst = 0;
   // retrato para as telas: escrito pelo áudio no fim de cada bloco e lido por quem desenha, sem trava
   struct Snap { std::atomic<bool> playing { false }; std::atomic<int> step { 0 }, bar { 0 }; std::array<std::atomic<int>, MAXL> active {}, queued {}; std::array<std::atomic<float>, MAXL> peak {}; std::atomic<float> l { 0 }, r { 0 }; std::atomic<double> pos { 0 }, sd { 0 }; std::atomic<int64_t> now { 0 }, next { 0 }, shotAt { 0 }; std::atomic<int> audEnded { 0 }; } snap; // pos: amostras desde o 1º tempo depois da contagem
   float limiterGain() const { return lim.minGain; }
@@ -283,17 +293,19 @@ private:
   void block(float* L, float* R, int n) {
     commands(); syn.bpm = float(bpm); while (playing && next < double(now + n) + AHEAD * sr) sequence();
     int i = 0; while (i < n) { int e = 0; while (e < qn && q[size_t(e)].at <= now) { if (q[size_t(e)].tone) { syn.trigger(q[size_t(e)].t); } else fire(q[size_t(e)].h); ++e; } if (e) { for (int z = e; z < qn; ++z) q[size_t(z - e)] = q[size_t(z)]; qn -= e; }
-      int m = n - i; if (qn) m = int(std::min<int64_t>(m, std::max<int64_t>(1, q[0].at - now))); segment(L + i, R + i, m); i += m; now += m; }
+      int m = n - i; if (qn) m = int(std::min<int64_t>(m, std::max<int64_t>(1, q[0].at - now))); stOff = stBase + i; segment(L + i, R + i, m); i += m; now += m; }
     publish(L, R, n);
   }
   void segment(float* L, float* R, int n) {
     fx.bpm = rx.bpm = float(bpm); fx.update(n); fx.clearSends(n); const bool fxS = fx.anySend();
     float dl[256], dr[256], kl[256], kr[256], sn[256]; for (int i = 0; i < n; ++i) dl[i] = dr[i] = kl[i] = kr[i] = sn[i] = 0;
+    nst = 0; auto stAdd = [&](int q, int bus) -> StemP* { if (!stS) return nullptr; stList[size_t(nst)] = { stem(q, 0), stem(q, 1), bus, q }; return &stList[size_t(nst++)]; }; // bus: 0 bumbo, 1 bateria, 2 sintetizador, 3 som
     for (int q = 0; q < MAXL; ++q) { // bateria: as linhas do gênero e depois as criadas pelas telas (l = tipo, q = linha)
       const int l = typeOf(q); if (l < 0 || l >= NDRUM) continue;
       auto& s = lane[size_t(q)]; for (int i = 0; i < n; ++i) bl[i] = br[i] = 0; drums.render(q, bl, br, n);
       const Snd* X = snd[size_t(q)]; const bool fxI = fx.laneInserts(q); float* ol = l == KICK ? kl : dl; float* or_ = l == KICK ? kr : dr; float sd = opt.bus ? (X ? X->kit->k : k).mix.send[size_t(l)] : 0, tr = X ? X->g[size_t(l)] : trim[size_t(l)], pk = 0;
-      for (int i = 0; i < n; ++i) { float g = s.g.next() * tr, a = bl[i] * g, b = br[i] * g; if (fxI) fx.insert(q, a, b); if (fxS) fx.send(q, i, a, b); ol[i] += a; or_[i] += b; sn[i] += (a + b) * .5f * sd; pk = std::max(pk, std::max(std::fabs(a), std::fabs(b))); } s.peak = pk;
+      StemP* sp = stAdd(q, l == KICK ? 0 : 1);
+      for (int i = 0; i < n; ++i) { float g = s.g.next() * tr, a = bl[i] * g, b = br[i] * g; if (fxI) fx.insert(q, a, b); if (fxS) fx.send(q, i, a, b); ol[i] += a; or_[i] += b; sn[i] += (a + b) * .5f * sd; pk = std::max(pk, std::max(std::fabs(a), std::fabs(b))); if (sp) { sp->l[i] = a; sp->r[i] = b; } } s.peak = pk;
     }
     // sintetizadores: conjunto (chorus) nos acordes, pads e arpejo; eco nos acordes e na voz; sala grande
     float ml[256], mr[256], hs[256]; for (int i = 0; i < n; ++i) ml[i] = mr[i] = hs[i] = 0; syn.tick(n);
@@ -303,7 +315,8 @@ private:
       int z = l - NDRUM; auto& s = lane[size_t(q)]; const float stl = snd[size_t(q)] ? snd[size_t(q)]->g[size_t(l)] : strim[size_t(l)]; float xl[256], xr[256]; for (int i = 0; i < n; ++i) bl[i] = br[i] = xl[i] = xr[i] = 0; syn.render(q, bl, br, xl, xr, n);
       const bool fxI = fx.laneInserts(q); int c = l == CHORD ? 0 : l == PAD ? 1 : l == ARP ? 2 : -1, e = l == CHORD ? 0 : l == LEAD ? 1 : l == ARP ? 2 : -1; float pk = 0;
       XFx* xf = q >= NLANES ? xfx[size_t(q)].get() : nullptr; Chorus* chp = c < 0 ? nullptr : q < NLANES ? &cho[size_t(c)] : xf ? &xf->cho : nullptr; Echo* ecp = e < 0 ? nullptr : q < NLANES ? &ech[size_t(e)] : xf && !xf->ech.l.empty() ? &xf->ech : nullptr;
-      for (int i = 0; i < n; ++i) { if (chp) chp->run(bl[i], br[i], sr, CH[z]); float ex = 0, ey = 0; if (ecp) ecp->run(xl[i], xr[i], ex, ey, et); float g = s.g.next() * stl, a = (bl[i] + ex) * g, b = (br[i] + ey) * g; if (fxI) fx.insert(q, a, b); if (fxS) fx.send(q, i, a, b); ml[i] += a; mr[i] += b; if (opt.bus) hs[i] += (a + b) * .5f * HALL[z]; pk = std::max(pk, std::max(std::fabs(a), std::fabs(b))); } s.peak = pk;
+      StemP* sp = stAdd(q, 2);
+      for (int i = 0; i < n; ++i) { if (chp) chp->run(bl[i], br[i], sr, CH[z]); float ex = 0, ey = 0; if (ecp) ecp->run(xl[i], xr[i], ex, ey, et); float g = s.g.next() * stl, a = (bl[i] + ex) * g, b = (br[i] + ey) * g; if (fxI) fx.insert(q, a, b); if (fxS) fx.send(q, i, a, b); ml[i] += a; mr[i] += b; if (opt.bus) hs[i] += (a + b) * .5f * HALL[z]; pk = std::max(pk, std::max(std::fabs(a), std::fabs(b))); if (sp) { sp->l[i] = a; sp->r[i] = b; } } s.peak = pk;
     }
     // linhas de som e de loop gravado (Criar novo): direto na mesa, como no motor antigo
     float pl[256], pr[256]; bool anyS = false;
@@ -313,23 +326,34 @@ private:
       auto& s = lane[size_t(q)]; auto& L = smpl[size_t(q)]; for (int i = 0; i < n; ++i) bl[i] = br[i] = 0; const double lr = bpm / L.lbpm;
       if (L.mrem > 0 && L.a) L.mrem -= lr * L.a->sr / sr * n; for (auto& v : L.v) if (v.a) smpRun(v, lr, n);
       const bool fxI = fx.laneInserts(q); float pk = 0;
-      for (int i = 0; i < n; ++i) { float g = s.g.next(), a = bl[i] * g, b = br[i] * g; if (fxI) fx.insert(q, a, b); if (fxS) fx.send(q, i, a, b); pl[i] += a; pr[i] += b; pk = std::max(pk, std::max(std::fabs(a), std::fabs(b))); } s.peak = pk;
+      StemP* sp = stAdd(q, 3);
+      for (int i = 0; i < n; ++i) { float g = s.g.next(), a = bl[i] * g, b = br[i] * g; if (fxI) fx.insert(q, a, b); if (fxS) fx.send(q, i, a, b); pl[i] += a; pr[i] += b; pk = std::max(pk, std::max(std::fabs(a), std::fabs(b))); if (sp) { sp->l[i] = a; sp->r[i] = b; } } s.peak = pk;
     }
     // One Shots: direto na mesa, depois do Pump
     float ol[256], orr[256], xa[256], xb[256]; for (int i = 0; i < n; ++i) ol[i] = orr[i] = xa[i] = xb[i] = 0; syn.render(MAXL, ol, orr, xa, xb, n); const float og = osVol * 1.2f * db(-3);
     const float drv = k.mix.drive, inv = 1 / drv;
+    float* fxL = stS ? stem(ST_FX, 0) : nullptr; float* fxR = stS ? stem(ST_FX, 1) : nullptr; float* osL = stS ? stem(ST_OS, 0) : nullptr; float* osR = stS ? stem(ST_OS, 1) : nullptr;
     for (int i = 0; i < n; ++i) {
       float tgt = now + i < duckUntil ? dt : 1; dk += (tgt - dk) * (now + i < duckUntil ? dkk : relK);
       float l = kl[i] + dl[i] * dk, r = kr[i] + dr[i] * dk;
-      if (opt.bus) { float a, b; room.run(sn[i], a, b); l += a * k.mix.room * dk; r += b * k.mix.room * dk; float g = glue.run(l, r); l = satL.run(l * g * drv) * inv; r = satR.run(r * g * drv) * inv; }
+      float rDL = 1, rDR = 1, sg = 1, el = 0, er = 0, gD = 0; // gD: ganho da cola da bateria (0 = sem ônibus) // faixas separadas: quanto o ônibus da bateria mudou cada lado, o ganho do ônibus dos sintetizadores e a parte dos efeitos
+      if (opt.bus) { float a, b; room.run(sn[i], a, b); const float ra = a * k.mix.room * dk, rb = b * k.mix.room * dk; l += ra; r += rb; const float l0 = l, r0 = r; float g = glue.run(l, r); l = satL.run(l * g * drv) * inv; r = satR.run(r * g * drv) * inv;
+        if (stS) { // a saturação (tanh, sem chiado) olha a média desta amostra com a anterior (meio passo de atraso): nas faixas, a mesma média, e o aperto medido pela energia em 5 ms (a distorção em si fica só na mistura)
+          const float xa = (l0 * g + pxL) * .5f, xb = (r0 * g + pxR) * .5f, sa = 1 / (.005f * sr); pxL = l0 * g; pxR = r0 * g;
+          satX += sa * (xa * xa + xb * xb - satX); satY += sa * (l * l + r * r - satY); gD = g; rDL = rDR = satX > 1e-12f ? std::min(1.5f, std::sqrt(satY / satX)) : 1.f; const float ya = ra * g, yb = rb * g; el = (ya + pRL) * .5f * rDL; er = (yb + pRR) * .5f * rDR; pRL = ya; pRR = yb; } }
       l += ol[i] * og; r += orr[i] * og;
-      float sl = ml[i], sr_ = mr[i]; if (opt.bus) { float a, b; hall.run(hs[i], a, b); sl += a; sr_ += b; float g = sglue.run(sl, sr_); sl *= g; sr_ *= g; } l += sl * dk; r += sr_ * dk;
+      float sl = ml[i], sr_ = mr[i]; if (opt.bus) { float a, b; hall.run(hs[i], a, b); sl += a; sr_ += b; float g = sglue.run(sl, sr_); sl *= g; sr_ *= g; if (stS) { sg = g; el += a * g * dk; er += b * g * dk; } } l += sl * dk; r += sr_ * dk;
       if (anyS) { l += pl[i]; r += pr[i]; }
       // efeitos na música toda (master), retornos de reverb, delay e echo, e o Remix FX
-      if (fx.masterInserts()) fx.insert(MAXL, l, r); if (fxS) { fx.send(MAXL, i, l, r); fx.returns(i, l, r); }
+      if (fx.masterInserts()) fx.insert(MAXL, l, r); if (fxS) { fx.send(MAXL, i, l, r); const float l0 = l, r0 = r; fx.returns(i, l, r); if (stS) { el += l - l0; er += r - r0; } }
       if (rx.active() || rx.open) rx.run(l, r, double(now + i - bar0));
       if (aud) audition(l, r, now + i);
       dcL.run(l); dcR.run(r); float m = mv.next(); l = dcL.hp * m; r = dcR.hp * m; lim.run(l, r);
+      if (stS) { const float G = m * lim.last, FL[4] = { rDL, rDL * dk, sg * dk, 1 }, FR[4] = { rDR, rDR * dk, sg * dk, 1 }; const size_t pos = size_t((now + i) % Limiter::W); auto dc = [&](int q, int c, float x) { const size_t u = size_t(q) * 2 + size_t(c); auto& f = stDc[u]; f.run(x); float& d = stRing[u * Limiter::W + pos]; const float o = d; d = f.hp; return o * G; };
+        for (int j = 0; j < nst; ++j) { auto& p = stList[size_t(j)];
+          if (p.bus <= 1 && gD > 0) { const float k = p.bus ? dk * gD : gD, a = p.l[i] * k, b = p.r[i] * k; float& pa = stPre[size_t(p.q) * 2], & pb = stPre[size_t(p.q) * 2 + 1]; p.l[i] = dc(p.q, 0, (a + pa) * .5f * rDL); p.r[i] = dc(p.q, 1, (b + pb) * .5f * rDR); pa = a; pb = b; continue; }
+          p.l[i] = dc(p.q, 0, p.l[i] * FL[p.bus]); p.r[i] = dc(p.q, 1, p.r[i] * FR[p.bus]); }
+        fxL[i] = dc(ST_FX, 0, el); fxR[i] = dc(ST_FX, 1, er); osL[i] = dc(ST_OS, 0, ol[i] * og); osR[i] = dc(ST_OS, 1, orr[i] * og); }
       for (auto& ck : clicks) if (ck.at >= 0 && now + i >= ck.at) { clickAt = ck.at; clickHi = ck.hi; ck.at = -1; }
       if (clickAt >= 0 && now + i >= clickAt) { float t = float(now + i - clickAt) / sr; if (t > .06f) clickAt = -1; else { float c = std::sin(TAU * (clickHi ? 1760.f : 1100.f) * t) * (clickHi ? .5f : .3f) * std::min(1.f, t / .002f) * std::exp(-t * 90); l += c; r += c; } } // metrônomo, depois da mesa (como no motor antigo)
       L[i] = l; R[i] = r;
