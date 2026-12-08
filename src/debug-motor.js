@@ -70,6 +70,11 @@ async function teste(){
   const rs=[];let done=null;const offR1=engine.on('rec.state',e=>rs.push(e.count)),offR2=engine.on('rec.done',e=>{done=e});
   engine.send({type:'clips.set',lanes:{kick:0,hat:0}});engine.send({type:'rec.start'});await espera(5200);engine.send({type:'rec.stop'});await espera(2500);engine.send({type:'transport.stop'});
   const wav=engine.file('rec:wav');c4.contagem=rs.join(',');c4.gravou=!!(done&&done.wav&&wav&&wav.size>48000);c4.segundos=done&&+done.seconds.toFixed(2);
+  // MIDI da gravação (1.7.11.2): as notas chegam por endereço (rec:notas); bumbo 36 e chimbal 42, dentro da gravação, bumbos nos tempos
+  {const nb=done&&done.notes?engine.file(done.notes.id):null;let nj=null;try{nj=nb?JSON.parse(await nb.text()):null}catch(e){}
+   const kk=nj?nj.ev.filter(x=>x[0]==='kick'):[],q=nj?60000/nj.bpm:1,hh=nj?nj.ev.filter(x=>x[0]==='hat'):[];
+   c4.midiNotas=!!(nj&&kk.length>=2&&hh.length>=2&&kk.every(x=>x[3]===36)&&hh.every(x=>x[3]===42)&&nj.ev.every(x=>x[1]>=0&&x[1]<=done.seconds*1000+1));
+   c4.midiNosTempos=kk.filter(x=>Math.abs(x[1]/q-Math.round(x[1]/q))<.002).length>=2;c4.midiQuantas=nj?nj.ev.length:0}
   if(wav){await ES.files.put('u:teste-motor',await wav.arrayBuffer());const tk='t'+Date.now();const ld=await new Promise(r=>{const off=engine.on('sample.loaded',e=>{if(e.token===tk){off();r(e)}});engine.send({type:'sample.load',id:'u:teste-motor',token:tk});setTimeout(()=>r(null),5000)});c4.somImportado=!!(ld&&ld.ok&&Math.abs(ld.duration-done.seconds)<.2)}
   // sons do usuário por arquivo: a gravação veio por endereço (sem base64); o som foi em base64 uma vez e, esquecido, volta da cópia do disco
   c4.gravouPorEndereco=M.porEndereco>0&&ARQ_NATIVO.get(wav)==='rec';c4.somEmBase64=M.base64>0;

@@ -215,6 +215,8 @@ private:
     void notice (const char* code) { auto* o = obj ("notice"); o->setProperty ("code", code); send1 (o); }
     // ---- gravação da saída: contagem de 3 tempos e um WAV de 16 bits; o arquivo vai para as telas em base64 ----
     juce::TimeSliceThread recThread { "gravacao" }; std::unique_ptr<juce::AudioFormatWriter::ThreadedWriter> recWriter; std::atomic<juce::AudioFormatWriter::ThreadedWriter*> recW { nullptr };
+    struct Nota { int64_t at; juce::String key; float dur, note, vel; }; std::vector<Nota> notas; double recBpm = 124; // MIDI da gravação
+    void notasLer() { gs::Engine::NoteLog x; while (eng.readNote (x)) if (recOn && x.slot >= 0 && x.slot < gs::MAXL && keyOf[(size_t) x.slot].isNotEmpty()) notas.push_back ({ x.at, keyOf[(size_t) x.slot], x.dur, x.note, x.vel }); }
     std::atomic<int64_t> recFrom { 0 }, recLen { 0 }; juce::File recFile = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("gstudio-gravacao.wav"); int recCount = 0; int64_t recBeat = 0; bool recOn = false;
     void recState (bool on, int count, double startInMs) { auto* o = obj ("rec.state"); o->setProperty ("on", on); o->setProperty ("count", count); o->setProperty ("t0In", startInMs); send1 (o); }
     void recCountIn()
@@ -226,21 +228,28 @@ private:
         if (auto* w = os ? wav.createWriterFor (os, juce::AudioFormatWriterOptions{}.withSampleRate (sr).withNumChannels (2).withBitsPerSample (16)).release() : nullptr)
         { recThread.startThread(); recWriter = std::make_unique<juce::AudioFormatWriter::ThreadedWriter> (w, recThread, 1 << 17); recLen = 0; recFrom = start; recW = recWriter.get(); }
         if (! eng.snap.playing) put ({ gs::Cmd::Play, 0, 0, 0, 0, nullptr, start }); // o relógio já entra no tempo certo depois dos 3 cliques
+        { gs::Engine::NoteLog x; while (eng.readNote (x)) {} } notas.clear(); recBpm = bpmNow; eng.logOn = true;
         recOn = true; recCount = 3; recBeat = t0; recState (true, 3, (double) (start - now) / sr * 1000); notice ("rec.countIn");
     }
     void recTick()
     {
+        if (recOn) notasLer();
         if (! recCount) return; const int64_t now = eng.snap.now.load(), beat = (int64_t) (60 / bpmNow * sr); const int left = 3 - (int) std::max<int64_t> (0, (now - recBeat) / beat + (now >= recBeat ? 1 : 0)) + 1;
         const int cnt = now >= recBeat + 3 * beat ? 0 : juce::jlimit (1, 3, left); if (cnt != recCount) { recCount = cnt; recState (true, cnt, (double) (recBeat + 3 * beat - now) / sr * 1000); if (! cnt) notice ("rec.started"); }
         if (recOn && recLen > (int64_t) sr * 60 * 20) recStop (false); // no máximo 20 minutos
     }
     void recStop (bool cancel)
     {
-        if (! recOn) return; recW = nullptr; juce::Thread::sleep (30); recWriter.reset(); recOn = false; const bool counting = recCount > 0; recCount = 0;
-        if (cancel || counting) { recFile.deleteFile(); recState (false, 0, 0); notice ("rec.cancelled"); return; }
+        if (! recOn) return; recW = nullptr; juce::Thread::sleep (30); recWriter.reset(); eng.logOn = false; notasLer(); recOn = false; const bool counting = recCount > 0; recCount = 0;
+        if (cancel || counting) { notas.clear(); recFile.deleteFile(); recState (false, 0, 0); notice ("rec.cancelled"); return; }
         recState (false, 0, 0); juce::MemoryBlock mb; recFile.loadFileAsData (mb); const double secs = (double) recLen.load() / sr;
         auto* f = obj ("motor.arquivo"); f->setProperty ("id", "rec:wav"); f->setProperty ("mime", "audio/wav"); const auto tam = (juce::int64) mb.getSize(); if (tam > 44) f->setProperty ("url", entrega (std::move (mb), "audio/wav")); else f->setProperty ("data", juce::String()); send1 (f);
-        auto* o = obj ("rec.done"); o->setProperty ("seconds", secs); o->setProperty ("mime", "audio/wav"); if (tam > 44) { auto* w = new juce::DynamicObject(); w->setProperty ("id", "rec:wav"); w->setProperty ("size", tam); o->setProperty ("wav", juce::var (w)); } else o->setProperty ("wav", juce::var()); o->setProperty ("m4a", juce::var()); send1 (o);
+        // as notas que caíram dentro da gravação, em ms desde o começo; a tela monta o .mid (src/shared/midi.js)
+        juce::String js; int nn = 0; js << "{\"bpm\":" << recBpm << ",\"ev\":["; const int64_t fim = recFrom + recLen.load();
+        for (const auto& x : notas) { if (x.at < recFrom || x.at >= fim) continue; js << (nn++ ? "," : "") << "[" << juce::JSON::toString (x.key) << "," << juce::String ((double) (x.at - recFrom) / sr * 1000, 2) << "," << juce::String (x.dur / sr * 1000, 2) << "," << juce::roundToInt (x.note) << "," << juce::jlimit (1, 127, juce::roundToInt (x.vel * 100)) << "]"; }
+        js << "]}"; notas.clear(); notas.shrink_to_fit();
+        if (nn) { auto* m = obj ("motor.arquivo"); m->setProperty ("id", "rec:notas"); m->setProperty ("mime", "application/json"); m->setProperty ("url", entrega (juce::MemoryBlock (js.toRawUTF8(), js.getNumBytesAsUTF8()), "application/json")); send1 (m); }
+        auto* o = obj ("rec.done"); o->setProperty ("seconds", secs); o->setProperty ("mime", "audio/wav"); if (tam > 44) { auto* w = new juce::DynamicObject(); w->setProperty ("id", "rec:wav"); w->setProperty ("size", tam); o->setProperty ("wav", juce::var (w)); } else o->setProperty ("wav", juce::var()); o->setProperty ("m4a", juce::var()); if (nn) { auto* q = new juce::DynamicObject(); q->setProperty ("id", "rec:notas"); q->setProperty ("count", nn); o->setProperty ("notes", juce::var (q)); } else o->setProperty ("notes", juce::var()); send1 (o);
     }
     // ---- sons do usuário: o arquivo chega das telas (gsEngineFile) e é aberto aqui; os do app já estão no motor ----
     std::map<juce::String, std::unique_ptr<gs::Audio>> samples;

@@ -110,6 +110,8 @@ const TX_SESSION={
  'rec.share':{pt:'Compartilhar',en:'Share'},
  'rec.dl':{pt:'Baixar {ext}',en:'Download {ext}'},
  'rec.dlWav':{pt:'Baixar WAV',en:'Download WAV'},
+ 'rec.dlMid':{pt:'Baixar MIDI',en:'Download MIDI'},
+ 'rec.noMidi':{pt:'Nenhuma nota nesta gravação',en:'No notes in this recording'},
  'rec.warn':{pt:'Descartar apaga a gravação. Baixa ou compartilha antes.',en:'Discard deletes the recording. Download or share it first.'},
  'rec.discard':{pt:'Descartar',en:'Discard'},
  'rec.nothing':{pt:'Nada gravado',en:'Nothing recorded'},

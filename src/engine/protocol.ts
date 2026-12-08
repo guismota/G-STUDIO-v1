@@ -130,7 +130,7 @@ export type EngineEvent =
   | { type: 'meters'; l: number; r: number; lanes: Record<LaneKey, number>; spectrum: ArrayLike<number>; sr: number }
   | { type: 'preview.state'; id: string; playing: boolean } // a prévia pedida com esse id terminou sozinha
   | { type: 'rec.state'; on: boolean; count: number; t0: number } // count: contagem antes de gravar (3, 2, 1; 0 = gravando)
-  | { type: 'rec.done'; seconds: number; mime: string; wav: { id: string; size: number } | null; m4a: { id: string; size: number } | null }
+  | { type: 'rec.done'; seconds: number; mime: string; wav: { id: string; size: number } | null; m4a: { id: string; size: number } | null; notes?: { id: string; count: number } | null } // notes: as notas da gravação (JSON), para o .mid
   | { type: 'mic.state'; on: boolean }
   | { type: 'mic.level'; value: number; t0: number }
   | { type: 'mic.done'; ok: boolean; seconds?: number } // ok=false: não captou som

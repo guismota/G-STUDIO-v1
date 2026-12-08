@@ -1,8 +1,18 @@
 // ---------- Gravação: botão REC e janela para salvar (a captura do som fica no motor: engine/recorder.js) ----------
-import { $, ARQ_NATIVO, CFG, IS_NATIVE, STYLES, closeModal, curProj, engine, flash, fmtDate, nativeSave, style, tr, two, xToast } from '../app/all.js';
+import { $, ALL, ARQ_NATIVO, CFG, DRUM_NOTE, IS_NATIVE, STYLES, closeModal, curProj, engine, flash, fmtDate, midiFile, nativeSave, style, tr, two, xToast } from '../app/all.js';
 const RECU={on:false,cnt:0,t0:0,uiT:null,done:null}; // espelho do que o motor avisa
 const recWav=()=>RECU.done&&RECU.done.wav?engine.file(RECU.done.wav.id):null;
 const recM4a=()=>RECU.done&&RECU.done.m4a?engine.file(RECU.done.m4a.id):null;
+const recNotas=()=>RECU.done&&RECU.done.notes?engine.file(RECU.done.notes.id):null;
+// MIDI da gravação (1.7.11.2): o motor entrega as notas (JSON) e aqui vira o .mid, uma faixa por linha, na ordem da sessão
+async function recMidi(){
+  const b=recNotas();if(!b)return null;let j;try{j=JSON.parse(await b.text())}catch(e){return null}
+  const by=new Map();(j.ev||[]).forEach(x=>{if(!by.has(x[0]))by.set(x[0],[]);by.get(x[0]).push(x.slice(1))});
+  const lanes=ALL(),ix=k=>{const i=lanes.findIndex(l=>l.key===k);return i<0?1e4:i};
+  const tracks=[...by.keys()].sort((a,b)=>ix(a)-ix(b)).map(k=>{const l=lanes.find(x=>x.key===k);
+    return {name:l?l.name:k,drum:l?l.kind==='drum':(k in DRUM_NOTE||k==='tom'),ev:by.get(k)}});
+  return tracks.length?new Blob([midiFile(+j.bpm||124,tracks)],{type:'audio/midi'}):null;
+}
 engine.on('rec.state',e=>{const was=RECU.on;RECU.on=e.on;RECU.cnt=e.count;RECU.t0=e.t0;updRecUI();
   if(e.on&&!was){clearInterval(RECU.uiT);RECU.uiT=setInterval(updRecUI,250)}else if(!e.on)clearInterval(RECU.uiT)});
 engine.on('rec.done',e=>{RECU.done=e;openRecDone()});
@@ -26,12 +36,14 @@ function openRecDone(){
   $('#rdInfo').textContent=fmtT(secs)+(REC.wav?' · WAV '+mb(REC.wav):'')+(REC.m4a?' · '+recExt().toUpperCase()+' '+mb(REC.m4a):'');
   $('#rdM4a').style.display=REC.m4a?'':'none';$('#rdM4a').textContent=tr('rec.dl',{ext:recExt().toUpperCase()});
   $('#rdWav').style.display=REC.wav?'':'none';
+  $('#rdMid').style.display=RECU.done.notes?'':'none';
   const sh=recPref(),canSh=!IS_NATIVE&&!!(navigator.canShare&&sh&&navigator.canShare({files:[recFile(sh,sh===REC.m4a?recExt():'wav')]}));
   $('#rdShare').style.display=canSh?'':'none';
   $('#recDone').classList.add('open');
 }
 $('#recBtn').onclick=()=>engine.send({type:RECU.cnt?'rec.cancel':RECU.on?'rec.stop':'rec.start'});
 $('#rdWav').onclick=()=>{if(recWav())dl(recWav(),'wav')};
+$('#rdMid').onclick=async()=>{const m=await recMidi();if(m)dl(m,'mid');else flash(tr('rec.noMidi'),false)};
 $('#rdM4a').onclick=()=>{if(recM4a())dl(recM4a(),recExt())};
 $('#rdShare').onclick=async()=>{const b=recPref(),f=recFile(b,b===recM4a()?recExt():'wav');try{await navigator.share({files:[f],title:f.name})}catch(e){}};
 $('#rdClose').onclick=()=>closeModal('recDone');

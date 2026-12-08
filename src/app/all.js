@@ -47,6 +47,7 @@ export * from '../engine/synths/chords.js';
 export * from '../engine/synths/leads.js';
 export * from '../engine/synths/sub-pads-arps-fx.js';
 export * from '../shared/pattern.js';
+export * from '../shared/midi.js';
 export * from '../engine/play-lane.js';
 export * from '../engine/notes.js';
 export * from '../engine/scheduler.js';

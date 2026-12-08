@@ -33,7 +33,7 @@ const H: Handlers = {
   'rec.start': () => recCountIn(),
   'rec.stop': () => recStop(),
   'rec.cancel': () => recCancel(),
-  'rec.discard': () => { REC.wav = null; REC.m4a = null },
+  'rec.discard': () => { REC.wav = null; REC.m4a = null; REC.mid = null },
   // microfone
   'mic.start': () => micStart(),
   'mic.stop': () => micStop(),

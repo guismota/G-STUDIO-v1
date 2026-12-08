@@ -34,6 +34,55 @@ test('gravação da saída: contagem, gravar, parar e baixar o WAV', async ({ pa
   expect(fs.readFileSync(f!).subarray(0, 4).toString()).toBe('RIFF');
 });
 
+// lê um .mid (formato 1): faixas com nome e notas (início em ticks, canal, nota, força)
+function readMidi(u: Buffer) {
+  let p = 0; const r32 = () => { const v = u.readUInt32BE(p); p += 4; return v }, r16 = () => { const v = u.readUInt16BE(p); p += 2; return v };
+  const vlq = () => { let v = 0, b; do { b = u[p++]; v = v * 128 + (b & 127) } while (b & 128); return v };
+  expect(u.subarray(0, 4).toString()).toBe('MThd'); p = 8; const fmt = r16(), nt = r16(), ppq = r16(); const tracks: { name: string; on: { t: number; ch: number; n: number; v: number }[]; off: number; tempo?: number }[] = [];
+  for (let k = 0; k < nt; k++) {
+    expect(u.subarray(p, p + 4).toString()).toBe('MTrk'); p += 4; const end = r32() + p; let t = 0; const tr = { name: '', on: [] as { t: number; ch: number; n: number; v: number }[], off: 0, tempo: undefined as number | undefined };
+    while (p < end) { t += vlq(); const st = u[p++];
+      if (st === 0xff) { const ty = u[p++], len = vlq(); if (ty === 3) tr.name = u.subarray(p, p + len).toString(); if (ty === 0x51) tr.tempo = u.readUIntBE(p, 3); p += len }
+      else if ((st & 0xf0) === 0x90) { tr.on.push({ t, ch: st & 15, n: u[p], v: u[p + 1] }); p += 2 } else if ((st & 0xf0) === 0x80) { tr.off++; p += 2 } else throw new Error('evento ' + st) }
+    tracks.push(tr);
+  }
+  return { fmt, ppq, tracks };
+}
+
+test('gravação: baixar o MIDI com as notas que tocaram (1.7.11.2)', async ({ page }, info) => {
+  test.skip(!isMainView(info) || TARGET === 'legacy', 'só na versão nova');
+  await prepare(page, info);
+  await enterHouse(page);
+  const scene = page.locator('#scenes .sc').nth(2);
+  const b = await scene.boundingBox(); await page.mouse.move(b!.x + b!.width / 2, b!.y + b!.height / 2); await page.mouse.down(); await page.mouse.up(); // cena 3 (muitas linhas) e o relógio começa
+  await expect(scene).toHaveClass(/\bon\b/, { timeout: 4000 });
+  await page.locator('#recBtn').click();
+  await expect(page.locator('#recBtn')).toHaveClass(/rec/, { timeout: 6000 });
+  await page.waitForTimeout(4200); // pouco mais de 2 compassos a 124 BPM
+  await page.locator('#recBtn').click();
+  await expect(page.locator('#recDone')).toHaveClass(/open/);
+  await expect(page.locator('#rdMid')).toBeVisible();
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#rdMid').click()]);
+  expect(dl.suggestedFilename()).toMatch(/\.mid$/);
+  const m = readMidi(fs.readFileSync((await dl.path())!));
+  expect(m.fmt).toBe(1); expect(m.ppq).toBe(480);
+  expect(m.tracks[0].tempo, 'andamento de 124 BPM').toBe(Math.round(60e6 / 124));
+  const kick = m.tracks.find(t => t.name === 'Kick');
+  expect(kick, 'faixa do bumbo').toBeTruthy();
+  expect(kick!.on.every(e => e.ch === 9 && e.n === 36), 'bumbo no canal 10, nota 36').toBe(true);
+  expect(kick!.on.length, 'uns 2 compassos de bumbo').toBeGreaterThanOrEqual(6);
+  const offs = new Set(kick!.on.map(e => e.t % 120)); // na grade de 1/16; os contratempos podem vir com o swing do gênero (todos iguais)
+  expect(offs.has(0) && offs.size <= 2, 'bumbo na grade de 1/16: ' + kick!.on.map(e => e.t).join(',')).toBe(true);
+  expect(kick!.on.filter(e => e.t % 480 === 0).length, 'bumbo nos tempos').toBeGreaterThanOrEqual(6);
+  const syn = m.tracks.filter(t => t.on.length && t.on[0].ch !== 9);
+  expect(syn.length, 'linhas de notas com canal próprio').toBeGreaterThan(0);
+  for (const t of m.tracks.slice(1)) expect(t.off, 'cada nota termina: ' + t.name).toBe(t.on.length);
+  const last = Math.max(...m.tracks.flatMap(t => t.on.map(e => e.t)));
+  const [wd] = await Promise.all([page.waitForEvent('download'), page.locator('#rdWav').click()]);
+  const secs = (fs.statSync((await wd.path())!).size - 44) / 4 / 48000; // duração do WAV (16 bits, estéreo, 48 kHz)
+  expect(last / 480 * 60 / 124, 'nada depois do fim da gravação').toBeLessThan(secs);
+});
+
 test('importar um som no Explorar', async ({ page }, info) => {
   test.skip(!isMainView(info), 'roda no tamanho principal');
   const fix = JSON.parse(fs.readFileSync('tests/fixtures/dados-1.7.8.1.json', 'utf8'));

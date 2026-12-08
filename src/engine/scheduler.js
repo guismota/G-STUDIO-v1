@@ -1,4 +1,4 @@
-import { EL, ES, PQ, ctx, emit, emitClips, inVoice, initAudio, lanePat, metClick, nbOf, playCol, pm2, pmN, stopLaneSrc, styleOf } from '../app/all.js';
+import { EL, ES, PQ, REC, ctx, emit, emitClips, inVoice, initAudio, lanePat, metClick, nbOf, playCol, pm2, pmN, recNotes, stopLaneSrc, styleOf } from '../app/all.js';
 // ---------- Relógio ----------
 function applyQueues(free){
   let ch=false;
@@ -23,6 +23,7 @@ function tick(){
       if(ES.step%4===0&&EL.cols.some(c=>c.active>=0))PQ.push({t:ES.nextTime,v:.4});
       const sw=(ES.step%2===1&&ES.cfg.swing)?(styleOf(ES.genre).swing||0)*sd:0;
       EL.cols.forEach(c=>playCol(c,ES.step,ES.nextTime+sw));
+      if(REC.on)EL.cols.forEach(c=>recNotes(c,ES.step,ES.nextTime+sw)); // MIDI da gravação: as notas na grade, sem a variação de execução
     }
     ES.uiQ.push({t:ES.nextTime,s:ES.step,b:mb});
     ES.nextTime+=sd;ES.step++;if(ES.step===16){ES.step=0;ES.bar++}

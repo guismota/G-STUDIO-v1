@@ -28,6 +28,13 @@ public:
   std::array<int, MAXL> ty = [] { std::array<int, MAXL> t {}; for (int i = 0; i < MAXL; ++i) t[size_t(i)] = i < NLANES ? i : -1; return t; }();
   int typeOf(int slot) const { return slot >= 0 && slot < MAXL ? ty[size_t(slot)] : -1; }
   std::array<const Snd*, MAXL> snd {}; // Criar novo: linha trazida de outro gênero (nullptr = soa como o gênero carregado)
+  // MIDI da gravação (1.7.11.2): com logOn, cada nota marcada na grade (antes da variação de execução) entra nesta fila sem
+  // trava; quem grava lê fora do áudio (readNote). Bateria já no padrão MIDI (como src/shared/midi.js); efeitos e sons ficam de fora
+  struct NoteLog { int64_t at = 0; int slot = 0; float dur = 0, note = 0, vel = 1; };
+  static constexpr uint32_t LOGN = 8192; std::array<NoteLog, LOGN> nlog {}; std::atomic<uint32_t> nlW { 0 }, nlR { 0 }; std::atomic<bool> logOn { false };
+  void logNote(double at, int s, double dur, float note, float vel) { if (!logOn.load(std::memory_order_relaxed)) return; const uint32_t w = nlW.load(std::memory_order_relaxed), n = (w + 1) % LOGN; if (n == nlR.load(std::memory_order_acquire)) return; nlog[w] = { int64_t(std::llround(at)), s, float(dur), note, vel }; nlW.store(n, std::memory_order_release); }
+  bool readNote(NoteLog& o) { const uint32_t r = nlR.load(std::memory_order_relaxed); if (r == nlW.load(std::memory_order_acquire)) return false; o = nlog[r]; nlR.store((r + 1) % LOGN, std::memory_order_release); return true; }
+  static float drumNote(int i, float f) { static const float DN[NDRUM] = { 36, 39, 38, 42, 46, 0, 37 }; return i == TOM ? (f >= 180 ? 50.f : f >= 130 ? 47.f : 43.f) : DN[i]; }
   // linhas de som (T_SMP) e de loop gravado (T_LOOP) do Criar novo: o som de cada uma (dono fora do áudio) e até 2 vozes tocando.
   // O loop toca no andamento de agora (mais rápido ou mais lento, e o tom acompanha, como no motor antigo); mrem: quanto falta do loop, em amostras do som
   struct SVoice { const Audio* a = nullptr; double p = 0, stop = 0; float g = 0, dec = 1; int64_t left = -1; bool loop = false; };
@@ -176,6 +183,7 @@ private:
       const Pattern* p = bar < 0 ? nullptr : playingPat(s); if (!p) continue; int pos = (bar * 16 + step) % p->len;
       for (const auto& nt : p->n) if (int(nt.pos) == pos) {
         Hit h; h.lane = i; h.slot = s; h.vel = nt.vel; h.freq = nt.freq; h.syn = i == PERC && nt.freq > 0 ? int(nt.freq) - 1 : p->syn; h.pos = step; double at = base + (nt.pos - float(pos)) * sd; const Kit& hk = snd[size_t(s)] ? snd[size_t(s)]->kit->k : k;
+        logNote(at, s, sd, drumNote(i, nt.freq), nt.vel);
         if (opt.human) {
           // execução: cada linha tem o seu jeito. O bumbo quase não sai do lugar; palmas e caixa chegam um pouco depois;
           // pratos e percussão andam mais. E o acento de cada lugar do compasso dá o balanço.
@@ -223,6 +231,7 @@ private:
       const Pattern* p = bar < 0 ? nullptr : playingPat(s); if (!p) continue; int pos = (bar * 16 + step) % p->len, k = l - NDRUM; float cv = 1, ct = 0;
       for (const auto& nt : p->n) if (int(nt.pos) == pos) {
         Tone h; h.lane = l; h.slot = s; h.syn = p->syn; h.idx = nt.idx; h.count = nt.count; h.note = nt.freq; h.vel = nt.vel; h.slide = nt.slide; h.step = bar * 16 + step; h.dur = float(nt.dur * sd / sr); double at = base + (nt.pos - float(pos)) * sd;
+        if (l != FX) logNote(at, s, nt.dur * sd, nt.freq, nt.vel);
         if (l == FX) { int c = int(nt.freq); h.syn = c == 1 ? S_RISER : c == 2 ? S_DOWN : c == 3 ? S_IMPACT : S_REV; h.note = 60; h.dur = std::max(.3f, h.dur); at += double(syn.startDelay(h)) * sr; }
         if (opt.human && l != FX) {
           if (nt.idx == 0) { cv = 1 + rng.gauss() * V[k]; ct = clampf(rng.gauss(), -2, 2) * T[k] * .5f + LT[k]; }
