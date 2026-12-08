@@ -1,0 +1,33 @@
+G-STUDIO {versao} para Mac (versão de teste)
+
+Funciona em Macs com chip da Apple (M1 ou mais novo), com macOS 12 ou mais novo.
+
+COMO INSTALAR
+1. Abra o arquivo "G-STUDIO {versao} (Mac).dmg" (dois cliques). Abre uma janela com o
+   G-STUDIO e a pasta Aplicativos.
+2. Arraste o G-STUDIO para a pasta Aplicativos.
+   Já tem a versão anterior? Escolha "Substituir". Seus projetos, sons e ajustes continuam.
+3. Feche a janela e ejete o disco "G-STUDIO {versao}" (na barra lateral do Finder).
+4. Abra o G-STUDIO. Na primeira vez o Mac avisa que não consegue verificar o desenvolvedor
+   (o app ainda não passou pela verificação paga da Apple). Toque em "Concluído" ou "OK".
+5. Abra Ajustes do Sistema > Privacidade e Segurança, role até o fim e toque em
+   "Abrir Mesmo Assim" ao lado de G-STUDIO. Confirme com a senha do Mac.
+6. Pronto: daqui para frente ele abre normalmente.
+
+SEUS PROJETOS DO SITE
+- Um projeto: no site, abra o projeto, toque no disquete e escolha "Salvar no computador".
+  Depois dê dois cliques no arquivo .gstudio: ele abre no app.
+- Tudo de uma vez: no site, Projetos > Backup > Exportar. No app, Projetos > Restaurar.
+
+O QUE TEM DE NOVO
+- Motor de som novo, feito para o app: sons e loops novos em todos os gêneros.
+- Projetos feitos antes desta versão abrem normalmente, mas tocam com os sons novos.
+  O app avisa uma vez ("Sons novos"); depois de salvar de novo o aviso não volta.
+- Na tela Livre e no Criar novo cabem até 50 instrumentos.
+
+Continua como antes:
+- Controladores MIDI: conecte o aparelho e veja em Configurações > MIDI ("Ligar controles"
+  liga pads, cenas e knobs do aparelho aos do app).
+- O microfone só é usado quando você grava um som; o Mac pede permissão na primeira vez.
+
+Achou um problema? Mande uma mensagem contando o que fez e, se der, uma foto da tela.
