@@ -41,6 +41,8 @@ O QUE TEM DE NOVO
   "Apagar nota", ou a tecla Delete) apagam. No iPad, dois dedos rolam a grade.
 - Pads e cenas vazios só abrem o editor quando o dedo solta sem ter escorregado.
   Pads com loop continuam disparando no instante do toque.
+- Sair do piano roll ou do editor de loops (Cancelar ou Esc) com notas não salvas
+  pergunta antes: Cancelar, Sair sem salvar ou Salvar em Meu 1 a 4.
 
 Continua como antes:
 - Controladores MIDI: conecte o aparelho e veja em Configurações > MIDI ("Ligar controles"

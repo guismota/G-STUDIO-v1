@@ -1,5 +1,5 @@
 import { LATE } from '../app/late.js';
-import { $, CFG, DEV, ED, ICON, LN, STYLES, act, buildRows, cols, cur, curBar, curData, delSel, engine, firstEmpty, flash, getPat, inScale, isChordT, isMono, isRoot, keyName, loadInto, nName, noteGrid, paintNotes, playing, pmN, refreshPads, saveUser, style, syncPreview, tr, userPats } from '../app/all.js';
+import { $, CFG, DEV, ED, ICON, LN, STYLES, act, askEdLeave, buildRows, cols, cur, curBar, curData, delSel, edMark, engine, firstEmpty, flash, getPat, inScale, isChordT, isMono, isRoot, keyName, loadInto, nName, noteGrid, paintNotes, playing, pmN, refreshPads, saveUser, style, syncPreview, tr, userPats } from '../app/all.js';
 // ---------- Piano roll (página cheia, com gravação) ----------
 const RL={open:false,base:36,rec:false,count:true,met:true,keys:{},kbEls:{},last:''};
 const BLACK=[1,3,6,8,10];
@@ -16,7 +16,7 @@ function openRoll(ci,pi){
   $('#rlKey').textContent=STYLES[style].name+' · '+keyName();
   $('#rlScale button[data-c="0"]').textContent=tr('ed.scaleOf',{key:keyName()});
   r.classList.add('open');RL.open=true;
-  rlChips();rlBuild();rlBuildKb();rlUI();
+  rlChips();rlBuild();rlBuildKb();rlUI();edMark();
 }
 function closeRoll(){
   RL.rec=false;engine.send({type:'transport.metronome',on:false});
@@ -139,7 +139,7 @@ $('#rlLen').querySelectorAll('button').forEach(b=>b.onclick=()=>{
 $('#rlScale').querySelectorAll('button').forEach(b=>b.onclick=()=>{ED.chrom=+b.dataset.c===1;rlBuild();rlUI()});
 $('#rlDelNote').onclick=()=>delSel();
 $('#rlClear').onclick=()=>{ED.notes=[];ED.sel=null;syncPreview();rlBuild()};
-$('#rlClose').onclick=closeRoll;
+$('#rlClose').onclick=()=>askEdLeave(closeRoll,()=>$('#rlSave').click());
 $('#rlOctDn').onclick=()=>{RL.base=Math.max(12,RL.base-12);rlBuildKb()};
 $('#rlOctUp').onclick=()=>{RL.base=Math.min(84,RL.base+12);rlBuildKb()};
 $('#rlSave').onclick=()=>{

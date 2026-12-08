@@ -1,5 +1,5 @@
 import { LATE } from '../app/late.js';
-import { $, MAIN, STYLES, cols, engine, flash, getPat, nm, openRoll, playing, refreshPads, saveUser, style, tr, userPats } from '../app/all.js';
+import { $, MAIN, STYLES, bkClose, bkSheet, cols, engine, flash, getPat, nm, openRoll, playing, refreshPads, saveUser, style, tr, userPats } from '../app/all.js';
 // ---------- Editor de loops ----------
 const ED={ci:-1,kind:'drum',len:16,grid:[],notes:[],rows:[],bar:0,chrom:false,target:0,prev:false,cells:[],pat:null,lastPos:-1};
 let painting=null;
@@ -63,6 +63,17 @@ const isMono=()=>!isChordT(cols[ED.ci].type);
 function noteAt(m,i){return ED.notes.find(n=>n.m===m&&i>=n.s&&i<n.s+n.l)}
 
 function curData(){const c=cols[ED.ci];return ED.kind==='note'?notesToData(c):gridToData(c)}
+// sair sem perder o trabalho (1.7.11.4): o retrato do loop ao abrir; ao sair com mudanças, pergunta
+const edSig=()=>JSON.stringify([ED.len,curData()]);
+function edMark(){ED.orig=edSig()}
+function edDirty(){return ED.ci>=0&&curData().length>0&&edSig()!==ED.orig}
+function askEdLeave(close,save){
+  if(!edDirty()){close();return}
+  bkSheet(tr('ed.unsaved.title'),'','<div class="bkmsg"><span>'+tr('ed.unsaved.msg',{n:ED.target+1})+'</span></div>',
+    [{l:tr('ui.cancel'),f:bkClose},
+     {l:tr('proj.unsaved.homeNo'),dz:true,f:()=>{bkClose();close()}},
+     {l:tr('ed.unsaved.save',{n:ED.target+1}),pri:true,f:()=>{bkClose();save()}}]);
+}
 function syncPreview(){
   const c=cols[ED.ci];ED.pat={len:ED.len,data:curData(),syn:ED.syn};
   if(ED.prev)engine.send({type:'clip.preview',lane:c.key,pattern:ED.pat});
@@ -84,7 +95,7 @@ function openClipEditor(ci,pi){
   $('#ceTitle').textContent=LN(c)+' · loop';$('#clipEd').style.setProperty('--c',c.color);
   $('#ceNoteCtl').style.display=ED.kind==='note'?'flex':'none';
   $('#ceScale button[data-c="0"]').textContent=tr('ed.scaleOf',{key:keyName()});
-  buildEdChips();buildEd();
+  buildEdChips();buildEd();edMark();
   $('#clipEd').classList.add('open');
 }
 function buildEdChips(){
@@ -308,7 +319,7 @@ function closeClipEditor(){
   if(ED.ci>=0)engine.send({type:'clip.preview',lane:cols[ED.ci].key,pattern:null});
   ED.ci=-1;ED.prev=false;$('#clipEd').classList.remove('open');
 }
-$('#ceCancel').onclick=closeClipEditor;
+$('#ceCancel').onclick=()=>askEdLeave(closeClipEditor,()=>$('#ceSave').click());
 $('#ceDel').onclick=()=>{
   const c=cols[ED.ci];userPats[c.key][ED.target]=null;
   engine.send({type:'clip.clear',lane:c.key,slot:4+ED.target}); // se estava tocando ou na fila, sai
@@ -322,4 +333,4 @@ $('#ceSave').onclick=()=>{
 };
 
 
-export { ED, LN, buildEdGrid, buildRows, curData, delSel, firstEmpty, inScale, isChordT, isMono, isRoot, keyName, loadInto, nName, noteGrid, openClipEditor, paintNotes, syncPreview };
+export { ED, LN, askEdLeave, buildEdGrid, buildRows, curData, delSel, edMark, firstEmpty, inScale, isChordT, isMono, isRoot, keyName, loadInto, nName, noteGrid, openClipEditor, paintNotes, syncPreview };

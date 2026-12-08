@@ -291,6 +291,24 @@ test('piano roll: criar, marcar, mover, esticar e apagar notas como numa DAW (1.
   a = await box(9, 8); b = await box(9, 2);
   await drag(a.x + a.width / 2, a.y + a.height / 2, b.x + b.width / 2, b.y + b.height / 2);
   expect(await notes()).toEqual([{ r: 5, s: 0, l: 2, sel: false }, { r: 9, s: 2, l: 6, sel: true }]);
+  // sair com notas não salvas pergunta (1.7.11.4): Cancelar fica; Salvar em Meu 1 guarda e sai
+  await page.locator('#rlClose').click();
+  await expect(page.locator('#bkModal')).toHaveClass(/open/);
+  await page.locator('#bkFoot button', { hasText: 'Cancelar' }).click();
+  await expect(page.locator('#roll')).toHaveClass(/open/);
+  expect((await notes()).length).toBe(2);
+  await page.keyboard.press('Escape'); // Esc também pergunta
+  await expect(page.locator('#bkModal')).toHaveClass(/open/);
+  await page.locator('#bkFoot button.pri').click();
+  await expect(page.locator('#roll')).not.toHaveClass(/open/);
+  expect(await page.evaluate(() => { const u = JSON.parse(localStorage.getItem('looppads_user') || '{}'); return Object.values(u).some((a: any) => a && a[0] && a[0].data.length === 2) })).toBe(true);
+  // abrir de novo sem mexer e sair: não pergunta
+  await gs(page, 'openClipEditor', 'bass', 4);
+  await page.waitForTimeout(400);
+  expect((await notes()).length).toBe(2);
+  await page.locator('#rlClose').click();
+  await expect(page.locator('#roll')).not.toHaveClass(/open/);
+  await expect(page.locator('#bkModal')).not.toHaveClass(/open/);
 });
 
 // ---------- 1.7.9.8 ----------
