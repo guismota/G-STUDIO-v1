@@ -58,6 +58,8 @@ export * from '../ui/scenes.js';
 export * from '../ui/editor.js';
 export * from '../ui/knobs.js';
 export * from '../ui/session.js';
+// layouts da sessão: Clássico, Performance e Edição (1.7.11.5)
+export * from '../ui/view.js';
 export * from '../ui/free.js';
 export * from '../shared/fx-params.js';
 export * from '../engine/fx.js';

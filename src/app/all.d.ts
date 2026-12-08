@@ -456,6 +456,7 @@ export declare const setMono: any;
 export declare const setPlayUI: any;
 export declare const setScreen: any;
 export declare const setStyle: any;
+export declare const setView: any;
 export declare const setupMeters: any;
 export declare const showOnb: any;
 export declare const showXMenu: any;

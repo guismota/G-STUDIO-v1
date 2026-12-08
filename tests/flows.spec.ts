@@ -311,6 +311,24 @@ test('piano roll: criar, marcar, mover, esticar e apagar notas como numa DAW (1.
   await expect(page.locator('#bkModal')).not.toHaveClass(/open/);
 });
 
+test('layouts da sessão: Clássico, Performance e Edição trocam e ficam guardados (1.7.11.5)', async ({ page }, info) => {
+  test.skip(!isMainView(info) || TARGET === 'legacy', 'só na versão nova');
+  await prepare(page, info);
+  await enterHouse(page);
+  const cls = () => page.evaluate(() => document.body.className.match(/view-\w+/g));
+  expect(await cls()).toEqual(['view-classic']);
+  await expect(page.locator('#viewSel button.on')).toHaveAttribute('data-v', 'classic');
+  await page.locator('#viewSel button[data-v="edit"]').click();
+  expect(await cls()).toEqual(['view-edit']);
+  await expect(page.locator('#viewSel button.on')).toHaveAttribute('data-v', 'edit');
+  expect(await page.evaluate(() => localStorage.getItem('gstudio_view'))).toBe('edit');
+  await gs(page, 'act', 'view.set', 'perf'); // a mesma ação que o MIDI e os atalhos vão usar
+  expect(await cls()).toEqual(['view-perf']);
+  await page.reload();
+  await page.waitForFunction(() => document.body.classList.contains('view-perf'));
+  await expect(page.locator('#viewSel button.on')).toHaveAttribute('data-v', 'perf');
+});
+
 // ---------- 1.7.9.8 ----------
 test('Remix FX: o eco de dub some sozinho depois de soltar (corrigido na 1.7.9.8)', async ({ page }, info) => {
   test.skip(!isMainView(info) || TARGET === 'legacy', 'só na versão nova: na 1.7.8.1 o eco cresce sem parar');

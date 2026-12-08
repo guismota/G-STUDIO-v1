@@ -15,6 +15,10 @@ const TX_SESSION={
  // abas e botões acima da grade
  'sess.main':{pt:'Principal',en:'Main'},
  'sess.free':{pt:'Livre',en:'Free'},
+ 'view.label':{pt:'Layout',en:'Layout'},
+ 'view.classic':{pt:'Clássico',en:'Classic'},
+ 'view.perf':{pt:'Performance',en:'Performance'},
+ 'view.edit':{pt:'Edição',en:'Editing'},
  'sess.undo':{pt:'Desfazer',en:'Undo'},
  'sess.redo':{pt:'Refazer',en:'Redo'},
  'sess.size':{pt:'Tamanho',en:'Size'},

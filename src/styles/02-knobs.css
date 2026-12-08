@@ -78,3 +78,4 @@ body.editing .clip:not(.empty){border-style:dashed;border-color:#6a6b70}
 /* 1.7.11.3: a alça da última linha fica dentro da grade (pendurada para fora, fazia a sessão rolar 7 px sem precisar) */
 .grid>.lane:last-child .rz-h{bottom:0}
 #session #grid.fit{overflow-y:hidden}
+.tabs .vwsel{margin-left:14px;align-self:center;flex:none}

@@ -1,7 +1,7 @@
 {
   "name": "g-studio",
   "private": true,
-  "appVersion": "1.7.11.4",
+  "appVersion": "1.7.11.5",
   "i18nReady": true,
   "type": "module",
   "scripts": {
