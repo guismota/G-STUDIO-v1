@@ -1,5 +1,5 @@
 import { LATE } from '../app/late.js';
-import { $, CC0, GENRES, LANECAT, LIBM, LIMITE_LINHAS, NOVO, NOVO_STY, NV, STYLES, TYPES, XCATN, XS, buildSession, engine, fmtNum, guessHit, linhasCheias, nm, novoLane, novoLoadDraft, openNovoSession, playing, previewPlay, refreshPads, saveNovo, saveUser, screen, sortByKind, stopPreview, syncLanes, tr, undoReset, userPats, xRender, xToast } from '../app/all.js';
+import { $, CC0, GENRES, LANECAT, LIBM, LIMITE_LINHAS, NOVO, NOVO_STY, NV, STYLES, TYPES, XCATN, XS, bkClose, bkSheet, buildSession, engine, fmtNum, guessHit, linhasCheias, nm, novoFill, novoLane, novoLoadDraft, openNovoSession, playing, previewPlay, refreshPads, saveAsGenre, saveNovo, saveUser, screen, sortByKind, stopPreview, syncLanes, tr, undoReset, userPats, xRender, xToast } from '../app/all.js';
 // ---------- IndexedDB ----------
 var IDBP=null;
 function idb(){if(IDBP)return IDBP;IDBP=new Promise((res,rej)=>{try{const r=indexedDB.open('gstudio',1);r.onupgradeneeded=()=>{r.result.createObjectStore('files')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});return IDBP}
@@ -120,6 +120,27 @@ function enterNovo(){
   if(NV.ctx!=='draft')novoLoadDraft();
   NOVO_STY.name=tr('home.new');openNovoSession();
 }
+// "+" da tela inicial: sempre uma página nova e vazia (pedido do dono). Se o rascunho anterior tiver sons, pergunta antes:
+// salvar na tela inicial (abre o rascunho com a janela de salvar), descartar ou cancelar. go(fn) faz a passagem de tela e chama fn.
+// Abrir um projeto salvo no Criar novo continua por enterNovo (abre o rascunho que o projeto trouxe).
+function draftHasSounds(){
+  if(NV.ctx==='draft')return NOVO.length>0;
+  try{const j=JSON.parse(localStorage.getItem('gstudio_novo'));return !!(j&&Array.isArray(j.lanes)&&j.lanes.length)}catch(e){return false}
+}
+function novoBlank(){
+  if(playing)engine.send({type:'transport.stop'});
+  if(NV.ctx!=='draft')saveNovo(); // estava num gênero do usuário: guarda ele antes
+  let old=[];if(NV.ctx==='draft')old=NOVO.map(c=>c.key);else{try{const j=JSON.parse(localStorage.getItem('gstudio_novo'));old=((j&&j.lanes)||[]).map(o=>o&&o.key)}catch(e){}}
+  novoFill({},'draft');old.forEach(k=>{if(k)delete userPats[k]});saveNovo();saveUser();
+  NOVO_STY.name=tr('home.new');openNovoSession();undoReset();
+}
+function newNovo(go){
+  if(!draftHasSounds()){go(novoBlank);return}
+  bkSheet(tr('home.new'),'','<div class="bkmsg"><span>'+tr('novo.draft.msg')+'</span></div>',
+    [{l:tr('ui.cancel'),f:bkClose},
+     {l:tr('novo.draft.discard'),dz:true,f:()=>{bkClose();go(novoBlank)}},
+     {l:tr('novo.draft.save'),pri:true,f:()=>{bkClose();go(()=>{enterNovo();saveAsGenre()})}}]);
+}
 // desfazer: abrir o Criar novo zera o histórico (estava em state/history.js; fica junto da função que modifica)
 {const en=enterNovo;enterNovo=function(){const r=en.apply(this,arguments);undoReset();return r}}
 
@@ -135,4 +156,4 @@ function openNvKey(){
 }
 function nvKeyApply(){NOVO_STY.key={root:NV.root,mode:NV.mode};NOVO.forEach(c=>{c._tp={}});LATE.userVer++;saveNovo();syncLanes();updNvKey();refreshPads();if($('#nvKeyDlg').classList.contains('open'))openNvKey()}
 
-export { MODE_N, NOTE_PT, classify, enterNovo, genreName, idb, idbDel, idbDo, idbGet, idbPut, importFiles, libAll, libSub, libVisible, loadLib, novoAdd, nvKeyApply, openNvKey, saveLib, uid, updNvKey, xAudition, xStopAud };
+export { MODE_N, NOTE_PT, classify, enterNovo, genreName, idb, idbDel, idbDo, idbGet, idbPut, importFiles, libAll, libSub, libVisible, loadLib, newNovo, novoAdd, nvKeyApply, openNvKey, saveLib, uid, updNvKey, xAudition, xStopAud };

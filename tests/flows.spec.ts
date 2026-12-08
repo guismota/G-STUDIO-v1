@@ -622,3 +622,41 @@ test('Motor com linhas próprias: depois de cada ação, a cópia do motor é ig
   await gs(page, 'goHome'); await w(1500); await gs(page, 'novoEnter'); await w(1200); await same('Criar novo vazio');
   await gs(page, 'goHome'); await w(1500); await gs(page, 'enterGenre', 'cumbia'); await w(1200); await same('Cumbia');
 });
+
+// ---------- 1.7.11.1 ----------
+test('"+" da tela inicial abre sempre um Criar novo vazio; com sons no rascunho, pergunta antes (1.7.11.1)', async ({ page }, info) => {
+  test.skip(!isMainView(info) || TARGET === 'legacy', 'só na versão nova: na 1.7.8.1 o "+" reabria o rascunho');
+  test.setTimeout(90_000);
+  await prepare(page, info);
+  await page.goto('/');
+  await page.locator('#hero').waitFor({ state: 'visible' }); await page.waitForTimeout(1200);
+  const lanes = () => page.evaluate(() => (window as any).__gs.state().lanes.length as number);
+  const inNovo = () => page.waitForFunction(() => document.body.classList.contains('novo'));
+  const home = async () => { await gs(page, 'goHome'); await page.locator('#hero').waitFor({ state: 'visible' }); await page.waitForTimeout(900); };
+  // rascunho vazio: entra direto, sem pergunta
+  await page.locator('#hxNew').click(); await inNovo(); await page.waitForTimeout(600);
+  expect(await page.locator('#bkModal.open').count()).toBe(0);
+  expect(await lanes()).toBe(0);
+  // com dois sons: o "+" pergunta; Cancelar fica na tela inicial
+  await gs(page, 'novoAddInst', 'kick', 'Kick', 'house'); await gs(page, 'novoAddInst', 'bass', 'Bass', 'techno'); await page.waitForTimeout(400);
+  expect(await lanes()).toBe(2);
+  await home();
+  await page.locator('#hxNew').click(); await page.locator('#bkModal.open').waitFor();
+  await expect(page.locator('#bkBody')).toContainText('ainda não foi salva');
+  await page.locator('#bkFoot button', { hasText: 'Cancelar' }).click(); await page.waitForTimeout(500);
+  expect(await page.evaluate(() => document.body.classList.contains('in-session'))).toBe(false);
+  // Salvar na tela inicial: abre o rascunho com a janela de salvar
+  await page.locator('#hxNew').click(); await page.locator('#bkModal.open').waitFor();
+  await page.locator('#bkFoot button', { hasText: /^Salvar$/ }).click(); await inNovo();
+  await page.locator('#ugDlg.open').waitFor(); expect(await lanes()).toBe(2);
+  await page.locator('#ugDlg').evaluate((d: HTMLElement) => d.classList.remove('open'));
+  // Descartar (pelo "+" da fileira): página vazia, e o rascunho fica vazio de verdade
+  await home();
+  await page.locator('.htile.add').click(); await page.locator('#bkModal.open').waitFor();
+  await page.locator('#bkFoot button', { hasText: 'Descartar' }).click(); await inNovo(); await page.waitForTimeout(600);
+  expect(await lanes()).toBe(0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('gstudio_novo') || '{}').lanes.length)).toBe(0);
+  await home();
+  await page.locator('#hxNew').click(); await inNovo(); await page.waitForTimeout(400);
+  expect(await page.locator('#bkModal.open').count()).toBe(0);
+});

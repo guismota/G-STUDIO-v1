@@ -321,6 +321,7 @@ export declare const mixerWarm: any;
 export declare const nName: any;
 export declare const nativeSave: any;
 export declare const nbOf: any;
+export declare const newNovo: any;
 export declare const nm: any;
 export declare const noise: any;
 export declare const noiseBuf: any;

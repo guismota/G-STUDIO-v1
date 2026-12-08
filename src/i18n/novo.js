@@ -4,6 +4,9 @@
 const TX_NOVO={
  // barra do Criar novo (index.html)
  'novo.saveGenre':{pt:'Salvar na tela inicial',en:'Save to home screen'}, // até a 1.7.9.9: "Salvar como gênero" (troca pedida pelo dono)
+ 'novo.draft.msg':{pt:'A última página do Criar novo ainda não foi salva. Salvar antes de começar outra?',en:"Your last Create new page hasn't been saved yet. Save it before starting another?"},
+ 'novo.draft.discard':{pt:'Descartar',en:'Discard'},
+ 'novo.draft.save':{pt:'Salvar',en:'Save'}, // abre a janela de salvar na tela inicial
  'novo.saveNewGenre':{pt:'Salvar como novo gênero',en:'Save as new genre'},
  'novo.genreMenu':{pt:'Gênero ',en:'Genre '}, // antes do ⋯ (o espaço no fim faz parte)
  // página em branco (src/ui/session.js)

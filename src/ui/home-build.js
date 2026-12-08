@@ -1,4 +1,4 @@
-import { $, CFG, CHN, GENRES, HART, HPAL, ICO_SPK, LASTK, STYLES, artSpec, enterNovo, hEnterUg, hEsc, hNameHTML, hRow, hTile, hartReg, hartStart, histList, maybeTour, togglePreview, tr, tuneIn, tuneInX, ugenList } from '../app/all.js';
+import { $, CFG, CHN, GENRES, HART, HPAL, ICO_SPK, LASTK, STYLES, artSpec, hEnterUg, hEsc, hNameHTML, hRow, hTile, hartReg, hartStart, histList, maybeTour, newNovo, togglePreview, tr, tuneIn, tuneInX, ugenList } from '../app/all.js';
 function buildHome(){
   const box=$('#cards');box.innerHTML='';HART.list=[];if(HART.io){HART.io.disconnect();HART.io=null}
   const ug=ugenList();let last=null;try{last=localStorage.getItem(LASTK)}catch(e){}
@@ -6,7 +6,7 @@ function buildHome(){
   const top=document.createElement('div');top.className='hxtop';
   top.innerHTML='<h1 aria-label="what’s poppin’?"><span class="w1">what’s</span><span class="w2"><mark>poppin’</mark><span class="q">?</span></span></h1>';
   box.appendChild(top);
-  $('#hxNew').onclick=e=>tuneInX(e.currentTarget,enterNovo);
+  $('#hxNew').onclick=e=>{const el=e.currentTarget;newNovo(fn=>tuneInX(el,fn))};
   // destaque: o último canal usado (ou House na primeira vez)
   let hg=null,hu=null;
   if(last&&last.startsWith('ug:'))hu=ug.find(g=>g.id===last.slice(3))||null;
@@ -34,7 +34,7 @@ function buildHome(){
   mk(tr('home.classics'),byUse(GENRES.filter(g=>!g.artist),g=>g.k).map(gTile));
   mk('PRO',byUse(GENRES.filter(g=>g.artist),g=>g.k).map(gTile));
   const ut=byUse(ug,g=>'ug:'+g.id).map(g=>{const j=ug.indexOf(g),i=GENRES.length+j;return {cls:'ug'+(hu===g?' cur':''),noprev:true,gc:'#2F5BEA',ch:CHN(i),name:hEsc(g.name),sub:((g.nv&&g.nv.bpm)||124)+' BPM',label:g.name,pk:g.id,enter:el=>hEnterUg(el,g,i),after:t=>hartReg(t.querySelector('canvas'),artSpec(null,g),false)}});
-  const r=mk(tr('home.yours'),ut.concat([{cls:'add',gc:'#EDEDED',ch:tr('home.newCh'),name:tr('home.new'),sub:'',label:tr('home.new'),pk:'',enter:el=>tuneInX(el,enterNovo),after:t=>{t.querySelector('canvas').remove();t.querySelector('.tv').remove();t.querySelector('.tprev').remove();t.insertAdjacentHTML('afterbegin','<span class="tplus" aria-hidden="true">+</span>')}}]));
+  const r=mk(tr('home.yours'),ut.concat([{cls:'add',gc:'#EDEDED',ch:tr('home.newCh'),name:tr('home.new'),sub:'',label:tr('home.new'),pk:'',enter:el=>newNovo(fn=>tuneInX(el,fn)),after:t=>{t.querySelector('canvas').remove();t.querySelector('.tv').remove();t.querySelector('.tprev').remove();t.insertAdjacentHTML('afterbegin','<span class="tplus" aria-hidden="true">+</span>')}}]));
   if(r&&!ug.length)r.querySelector('.hrh span').textContent='';
   hartStart();
   requestAnimationFrame(()=>box.querySelectorAll('.hrow').forEach(r=>r._upd&&r._upd()));
