@@ -2,7 +2,7 @@
 // Toques nos pads e nas cenas, botões principais, atalhos de teclado, o Musical Typing do piano roll e o MIDI do app
 // nativo (veja input/midi.js) chamam estas ações; elas geram os comandos do protocolo (engine.send) ou abrem telas. Assim, um
 // controlador MIDI vai disparar exatamente o mesmo que um toque na tela.
-import { $, K, RL, RX, bpm, closeRmx, cols, delSel, doRedo, doUndo, editMode, engine, flash, getPat, kFiltK, kMstK, kPump, launchScene, openCfg, openKb, openProjList, openProjSave, openRmx, openSceneEditor, padTap, playing, rlNoteOff, rlNoteOn, scenes, setBpm, setView, toggleMixer, tr, updSoloUI } from '../app/all.js';
+import { $, K, RL, RX, bpm, closeRmx, cols, delSel, doRedo, doUndo, editLane, editMode, engine, flash, getPat, kFiltK, kMstK, kPump, launchScene, openCfg, openKb, openProjList, openProjSave, openRmx, openSceneEditor, padTap, playing, rlNoteOff, rlNoteOn, scenes, setBpm, setView, toggleMixer, tr, updSoloUI } from '../app/all.js';
 const ACT={
   // transporte e clipes
   'transport.toggle':()=>{ // botão tocar/parar e barra de espaço
@@ -33,7 +33,8 @@ const ACT={
     const row=document.querySelector('#session .lane[data-lane="'+key+'"]');if(row){row.classList.toggle('muted',c.muted);const b=row.querySelector('.mute');if(b)b.classList.toggle('on',c.muted)}},
   'lane.solo':key=>{const c=cols.find(x=>x.key===key);if(!c)return;c.solo=!c.solo;engine.send({type:'mixer.solo',lane:key,on:c.solo});updSoloUI()},
   'mixer.toggle':()=>toggleMixer(),
-  'view.set':v=>setView(v), // layout da sessão: classic, perf ou edit (1.7.11.5)
+  'view.set':v=>setView(v),
+  'lane.edit':ci=>editLane(ci), // layout Edição: abre o editor da linha no painel (1.7.11.7) // layout da sessão: classic, perf ou edit (1.7.11.5)
   'lane.volume':(key,v)=>{const c=cols.find(x=>x.key===key);if(!c)return;c.vol=v;engine.send({type:'mixer.volume',lane:key,value:v});if(c.kvKnob)c.kvKnob.set(v)},
   'master.knob':(k,v)=>{
     if(k==='sc'){K.sc=v;engine.send({type:'master.pump',value:v});kPump.set(v)}

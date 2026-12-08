@@ -333,4 +333,4 @@ $('#ceSave').onclick=()=>{
 };
 
 
-export { ED, LN, askEdLeave, buildEdGrid, buildRows, curData, delSel, edMark, firstEmpty, inScale, isChordT, isMono, isRoot, keyName, loadInto, nName, noteGrid, openClipEditor, paintNotes, syncPreview };
+export { ED, LN, askEdLeave, buildEdGrid, buildRows, closeClipEditor, curData, delSel, edMark, firstEmpty, inScale, isChordT, isMono, isRoot, keyName, loadInto, nName, noteGrid, openClipEditor, paintNotes, syncPreview };

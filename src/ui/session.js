@@ -60,7 +60,7 @@ function layoutRows(){
   // linhas já ficam no mínimo. Sem gw (o padrão), tudo fica como sempre foi.
   const gwOn=screen==='main'&&!!LAY.gw&&!fix,fr=x=>{const w=x.kind==='drum'?LAY.gw:1;return isMini(x.type)?'minmax(16px,'+(.55*w).toFixed(3)+'fr)':'minmax(22px,'+w.toFixed(3)+'fr)'};
   requestAnimationFrame(()=>fitGrid(g));
-  if(getView()==='perf'){g.style.gridTemplateRows=g._spec.map(x=>typeof x==='string'?x:isMini(x.type)?'minmax(26px,.75fr)':'minmax(34px,1fr)').join(' ');return} // Performance: linhas iguais, sem os tamanhos ajustados à mão
+  if(getView()!=='classic'){g.style.gridTemplateRows=g._spec.map(x=>typeof x==='string'?x:isMini(x.type)?'minmax(26px,.75fr)':'minmax(34px,1fr)').join(' ');return} // Performance: linhas iguais, sem os tamanhos ajustados à mão
   g.style.gridTemplateRows=g._spec.map(x=>typeof x==='string'?x:(x.h?x.h+'px':fix?fix(x.type):gwOn?fr(x):isMini(x.type)?mini:auto)).join(' ');
 }
 // a linha entre os grupos: arrastar muda o tamanho de todas as linhas de Drums e de Synth juntas; dois toques voltam ao automático
@@ -114,6 +114,8 @@ function buildLane(c,ci){
   lh.querySelector('.solo').addEventListener('pointerdown',e=>{e.preventDefault();act('lane.solo',c.key)});
   if(cols.some(x=>x.solo)&&!c.solo)row.classList.add('soloff');
   const rm=lh.querySelector('.rm');if(rm)rm.addEventListener('click',()=>removeLane(c));
+  // layout Edição (1.7.11.7): tocar no nome da linha abre o editor dela no painel da direita
+  lh.addEventListener('click',e=>{if(getView()!=='edit'||e.target.closest('button,.ms,[data-kv]'))return;act('lane.edit',ci)});
   row.appendChild(lh);
   c.padEls=[];c.padNm=[];c.padPg=[];c.pgIdx=-1;c.cells=[];c.shown='';
   for(let pi=0;pi<8;pi++){

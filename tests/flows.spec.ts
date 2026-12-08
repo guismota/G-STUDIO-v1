@@ -355,6 +355,44 @@ test('layout Performance: só nome e loops, colunas M só com loop seu, sem rola
   await expect(page.locator('#session .lane .ms').first()).toBeVisible();
 });
 
+test('layout Edição: tocar no nome da linha abre o editor no painel ao lado, e trocar de linha pergunta (1.7.11.7)', async ({ page }, info) => {
+  test.skip(TARGET === 'legacy', 'só na versão nova');
+  await prepare(page, info);
+  await enterHouse(page);
+  await gs(page, 'act', 'view.set', 'edit');
+  await expect(page.locator('#edDock')).toBeVisible(); // sem linha escolhida, o aviso
+  const bass = page.locator('#session .lane[data-lane="bass"]');
+  await bass.locator('.lh b').click();
+  await expect(page.locator('#roll')).toHaveClass(/open/);
+  await expect(bass).toHaveClass(/edsel/);
+  await expect(page.locator('#edDock')).toBeHidden();
+  // encaixado à direita, sem cobrir a sessão, e a grade de notas com boa altura
+  const ses = (await page.locator('#session').boundingBox())!, rl = (await page.locator('#roll').boundingBox())!;
+  expect(rl.x).toBeGreaterThanOrEqual(ses.x + ses.width);
+  expect((await page.locator('#rlGrid').boundingBox())!.height).toBeGreaterThan(rl.height * .35);
+  // os pads da sessão continuam respondendo com o editor aberto
+  await bass.locator('.clip').first().click();
+  // mexer numa nota e trocar de linha: pergunta; Cancelar fica, Sair sem salvar troca
+  const c = await page.evaluate(() => { // uma casa vazia que esteja à vista na grade
+    const g = document.querySelector('#rlGrid')!.getBoundingClientRect();
+    const e = [...document.querySelectorAll('#rlGrid .ncell:not(.on)')].map(x => x.getBoundingClientRect()).find(r => r.top > g.top + 4 && r.bottom < g.bottom - 4 && r.left > g.left + 60)!;
+    return { x: e.left + e.width / 2, y: e.top + e.height / 2 };
+  });
+  await page.mouse.click(c.x, c.y);
+  const kick = page.locator('#session .lane[data-lane="kick"]');
+  await kick.locator('.lh b').click();
+  await expect(page.locator('#bkModal')).toHaveClass(/open/);
+  await page.locator('#bkFoot button').first().click();
+  await expect(page.locator('#roll')).toHaveClass(/open/);
+  await expect(bass).toHaveClass(/edsel/);
+  await kick.locator('.lh b').click();
+  await page.locator('#bkFoot button.dz').click();
+  await expect(page.locator('#roll')).not.toHaveClass(/open/);
+  await expect(page.locator('#clipEd')).toHaveClass(/open/);
+  await expect(kick).toHaveClass(/edsel/);
+  await expect(bass).not.toHaveClass(/edsel/);
+});
+
 // ---------- 1.7.9.8 ----------
 test('Remix FX: o eco de dub some sozinho depois de soltar (corrigido na 1.7.9.8)', async ({ page }, info) => {
   test.skip(!isMainView(info) || TARGET === 'legacy', 'só na versão nova: na 1.7.8.1 o eco cresce sem parar');

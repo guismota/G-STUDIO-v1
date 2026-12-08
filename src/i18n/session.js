@@ -19,6 +19,7 @@ const TX_SESSION={
  'view.classic':{pt:'Clássico',en:'Classic'},
  'view.perf':{pt:'Performance',en:'Performance'},
  'view.edit':{pt:'Edição',en:'Editing'},
+ 'view.pick':{pt:'Toque no nome de uma linha para editar os loops dela aqui.',en:'Tap a track name to edit its loops here.'},
  'sess.undo':{pt:'Desfazer',en:'Undo'},
  'sess.redo':{pt:'Refazer',en:'Redo'},
  'sess.size':{pt:'Tamanho',en:'Size'},
