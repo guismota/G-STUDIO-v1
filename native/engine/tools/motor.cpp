@@ -79,6 +79,36 @@ int main(int c, char** v) try {
     }
     return 0;
   }
+  if (m == "xpad" && c >= 4) { // efeitos como a tela manda (estado inteiro a cada mudança, como Motor::fxState): estalos e quanto o reenvio muda o som
+    Engine e; e.load(Json::parse(slurp(v[2]))); loadSmp(e, v[3]); const std::string out = c > 4 ? v[4] : ""; if (!out.empty()) std::filesystem::create_directories(out);
+    static const char* FK[5] = { "rev", "dly", "ech", "dst", "flt" }; static const int XP[5] = { P_MIX, -1, P_BEAT, P_DRIVE, P_CUT }; static const float ECHB[6] = { .125f, .25f, .5f, .75f, 1, 2 };
+    struct St { bool act = false, master = false; int style = 0; uint32_t mask = 0; float xb = 0; float p[NP] { .35f, .5f, .6f, .4f, .6f, .4f, .6f, .25f, 0 }; };
+    auto send = [&](int f, const St& s) { for (int q = 0; q < NP; ++q) e.push({ Cmd::Fx, f, q, s.p[q] }); e.push({ Cmd::Fx, f, FF_STYLE, float(s.style) }); e.push({ Cmd::Fx, f, FF_MASK, float(s.mask) }); e.push({ Cmd::Fx, f, FF_MASTER, s.master ? 1.f : 0.f }); e.push({ Cmd::Fx, f, FF_XB, s.xb }); e.push({ Cmd::Fx, f, FF_ACT, s.act ? 1.f : 0.f }); };
+    // estalo: pico do que sobra acima de 10 kHz (pad, sub e os efeitos de tempo quase não têm nada lá; um corte seco espalha energia por todas as alturas)
+    auto clicks = [](const Audio& a) { float m = 0; for (auto* x : { &a.L, &a.R }) { Svf h1, h2; h1.set(10000, .7f, 48000); h2 = h1; for (size_t j = 0; j < x->size(); ++j) { h1.run((*x)[j]); h2.run(h1.hp); if (j > 4800) m = std::max(m, std::fabs(h2.hp)); } } return m * 1000; };
+    auto diffDb = [](const Audio& a, const Audio& b) { double s = 0, d = 0; for (size_t i = 0; i < a.size(); ++i) { s += double(a.L[i]) * a.L[i]; d += double(a.L[i] - b.L[i]) * (a.L[i] - b.L[i]); } return 10 * std::log10((d + 1e-20) / (s + 1e-20)); };
+    // caso: 0 parado (estado uma vez), 1 repete o mesmo estado a cada 16 ms, 2 X-Pad (dedo indo e voltando, música toda), 3 liga e desliga a cada 1/4 de compasso
+    std::vector<std::string> LN; { std::string q = std::getenv("GS_LINHAS") ? std::getenv("GS_LINHAS") : "pad,sub", t; for (char ch : q + ",") { if (ch == ',') { if (!t.empty()) LN.push_back(t); t.clear(); } else t += ch; } }
+    const int SO = std::getenv("GS_FX") ? std::atoi(std::getenv("GS_FX")) : -1;
+    auto render = [&](int f, int caso, int style) { e.fx.st = {}; e.prepare(kit(e.kitId), 48000); e.bpm = 124; if (std::getenv("GS_REVK")) e.fx.revK = float(std::atof(std::getenv("GS_REVK"))); for (int ff = 0; ff < 5; ++ff) send(ff, St());
+      for (auto& z : LN) for (int l = 0; l < NLANES; ++l) if (laneName(l) == z) e.push({ Cmd::SetClip, l, 0 });
+      St s; s.style = style; s.mask = 0; for (auto& z : LN) for (int l = 0; l < NLANES; ++l) if (laneName(l) == z) s.mask |= 1u << l; if (f == 3) s.p[P_MIX] = 1;
+      if (caso != 2 && caso != 3) { s.act = true; send(f, s); }
+      e.push({ Cmd::Play }); const size_t bar = size_t(240 / 124. * 48000), n = 4 * bar, X0 = bar / 2, X1 = 3 * bar + bar / 2; Audio a; a.L.resize(n); a.R.resize(n); size_t next = 0; bool down = false;
+      for (size_t i = 0; i < n; i += 128) {
+        if (i >= next) { next = i + 768;
+          if (caso == 1) send(f, s);
+          if (caso == 2) { if (i >= X0 && i < X1) { const float ph = float(i - X0) / float(X1 - X0), fr = ph < .5f ? ph * 2 : 2 - ph * 2; St x = s; x.mask = 0; x.master = true; x.act = true; if (f == 1) x.xb = ECHB[std::min(5, int(fr * 6))]; else x.p[XP[f]] = fr; send(f, x); down = true; } else if (down) { down = false; send(f, s); } }
+          if (caso == 3) { St x = s; x.act = (i / (bar / 4)) % 2 == 1; send(f, x); } }
+        e.process(&a.L[i], &a.R[i], int(std::min<size_t>(128, n - i))); }
+      return a; };
+    for (int f = 0; f < 5; ++f) for (int style = 0; style < 3; ++style) { if (SO >= 0 && f != SO) continue;
+      auto a0 = render(f, 0, style); const float lg0 = e.limiterGain(); auto a1 = render(f, 1, style), a2 = render(f, 2, style), a3 = render(f, 3, style);
+      printf("%s%d  pico acima de 10 kHz (x1000): parado %5.1f  repetindo %5.1f  X-Pad %5.1f  liga/desliga %5.1f | repetir o mesmo estado muda o som em %6.1f dB | limitador parado %.1f dB, pico %.2f\n", FK[f], style, clicks(a0), clicks(a1), clicks(a2), clicks(a3), diffDb(a0, a1), 20 * std::log10(lg0), [&] { float m = 0; for (float x : a0.L) m = std::max(m, std::fabs(x)); return m; }());
+      if (!out.empty() && style == 0) { writeWav24(out + "/" + FK[f] + "-xpad.wav", a2); writeWav24(out + "/" + FK[f] + "-parado.wav", a0); writeWav24(out + "/" + FK[f] + "-repete.wav", a1); writeWav24(out + "/" + FK[f] + "-liga.wav", a3); }
+    }
+    return 0;
+  }
   if (m == "oneshots" && c >= 5) { // os 8 One Shots no motor novo, um WAV cada (volume 1)
     Engine e; e.load(Json::parse(slurp(v[2]))); loadSmp(e, v[3]); std::filesystem::create_directories(v[4]);
     for (int i = 0; i < 8; ++i) { e.prepare(kit(e.kitId), 48000); e.push({ Cmd::ShotVol, 0, 0, 1 }); e.push({ Cmd::Shot, i, 0 }); Audio a; a.L.resize(size_t(48000 * 7.9)); a.R.resize(a.L.size()); e.process(a.L.data(), a.R.data(), int(a.L.size())); writeWav24(std::string(v[4]) + "/os" + std::to_string(i) + ".wav", a); printf("os%d %6.1f LUFS  pico %.3f\n", i, loud(a), peak(a)); }

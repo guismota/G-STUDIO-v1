@@ -25,12 +25,12 @@ struct Line {
 // reverb: 8 atrasos que se misturam (sala, salão e placa), com abafamento e leve movimento para não soar metálico
 struct Verb {
   static constexpr int N = 8; std::array<Line, N> d; std::array<float, N> len {}, lp {}, g {}; Line pre; float damp = .3f, sr = 48000, ph = 0, preLen = 300; Svf tl, tr, hl, hr;
-  void setup(float s) { sr = s; for (auto& x : d) x.init(size_t(.12f * sr)); pre.init(size_t(.06f * sr)); hl.set(120, .7f, sr); hr.set(120, .7f, sr); }
+  void setup(float s) { sr = s; ph = 0; for (auto& x : d) x.init(size_t(.12f * sr)); pre.init(size_t(.06f * sr)); hl.set(120, .7f, sr); hr.set(120, .7f, sr); }
   void clear() { for (auto& x : d) x.clear(); pre.clear(); lp.fill(0); }
   void set(int style, float rt, float tone, float preS) {
     static const float ms[3][N] = { { 9.1f, 11.3f, 13.7f, 15.9f, 18.1f, 20.3f, 23.9f, 27.1f }, { 29.3f, 35.9f, 41.1f, 47.3f, 53.9f, 61.1f, 67.3f, 73.7f }, { 13.1f, 17.3f, 21.7f, 26.9f, 31.1f, 37.3f, 43.7f, 49.9f } };
     for (int i = 0; i < N; ++i) { len[size_t(i)] = ms[style][i] * .001f * sr; g[size_t(i)] = std::pow(10.f, -3.f * len[size_t(i)] / (std::max(.1f, rt) * sr)); }
-    damp = 1 - std::exp(-TAU * clampf(tone * (style == 2 ? 1.6f : 1.f), 800, 16000) / sr); preLen = std::max(1.f, preS * sr); tl.set(toneHz(.85f), .7f, sr); tr = tl;
+    damp = 1 - std::exp(-TAU * clampf(tone * (style == 2 ? 1.6f : 1.f), 800, 16000) / sr); preLen = std::max(1.f, preS * sr); tl.set(toneHz(.85f), .7f, sr); tr.like(tl);
   }
   void run(float il, float ir, float& ol, float& orr) {
     pre.put((il + ir) * .5f); float x = pre.at(preLen); ph += TAU * .31f / sr; if (ph > TAU) ph -= TAU; float mo = std::sin(ph) * 6;
@@ -48,14 +48,14 @@ public:
   // envios (stereo) que as linhas enchem a cada bloco; o motor zera antes
   float rL[256] {}, rR[256] {}, dL[256] {}, dR[256] {}, eL[256] {}, eR[256] {};
   void setup(float s) {
-    sr = s; verb.setup(sr); dl.init(size_t(2.1f * sr)); dr.init(size_t(2.1f * sr)); el.init(size_t(4.1f * sr)); er.init(size_t(4.1f * sr)); lfo = 0; for (auto& x : tail) x = 0; for (auto& r : ret) r.snap(0);
+    sr = s; verb.setup(sr); dl.init(size_t(2.1f * sr)); dr.init(size_t(2.1f * sr)); el.init(size_t(4.1f * sr)); er.init(size_t(4.1f * sr)); lfo = 0; wow = 0; first = true; for (auto& x : tail) x = 0; for (auto& r : ret) r.snap(0);
     for (auto& i : ins) i = Ins(); verb.clear(); dl.clear(); dr.clear(); el.clear(); er.clear(); dDt.snap(.5f * sr); eDt.snap(.5f * sr); dDt.time(.03f, sr); eDt.time(.03f, sr); for (auto& r : ret) r.time(.03f, sr);
   }
   void set(int fx, int field, float v, float g = 0) {
     if (fx < 0 || fx >= NFX) return; auto& s = st[size_t(fx)];
     if (field == FF_LINK) { const int z = int(v); if (z >= 0 && z < MAXL) { if (g != 0) s.mask |= uint64_t(1) << z; else s.mask &= ~(uint64_t(1) << z); } return; }
-    if (field == FF_ACT) { bool was = s.act; s.act = v != 0; if (was && !s.act && fx <= F_ECH) tail[size_t(fx)] = int64_t(tailSec(fx) * sr); if (s.act) tail[size_t(fx)] = 0; }
-    else if (field == FF_STYLE) { s.style = int(clampf(v, 0, 2)); if (fx == F_REV) verb.clear(); }
+    if (field == FF_ACT) { bool was = s.act; s.act = v != 0; if (was && !s.act && fx <= F_ECH) tail[size_t(fx)] = int64_t(tailSec(fx) * sr); if (s.act && fx <= F_ECH) tail[size_t(fx)] = 0; } // só reverb, delay e echo têm rabo (antes a distorção e o filtro escreviam fora da lista)
+    else if (field == FF_STYLE) { const int ns = int(clampf(v, 0, 2)); if (fx == F_REV && ns != s.style && !s.act && tail[F_REV] <= 0 && ret[F_REV].v < 1e-4f) verb.clear(); s.style = ns; } // limpar com o reverb soando dava estalo; a tela manda o estado inteiro a cada mexida
     else if (field == FF_MASK) s.mask = (s.mask & ~uint64_t(0x3FFF)) | (uint64_t(v) & 0x3FFF);
     else if (field == FF_MASTER) s.master = v != 0;
     else if (field == FF_XB) s.xb = v;
@@ -70,8 +70,8 @@ public:
   }
   bool on(int fx, int lane) const { const auto& s = st[size_t(fx)]; return s.act && !s.master && (s.mask >> lane & 1u); }
   bool onMaster(int fx) const { const auto& s = st[size_t(fx)]; return s.act && s.master; }
-  bool laneInserts(int lane) const { return on(F_DST, lane) || on(F_FLT, lane); }
-  bool masterInserts() const { return onMaster(F_DST) || onMaster(F_FLT); }
+  bool laneInserts(int lane) const { return on(F_DST, lane) || on(F_FLT, lane) || ins[size_t(lane)].fading(); }
+  bool masterInserts() const { return onMaster(F_DST) || onMaster(F_FLT) || ins[MAXL].fading(); }
   // uma vez por bloco: coeficientes e o que precisa rodar
   void update(int n) {
     const auto& D = st[F_DLY]; const auto& E = st[F_ECH]; const auto& R = st[F_REV]; const auto& F = st[F_FLT];
@@ -79,21 +79,26 @@ public:
     verb.set(R.style, RT[R.style] * (.35f + R.p[P_DECAY] * 1.3f), toneHz(R.p[P_TONE]), PRE[R.style]);
     dDt.t = std::min(1.9f, dlyBeats() * 60 / bpm) * sr; eDt.t = std::min(3.9f, echBeats() * 60 / bpm) * sr;
     dFb = std::min(.88f, D.p[P_FB] * .9f); eFb = std::min(.93f, E.p[P_FB] * .97f);
-    dTone.set(toneHz(D.p[P_TONE]) * (D.style == 2 ? .35f : 1), .7f, sr); dTone2 = dTone;
-    eHp.set(E.style == 1 ? 380.f : 140.f, .7f, sr); eHp2 = eHp; eLp.set(E.style == 1 ? 2300.f : E.style == 2 ? 4200.f : 6500.f, .7f, sr); eLp2 = eLp;
+    dTone.set(toneHz(D.p[P_TONE]) * (D.style == 2 ? .35f : 1), .7f, sr); dTone2.like(dTone);
+    eHp.set(E.style == 1 ? 380.f : 140.f, .7f, sr); eHp2.like(eHp); eLp.set(E.style == 1 ? 2300.f : E.style == 2 ? 4200.f : 6500.f, .7f, sr); eLp2.like(eLp);
     for (int k = 0; k < 3; ++k) { bool live = st[size_t(k)].act || tail[size_t(k)] > 0; run[size_t(k)] = live || ret[size_t(k)].v > 1e-4f; static const float G[3] = { 1.6f, 1.1f, 1.25f }; ret[size_t(k)].t = live ? st[size_t(k)].p[P_MIX] * G[k] : 0; if (tail[size_t(k)] > 0) tail[size_t(k)] = std::max<int64_t>(0, tail[size_t(k)] - n); }
     // filtro: corte por estilo, ressonância e LFO no tempo da música (meia volta por tempo)
     lfo += TAU * float(bpm / 120.) * float(n) / sr; if (lfo > TAU) lfo -= TAU;
     float v = F.p[P_CUT], hz = F.style == 0 ? 60 * std::pow(300.f, v) : F.style == 1 ? 20 * std::pow(400.f, v) : 150 * std::pow(40.f, v); hz *= std::pow(2.f, std::sin(lfo) * F.p[P_LFO] * 2400 / 1200 * (F.act ? 1 : 0));
-    fHz = hz; fQ = F.style == 2 ? 1 + F.p[P_RES] * 9 : qFromDb(.7f + F.p[P_RES] * 14);
-    const auto& S = st[F_DST]; static const float PREG[3] = { 12, 30, 8 }; dPre = 1 + S.p[P_DRIVE] * PREG[S.style]; dToneHz = toneHz(S.p[P_TONE]);
+    const float kb = 1 - std::exp(-float(n) / (.015f * sr)); auto glide = [&](float& cur, float tgt) { cur = first ? tgt : std::exp(std::log(cur) + (std::log(tgt) - std::log(cur)) * kb); };
+    glide(fHz, hz); fQ = F.style == 2 ? 1 + F.p[P_RES] * 9 : qFromDb(.7f + F.p[P_RES] * 14);
+    const auto& S = st[F_DST]; static const float PREG[3] = { 12, 30, 8 }; glide(dPre, 1 + S.p[P_DRIVE] * PREG[S.style]); glide(dToneHz, toneHz(S.p[P_TONE])); dMix += first ? S.p[P_MIX] - dMix : (S.p[P_MIX] - dMix) * kb; first = false;
     for (auto& i : ins) if (i.used) i.coef(*this);
   }
   // inserção numa linha (ou na master, lane = MAXL): distorção e depois filtro
   void insert(int lane, float& l, float& r) {
-    auto& I = ins[size_t(lane)]; I.used = true; const bool m = lane == MAXL;
-    if (m ? onMaster(F_DST) : on(F_DST, lane)) { const auto& S = st[F_DST]; static const float OUT[3] = { .6f * 1.40f, .4f * 1.58f, .55f * 1.16f }; /* calibrado contra o motor antigo */ float a = shape(I, 0, l * dPre), b = shape(I, 1, r * dPre); I.tl.run(a); I.tr.run(b); float w = S.p[P_MIX] * OUT[S.style]; l = l * (1 - S.p[P_MIX]) + I.tl.lp * w; r = r * (1 - S.p[P_MIX]) + I.tr.lp * w; }
-    if (m ? onMaster(F_FLT) : on(F_FLT, lane)) { const auto& F = st[F_FLT]; I.fl.run(l); I.fr.run(r); float k = F.style == 2 ? 1.8f : 1; l = (F.style == 0 ? I.fl.lp : F.style == 1 ? I.fl.hp : I.fl.bp * I.fl.k) * k; r = (F.style == 0 ? I.fr.lp : F.style == 1 ? I.fr.hp : I.fr.bp * I.fr.k) * k; /* passa-faixa com pico em 0 dB, como no navegador */ }
+    auto& I = ins[size_t(lane)]; const bool m = lane == MAXL; if (!I.used) { I.used = true; I.coef(*this); } // antes o 1º bloco rodava com o filtro zerado
+    // liga e desliga em ~8 ms (antes era seco: estalo); ligando do zero, começa sem a memória da última vez
+    const float tD = (m ? onMaster(F_DST) : on(F_DST, lane)) ? 1.f : 0.f, tF = (m ? onMaster(F_FLT) : on(F_FLT, lane)) ? 1.f : 0.f, kf = 1 - std::exp(-1 / (.008f * sr));
+    if (tD > 0 && I.wD <= 0) I.freshD(); if (tF > 0 && I.wF <= 0) I.freshF();
+    I.wD += (tD - I.wD) * kf; if (tD == 0 && I.wD < 1e-4f) I.wD = 0; I.wF += (tF - I.wF) * kf; if (tF == 0 && I.wF < 1e-4f) I.wF = 0;
+    if (I.wD > 0) { const auto& S = st[F_DST]; static const float OUT[3] = { .6f * 1.40f, .4f * 1.58f, .55f * 1.16f }; /* calibrado contra o motor antigo */ float a = shape(I, 0, l * dPre), b = shape(I, 1, r * dPre); I.tl.run(a); I.tr.run(b); float w = dMix * OUT[S.style], xl = l * (1 - dMix) + I.tl.lp * w, xr = r * (1 - dMix) + I.tr.lp * w; l += (xl - l) * I.wD; r += (xr - r) * I.wD; }
+    if (I.wF > 0) { const auto& F = st[F_FLT]; I.fl.run(l); I.fr.run(r); float k = F.style == 2 ? 1.8f : 1, xl = (F.style == 0 ? I.fl.lp : F.style == 1 ? I.fl.hp : I.fl.bp * I.fl.k) * k, xr = (F.style == 0 ? I.fr.lp : F.style == 1 ? I.fr.hp : I.fr.bp * I.fr.k) * k; /* passa-faixa com pico em 0 dB, como no navegador */ l += (xl - l) * I.wF; r += (xr - r) * I.wF; }
   }
   // envios de uma linha (ou da master) para reverb, delay e echo
   void send(int lane, int i, float l, float r) {
@@ -111,9 +116,9 @@ public:
   void clearSends(int n) { for (int i = 0; i < n; ++i) rL[i] = rR[i] = dL[i] = dR[i] = eL[i] = eR[i] = 0; }
   float revK = .9f;
 private:
-  struct Ins { bool used = false; Svf tl, tr, fl, fr; Sat s0, s1; float hold[2] {}, ph = 0; void coef(const Effects& e) { tl.set(e.dToneHz, .7f, e.sr); tr = tl; fl.set(e.fHz, e.fQ, e.sr); fr.set(e.fHz, e.fQ, e.sr); } };
+  struct Ins { bool used = false; Svf tl, tr, fl, fr; Sat s0, s1; float hold[2] {}, ph = 0, wD = 0, wF = 0; bool fading() const { return wD > 0 || wF > 0; } void freshD() { tl.reset(); tr.reset(); s0 = s1 = Sat(); hold[0] = hold[1] = 0; } void freshF() { fl.reset(); fr.reset(); } void coef(const Effects& e) { tl.set(e.dToneHz, .7f, e.sr); tr.like(tl); fl.set(e.fHz, e.fQ, e.sr); fr.set(e.fHz, e.fQ, e.sr); } };
   std::array<Ins, MAXL + 1> ins {}; Verb verb; Line dl, dr, el, er; Smooth dDt, eDt; std::array<Smooth, 3> ret; std::array<int64_t, 3> tail {}; std::array<bool, 3> run {};
-  float dFb = 0, eFb = 0, lfo = 0, wow = 0, fHz = 1000, fQ = .7f, dPre = 1, dToneHz = 6000; Svf dTone, dTone2, eHp, eHp2, eLp, eLp2; Sat dSat, dSat2, eSat, eSat2;
+  bool first = true; float dMix = 1; float dFb = 0, eFb = 0, lfo = 0, wow = 0, fHz = 1000, fQ = .7f, dPre = 1, dToneHz = 6000; Svf dTone, dTone2, eHp, eHp2, eLp, eLp2; Sat dSat, dSat2, eSat, eSat2;
   float dlyBeats() const { static const float B[3] = { .75f, .5f, 1 }; const auto& s = st[F_DLY]; return s.xb > 0 ? s.xb : B[s.style]; }
   float echBeats() const { static const float B[6] = { .125f, .25f, .5f, .75f, 1, 2 }; return B[int(std::lround(st[F_ECH].p[P_BEAT] * 5))]; }
   // distorção: Drive arredonda, Fuzz corta torto, Crush reduz bits e amostras
@@ -170,7 +175,7 @@ public:
     if (w > 1e-4f) { const float D = .1f * sr, rate = std::pow(2.f, semi / 12); pph += (1 - rate) / D; pph -= std::floor(pph); float p2 = pph + .5f; p2 -= std::floor(p2); float d1 = 8 + pph * D, d2 = 8 + p2 * D, w1 = std::sin(PI * pph), w2 = std::sin(PI * p2); float a = pl.at(d1) * w1 + pl.at(d2) * w2, b = pr.at(d1) * w1 + pr.at(d2) * w2; L = L * (1 - w) + a * w; R = R * (1 - w) + b * w; }
     // eco de dub: tocar joga o som no eco; soltar deixa o rabo sumir. Nunca cresce: cada volta sai mais fraca
     send.t = eOn ? 1 : 0; float s = send.next(); eFb += ((eOn || ech > 0 ? eFbT : 0) - eFb) * .0005f; if (ech > 0 && !eOn) --ech;
-    if (eOn || ech > 0) { if ((k & 15) == 0) { eLp.set(eLpHz, qFromDb(.9f), sr); eLp2 = eLp; eHp.set(260, .7f, sr); eHp2 = eHp; } wob += TAU * .35f / sr; if (wob > TAU) wob -= TAU; float t = eTime.next() + .0012f * sr * std::sin(wob), a = el.at(t), b = er.at(t);
+    if (eOn || ech > 0) { if ((k & 15) == 0) { eLp.set(eLpHz, qFromDb(.9f), sr); eLp2.like(eLp); eHp.set(260, .7f, sr); eHp2.like(eHp); } wob += TAU * .35f / sr; if (wob > TAU) wob -= TAU; float t = eTime.next() + .0012f * sr * std::sin(wob), a = el.at(t), b = er.at(t);
       eHp.run(a); eHp2.run(b); eLp.run(eHp.hp); eLp2.run(eHp2.hp); float fa = esa.run(eLp.lp * 1.6f) / 1.6f, fb = esb.run(eLp2.lp * 1.6f) / 1.6f; el.put(L * s + fa * eFb); er.put(R * s + fb * eFb); L += fa * .8f; R += fb * .8f; }
     // a memória curta do que está tocando (para reverse, scratch e tape stop) para de gravar enquanto a fita toca
     float lv = live.next(); L *= lv; R *= lv;

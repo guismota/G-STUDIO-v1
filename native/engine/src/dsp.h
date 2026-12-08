@@ -24,6 +24,7 @@ struct Svf { // filtro de estado variável (passa-baixa, faixa e alta ao mesmo t
   float g = 0, k = 1, a1 = 0, a2 = 0, a3 = 0, z1 = 0, z2 = 0, lp = 0, bp = 0, hp = 0;
   void set(float f, float q, float sr) { g = std::tan(PI * clampf(f, 10.f, sr * .47f) / sr); k = 1 / q; a1 = 1 / (1 + g * (g + k)); a2 = g * a1; a3 = g * a2; }
   void reset() { z1 = z2 = 0; }
+  void like(const Svf& o) { g = o.g; k = o.k; a1 = o.a1; a2 = o.a2; a3 = o.a3; } // só o ajuste de outro filtro; a memória do som (z1, z2) fica (copiar o filtro inteiro dava um tranco a cada bloco)
   void run(float x) { float v3 = x - z2; bp = a1 * z1 + a2 * v3; lp = z2 + a2 * z1 + a3 * v3; z1 = 2 * bp - z1; z2 = 2 * lp - z2; hp = x - k * bp - lp; }
 };
 struct Smooth { float v = 0, t = 0, k = .01f; void time(float sec, float sr) { k = 1 - std::exp(-1 / (sec * sr)); } void snap(float x) { v = t = x; } float next() { v += (t - v) * k; return v; } };
