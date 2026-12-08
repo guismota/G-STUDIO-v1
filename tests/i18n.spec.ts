@@ -501,6 +501,7 @@ test.describe('idiomas', () => {
       await page.clock.runFor(500);
       // editor de cena (uma cena vazia abre o editor)
       await page.locator('#scenes .sc').nth(6).dispatchEvent('pointerdown');
+      await page.locator('#scenes .sc').nth(6).dispatchEvent('pointerup'); // desde a 1.7.11.3 a cena vazia abre ao soltar
       await page.clock.runFor(400);
       await expect(page.locator('#sceneEd')).toHaveClass(/open/);
       await check('#sceneEd');

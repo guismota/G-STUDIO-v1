@@ -12,6 +12,7 @@ function rlKeys(e){
   if(k==='KeyZ'){e.preventDefault();e.stopPropagation();$('#rlOctDn').click();return}
   if(k==='KeyX'){e.preventDefault();e.stopPropagation();$('#rlOctUp').click();return}
   if(k==='KeyC'||k==='KeyV'){e.preventDefault();e.stopPropagation();RL.vel=Math.max(1,Math.min(127,RL.vel+(k==='KeyV'?16:-16)));const r=$('#rlMt');if(r)r.textContent=tr('roll.octave',{note:nName(RL.base),vel:RL.vel});return}
+  if(k==='Backspace'||k==='Delete'){e.preventDefault();e.stopPropagation();act('roll.delNote');return}
   if(k==='Space'){e.preventDefault();e.stopPropagation();if(!e.repeat)$('#rlPlay').click();return}
   if(k==='KeyR'){e.preventDefault();e.stopPropagation();if(!e.repeat)$('#rlRec').click();return}
 }

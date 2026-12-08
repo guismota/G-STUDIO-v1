@@ -1,5 +1,5 @@
 import { LATE } from '../app/late.js';
-import { $, CFG, ICON, LN, act, cols, draft, editing, engine, flash, getPat, reduceMotion, saveScenes, scenes, tr } from '../app/all.js';
+import { $, CFG, ICON, LN, act, cols, draft, editMode, editing, engine, flash, getPat, pressPad, reduceMotion, saveScenes, scenes, tr } from '../app/all.js';
 // ---------- Cenas ----------
 function launchScene(i){
   const sc=scenes[i];
@@ -64,7 +64,7 @@ function buildScenes(){
   for(let i=0;i<8;i++){
     const b=document.createElement('button');b.className='hw sc';
     b.innerHTML='<span class="led"></span><b>'+(i+1)+'</b><span>'+tr('scene.label')+'</span>';
-    b.addEventListener('pointerdown',e=>{e.preventDefault();act('scene.pad',i)});
+    pressPad(b,()=>editMode||!scenes[i],()=>act('scene.pad',i));
     slotEls.push(b);s.appendChild(b);
   }
   const x=document.createElement('button');x.className='hw sc';x.id='stopall';x.innerHTML=ICON.stop+tr('scene.stop');

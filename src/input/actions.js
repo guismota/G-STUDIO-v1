@@ -2,7 +2,7 @@
 // Toques nos pads e nas cenas, botões principais, atalhos de teclado, o Musical Typing do piano roll e o MIDI do app
 // nativo (veja input/midi.js) chamam estas ações; elas geram os comandos do protocolo (engine.send) ou abrem telas. Assim, um
 // controlador MIDI vai disparar exatamente o mesmo que um toque na tela.
-import { $, K, RL, RX, bpm, closeRmx, cols, doRedo, doUndo, editMode, engine, flash, getPat, kFiltK, kMstK, kPump, launchScene, openCfg, openKb, openProjList, openProjSave, openRmx, openSceneEditor, padTap, playing, rlNoteOff, rlNoteOn, scenes, setBpm, toggleMixer, tr, updSoloUI } from '../app/all.js';
+import { $, K, RL, RX, bpm, closeRmx, cols, delSel, doRedo, doUndo, editMode, engine, flash, getPat, kFiltK, kMstK, kPump, launchScene, openCfg, openKb, openProjList, openProjSave, openRmx, openSceneEditor, padTap, playing, rlNoteOff, rlNoteOn, scenes, setBpm, toggleMixer, tr, updSoloUI } from '../app/all.js';
 const ACT={
   // transporte e clipes
   'transport.toggle':()=>{ // botão tocar/parar e barra de espaço
@@ -24,6 +24,7 @@ const ACT={
   'lane.solo':li=>{const c=cols[li];if(c&&c.padEls&&c.padEls[0]){const sb=c.padEls[0].parentElement.querySelector('.solo');if(sb)sb.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));return true}},
   'lane.mute':li=>{const c=cols[li];if(c&&c.padEls&&c.padEls[0]){const mb=c.padEls[0].parentElement.querySelector('.mute');if(mb)mb.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));return true}},
   // notas ao vivo no piano roll (teclado da tela, Musical Typing e teclado MIDI no app nativo)
+  'roll.delNote':()=>delSel(), // Delete ou Backspace no piano roll: apaga a nota marcada
   'note.on':(m,id,v)=>{if(!RL.keys[id]){engine.send({type:'audio.unlock'});rlNoteOn(m,id,v)}},
   'note.off':id=>rlNoteOff(id),
   // volume de uma linha e knobs do master, pelo MIDI (os mesmos comandos dos knobs da tela; o knob acompanha)

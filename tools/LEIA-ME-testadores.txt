@@ -35,6 +35,12 @@ O QUE TEM DE NOVO
   "One Shots", num arquivo .zip). Arrastadas para outro programa de música, as faixas e o
   MIDI se encaixam no mesmo ponto. Os efeitos na música toda e o Remix FX ficam só na
   música inteira.
+- Piano roll como num programa de música: toque no vazio cria a nota (com o tamanho da
+  última que você usou); toque na nota marca; arraste pelo meio para mudar o tempo e a
+  nota; arraste pelas pontas para mudar o começo ou o fim; dois toques (ou o botão
+  "Apagar nota", ou a tecla Delete) apagam. No iPad, dois dedos rolam a grade.
+- Pads e cenas vazios só abrem o editor quando o dedo solta sem ter escorregado.
+  Pads com loop continuam disparando no instante do toque.
 
 Continua como antes:
 - Controladores MIDI: conecte o aparelho e veja em Configurações > MIDI ("Ligar controles"

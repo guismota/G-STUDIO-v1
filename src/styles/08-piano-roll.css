@@ -40,3 +40,10 @@
 .kbk.out{background:linear-gradient(#1c1c1c,#040404)}
 .kw.dn,.kbk.dn{background:var(--grad)!important;color:#000}
 @media (prefers-reduced-motion:no-preference){#roll.open{animation:fadeup .3s cubic-bezier(.2,.8,.2,1)}.kw,.kbk{transition:background .08s}}
+/* nota marcada (1.7.11.3): mais clara, contorno branco e alças nas pontas */
+.ncell.on.sel{filter:brightness(1.3);box-shadow:inset 0 2px 0 #fff,inset 0 -2px 0 #fff}
+.ncell.on.sel.st{box-shadow:inset 0 2px 0 #fff,inset 0 -2px 0 #fff,inset 4px 0 0 #fff}
+.ncell.on.sel.end{box-shadow:inset 0 2px 0 #fff,inset 0 -2px 0 #fff,inset -4px 0 0 #fff}
+.ncell.on.sel.st.end{box-shadow:inset 0 0 0 2px #fff,inset 4px 0 0 #fff,inset -4px 0 0 #fff}
+.rgrid .nrow span,#edGrid .nrow span{touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.hw.rldel:disabled{opacity:.35}

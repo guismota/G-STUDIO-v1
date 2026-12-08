@@ -1,5 +1,5 @@
 import { LATE } from '../app/late.js';
-import { $, CFG, DEV, ED, ICON, LN, STYLES, act, buildRows, cellAt, cols, cur, curBar, curData, engine, firstEmpty, flash, getPat, inScale, isChordT, isMono, isRoot, keyName, loadInto, nName, noteDown, noteMove, paintNotes, painting, playing, pmN, refreshPads, saveUser, style, syncPreview, tr, userPats } from '../app/all.js';
+import { $, CFG, DEV, ED, ICON, LN, STYLES, act, buildRows, cols, cur, curBar, curData, delSel, engine, firstEmpty, flash, getPat, inScale, isChordT, isMono, isRoot, keyName, loadInto, nName, noteGrid, paintNotes, playing, pmN, refreshPads, saveUser, style, syncPreview, tr, userPats } from '../app/all.js';
 // ---------- Piano roll (página cheia, com gravação) ----------
 const RL={open:false,base:36,rec:false,count:true,met:true,keys:{},kbEls:{},last:''};
 const BLACK=[1,3,6,8,10];
@@ -7,7 +7,7 @@ function openRoll(ci,pi){
   engine.send({type:'audio.unlock'});
   const c=cols[ci],src=getPat(c,pi);
   ED.ci=ci;ED.kind='note';ED.target=pi>=4?pi-4:firstEmpty(c);
-  ED.len=src?(src.len||16):16;ED.prev=false;ED.lastPos=-1;ED.bar=0;
+  ED.len=src?(src.len||16):16;ED.prev=false;ED.sel=null;ED.lastLen=1;ED.lastPos=-1;ED.bar=0;
   loadInto(c,src);
   RL.base=c.type==='sub'?24:c.type==='bass'?36:isChordT(c.type)?48:60;
   RL.rec=false;engine.send({type:'transport.metronome',on:false});RL.last='';
@@ -137,7 +137,8 @@ $('#rlLen').querySelectorAll('button').forEach(b=>b.onclick=()=>{
   ED.len=nl;syncPreview();rlBuild();rlUI();
 });
 $('#rlScale').querySelectorAll('button').forEach(b=>b.onclick=()=>{ED.chrom=+b.dataset.c===1;rlBuild();rlUI()});
-$('#rlClear').onclick=()=>{ED.notes=[];syncPreview();rlBuild()};
+$('#rlDelNote').onclick=()=>delSel();
+$('#rlClear').onclick=()=>{ED.notes=[];ED.sel=null;syncPreview();rlBuild()};
 $('#rlClose').onclick=closeRoll;
 $('#rlOctDn').onclick=()=>{RL.base=Math.max(12,RL.base-12);rlBuildKb()};
 $('#rlOctUp').onclick=()=>{RL.base=Math.min(84,RL.base+12);rlBuildKb()};
@@ -160,10 +161,8 @@ $('#rlSave').onclick=()=>{
     if(m!==null&&m!==k.m){act('note.off',e.pointerId);act('note.on',m,e.pointerId)}
   });
   ['pointerup','pointercancel'].forEach(ev=>kb.addEventListener(ev,e=>act('note.off',e.pointerId)));
-  // desenhar notas com o dedo na grade
-  const g=$('#rlGrid');
-  g.addEventListener('pointerdown',e=>{const el=cellAt(e.clientX,e.clientY);if(!el)return;e.preventDefault();noteDown(el)});
-  g.addEventListener('pointermove',e=>{if(painting===null)return;const el=cellAt(e.clientX,e.clientY);if(el)noteMove(el)});
+  // notas na grade: criar, marcar, mover, esticar e apagar (editor.js, noteGrid)
+  noteGrid($('#rlGrid'));
 })();
 function rlTick(){ // atualiza o display do piano roll
   if(!RL.open)return;

@@ -39,3 +39,5 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;padding:0;background:n
 .grpl{display:flex;flex-direction:column;gap:4px}
 .knobs{display:flex;gap:12px;align-items:flex-end}
 
+/* 1.7.11.3: nenhuma área faz o efeito elástico nem passa a rolagem para a de trás; cada uma só rola se não couber */
+*{overscroll-behavior:none}

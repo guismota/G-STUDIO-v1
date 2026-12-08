@@ -157,31 +157,112 @@ function buildNoteGrid(){
   g.appendChild(wrap);paintNotes();
 }
 function paintNotes(){
+  const sel=ED.sel&&ED.notes.includes(ED.sel)?ED.sel:null;if(!sel)ED.sel=null;
   ED.cells.forEach((row,r)=>{const m=ED.rows[r];row.forEach((e,i)=>{
     const n=noteAt(m,i);
     e.classList.toggle('on',!!n);e.classList.toggle('st',!!n&&i===n.s);e.classList.toggle('end',!!n&&i===n.s+n.l-1);
+    e.classList.toggle('sel',!!n&&n===sel);
   })});
+  const d=document.querySelectorAll('.rldel');d.forEach(b=>b.disabled=!sel);
 }
-function noteDown(el){
-  const m=ED.rows[+el.dataset.r],i=+el.dataset.i,ex=noteAt(m,i);
-  if(ex){ED.notes.splice(ED.notes.indexOf(ex),1);painting={erase:true}}
-  else{
-    if(isMono()){ // baixo e lead: uma nota por vez
-      ED.notes=ED.notes.filter(n=>n.s!==i);
-      ED.notes.forEach(n=>{if(n.s<i&&n.s+n.l>i)n.l=i-n.s});
+// ---------- notas como numa DAW (piano roll e editor de notas) ----------
+// toque no vazio cria a nota (com o último tamanho usado); toque na nota marca; dois toques apagam;
+// arrastar pelo meio move no tempo e na altura; pelas pontas estica o começo ou o fim.
+// No toque, dois dedos rolam a grade; um dedo nos nomes das notas também rola (o navegador cuida).
+ED.sel=null;ED.lastLen=1;
+const TAP=7,DBL=350;
+function playNote(m){if(ED.ci>=0)engine.send({type:'note.play',lane:cols[ED.ci].key,note:m})}
+function cellBox(r,i){const e=ED.cells[r]&&ED.cells[r][i];return e?e.getBoundingClientRect():null}
+// zona da nota tocada: 'l' (começo), 'r' (fim) ou 'm' (meio)
+function zoneOf(n,r,x){
+  const a=cellBox(r,n.s),b=cellBox(r,n.s+n.l-1);if(!a||!b)return 'm';
+  const w=b.right-a.left,z=Math.min(14,w/3);
+  if(x-a.left<z)return 'l';
+  if(b.right-x<z)return 'r';
+  return 'm';
+}
+// ao soltar: a nota mexida tira o que ficou embaixo dela (uma nota por vez no baixo e no lead)
+function settle(n){
+  if(!n||!ED.notes.includes(n))return;
+  const same=o=>o!==n&&(isMono()||o.m===n.m),e=n.s+n.l;
+  ED.notes=ED.notes.filter(o=>!(same(o)&&o.s>=n.s&&o.s<e));
+  ED.notes.forEach(o=>{if(same(o)&&o.s<n.s&&o.s+o.l>n.s)o.l=n.s-o.s});
+}
+function delSel(){
+  const n=ED.sel;if(!n||!ED.notes.includes(n))return false;
+  ED.notes.splice(ED.notes.indexOf(n),1);ED.sel=null;paintNotes();syncPreview();return true;
+}
+function noteGrid(g){
+  const pts=new Map();let G=null,last={n:null,t:0};
+  const hit=(x,y)=>{const e=document.elementFromPoint(x,y),c=e&&e.closest?e.closest('.ncell'):null;return c&&g.contains(c)?c:null};
+  const rowAtY=y=>{let best=-1,bd=1e9;ED.cells.forEach((row,r)=>{const e=row.find(Boolean);if(!e)return;const b=e.getBoundingClientRect(),d=y<b.top?b.top-y:y>b.bottom?y-b.bottom:0;if(d<bd){bd=d;best=r}});return best};
+  const colAtX=(r,x)=>{const row=ED.cells[r];if(!row)return -1;let best=-1,bd=1e9;row.forEach((e,i)=>{if(!e)return;const b=e.getBoundingClientRect(),d=x<b.left?b.left-x:x>b.right?x-b.right:0;if(d<bd){bd=d;best=i}});return best};
+  const cancel=()=>{if(G&&G.snap){ED.notes=G.snap;ED.sel=G.sel0;paintNotes();syncPreview()}G=null};
+  g.addEventListener('pointerdown',e=>{
+    if(ED.kind!=='note')return;
+    pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(e.pointerType==='touch'&&pts.size>=2){ // dois dedos: desfaz o que o primeiro começou e rola
+      cancel();const ys=[...pts.values()].map(p=>p.y);G={scroll:true,y0:ys.reduce((a,b)=>a+b,0)/ys.length,top0:g.scrollTop};e.preventDefault();return}
+    if(e.button>0)return;
+    const el=hit(e.clientX,e.clientY);if(!el)return;
+    e.preventDefault();try{g.setPointerCapture(e.pointerId)}catch(_){}
+    const r=+el.dataset.r,i=+el.dataset.i,m=ED.rows[r];
+    // cópia das notas para desfazer se um segundo dedo encostar (a nota marcada aponta para a cópia)
+    G={id:e.pointerId,x0:e.clientX,y0:e.clientY,r0:r,i0:i,moved:false,snap:ED.notes.map(n=>({...n})),sel0:null};
+    G.snap.forEach((c,k)=>{if(ED.notes[k]===ED.sel)G.sel0=c});
+    let n=noteAt(m,i);
+    // perto da ponta direita da nota marcada (no vazio logo depois dela) também estica
+    if(!n&&ED.sel&&ED.sel.m===m&&i===ED.sel.s+ED.sel.l){const b=cellBox(r,ED.sel.s+ED.sel.l-1);if(b&&e.clientX-b.right<12){n=ED.sel;G.zone='r'}}
+    if(n){
+      G.n=n;G.zone=G.zone||zoneOf(n,r,e.clientX);G.s0=n.s;G.l0=n.l;G.m0=n.m;G.wasSel=ED.sel===n;
+      ED.sel=n;if(G.zone==='m')playNote(n.m);
+    }else{
+      const l=Math.max(1,Math.min(ED.lastLen||1,ED.len-i));
+      n={m,s:i,l};ED.notes.push(n);ED.sel=n;G.n=n;G.zone='r';G.s0=i;G.l0=l;G.m0=m;G.made=true;playNote(m);
     }
-    const n={m,s:i,l:1};ED.notes.push(n);painting={note:n};engine.send({type:'note.play',lane:cols[ED.ci].key,note:m});
-  }
-  paintNotes();syncPreview();
-}
-function noteMove(el){
-  const m=ED.rows[+el.dataset.r],i=+el.dataset.i;
-  if(painting.erase){const ex=noteAt(m,i);if(ex){ED.notes.splice(ED.notes.indexOf(ex),1);paintNotes();syncPreview()}return}
-  const n=painting.note;if(m!==n.m||i<n.s)return;
-  let l=i-n.s+1;
-  ED.notes.forEach(o=>{if(o!==n&&o.s>n.s&&(isMono()||o.m===n.m))l=Math.min(l,o.s-n.s)});
-  l=Math.min(l,ED.len-n.s);
-  if(l!==n.l){n.l=l;paintNotes();syncPreview()}
+    paintNotes();syncPreview();
+  });
+  g.addEventListener('pointermove',e=>{
+    if(pts.has(e.pointerId))pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(!G){ // mouse sem botão: o cursor mostra o que o arrasto vai fazer
+      if(e.pointerType==='mouse'&&ED.kind==='note'){const el=hit(e.clientX,e.clientY);let c='';
+        if(el){const r=+el.dataset.r,n=noteAt(ED.rows[r],+el.dataset.i);if(n){const z=zoneOf(n,r,e.clientX);c=z==='m'?'grab':'ew-resize'}}
+        if(g.style.cursor!==c)g.style.cursor=c}
+      return}
+    if(G.scroll){const ys=[...pts.values()].map(p=>p.y),y=ys.reduce((a,b)=>a+b,0)/ys.length;g.scrollTop=G.top0-(y-G.y0);return}
+    if(e.pointerId!==G.id)return;
+    if(!G.moved&&Math.hypot(e.clientX-G.x0,e.clientY-G.y0)<TAP)return;
+    G.moved=true;
+    const n=G.n,r=G.zone==='m'?rowAtY(e.clientY):G.r0,i=colAtX(r<0?G.r0:r,e.clientX);if(i<0)return;
+    let ch=false;
+    if(G.zone==='m'){
+      const s=Math.max(0,Math.min(ED.len-n.l,G.s0+(i-G.i0))),m=r>=0?ED.rows[r]:n.m;
+      if(m!==n.m){n.m=m;playNote(m);ch=true}
+      if(s!==n.s){n.s=s;ch=true}
+    }else if(G.zone==='r'){
+      const l=Math.max(1,Math.min(ED.len-n.s,i-n.s+1));if(l!==n.l){n.l=l;ch=true}
+    }else{
+      const end=G.s0+G.l0,s=Math.max(0,Math.min(end-1,i));if(s!==n.s){n.s=s;n.l=end-s;ch=true}
+    }
+    if(ch){paintNotes();syncPreview()}
+  });
+  const up=e=>{
+    pts.delete(e.pointerId);
+    if(!G)return;
+    if(G.scroll){if(!pts.size)G=null;return}
+    if(e.pointerId!==G.id)return;
+    if(e.type==='pointercancel'){cancel();return}
+    const n=G.n,now=performance.now();
+    if(!G.moved&&!G.made){ // toque sem arrastar numa nota: marca; dois toques seguidos apagam
+      if(last.n===n&&now-last.t<DBL&&G.wasSel){delSel();last={n:null,t:0};G=null;return}
+      last={n,t:now};
+    }else last={n:G.made?n:null,t:G.made?now:0};
+    if(G.moved&&G.zone!=='m')ED.lastLen=n.l;
+    if(G.made&&!G.moved)ED.lastLen=n.l;
+    settle(n);G=null;paintNotes();syncPreview();
+  };
+  ['pointerup','pointercancel'].forEach(ev=>g.addEventListener(ev,up));
+  g.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')g.style.cursor=''});
 }
 function setCell(el,v){
   const r=+el.dataset.r,i=+el.dataset.i;if(ED.grid[r][i]===v)return;
@@ -192,16 +273,17 @@ function cellAt(x,y){const e=document.elementFromPoint(x,y);const c=e&&e.closest
 const edg=$('#edGrid');
 edg.addEventListener('pointerdown',e=>{
   const el=cellAt(e.clientX,e.clientY);if(!el)return;e.preventDefault();
-  if(ED.kind==='note'){noteDown(el);return}
+  if(ED.kind==='note')return; // notas: noteGrid
   const cur=ED.grid[+el.dataset.r][+el.dataset.i];
   if(ED.mode==='vel'){painting={vel:true};setCell(el,Math.round(velAt(el,e.clientY)*20)/20);return}
   painting=cur?0:1;setCell(el,painting);
 });
 edg.addEventListener('pointermove',e=>{
   if(painting===null)return;const el=cellAt(e.clientX,e.clientY);if(!el)return;
-  if(ED.kind==='note')noteMove(el);else if(painting&&painting.vel){setCell(el,Math.round(velAt(el,e.clientY)*20)/20)}else setCell(el,painting);
+  if(ED.kind==='note')return;if(painting&&painting.vel){setCell(el,Math.round(velAt(el,e.clientY)*20)/20)}else setCell(el,painting);
 });
 ['pointerup','pointercancel'].forEach(ev=>window.addEventListener(ev,()=>{painting=null}));
+noteGrid(edg);
 $('#ceLen').querySelectorAll('button').forEach(b=>b.onclick=()=>{
   const c=cols[ED.ci],nl=+b.dataset.l;if(nl===ED.len)return;
   if(ED.kind==='note'){
@@ -240,4 +322,4 @@ $('#ceSave').onclick=()=>{
 };
 
 
-export { ED, LN, buildEdGrid, buildRows, cellAt, curData, firstEmpty, inScale, isChordT, isMono, isRoot, keyName, loadInto, nName, noteDown, noteMove, openClipEditor, paintNotes, painting, syncPreview };
+export { ED, LN, buildEdGrid, buildRows, curData, delSel, firstEmpty, inScale, isChordT, isMono, isRoot, keyName, loadInto, nName, noteGrid, openClipEditor, paintNotes, syncPreview };

@@ -238,6 +238,61 @@ test('piano roll: gravar uma nota pelo teclado do computador', async ({ page }, 
   await expect(page.locator('#play')).not.toHaveClass(/on/);
 });
 
+// ---------- 1.7.11.3 ----------
+test('piano roll: criar, marcar, mover, esticar e apagar notas como numa DAW (1.7.11.3)', async ({ page }, info) => {
+  test.skip(!isMainView(info) || TARGET === 'legacy', 'só na versão nova');
+  await prepare(page, info);
+  await enterHouse(page);
+  await gs(page, 'openClipEditor', 'bass', 4); // loop vazio do baixo ("Meu 1")
+  await page.waitForTimeout(600);
+  const cell = (r: number, i: number) => page.locator(`#rlGrid .ncell[data-r="${r}"][data-i="${i}"]`);
+  const box = async (r: number, i: number) => (await cell(r, i).boundingBox())!;
+  const notes = () => page.evaluate(() => [...document.querySelectorAll('#rlGrid .ncell.st')].map(e => {
+    const el = e as HTMLElement, r = +el.dataset.r!, s = +el.dataset.i!;
+    let l = 1; while (document.querySelector(`#rlGrid .ncell[data-r="${r}"][data-i="${s + l}"]:not(.st).on`)) l++;
+    return { r, s, l, sel: el.classList.contains('sel') };
+  }));
+  const tap = async (r: number, i: number, dx = .5) => { const b = await box(r, i); await page.mouse.click(b.x + b.width * dx, b.y + b.height / 2) };
+  const drag = async (x0: number, y0: number, x1: number, y1: number) => {
+    await page.mouse.move(x0, y0); await page.mouse.down(); await page.mouse.move((x0 + x1) / 2, (y0 + y1) / 2, { steps: 4 });
+    await page.mouse.move(x1, y1, { steps: 4 }); await page.mouse.up();
+  };
+  // toque no vazio cria a nota de 1/16, já marcada
+  await tap(6, 2);
+  expect(await notes()).toEqual([{ r: 6, s: 2, l: 1, sel: true }]);
+  // arrastar pelo meio: 3 passos para a direita e 2 linhas para cima
+  let a = await box(6, 2), b = await box(4, 5);
+  await drag(a.x + a.width / 2, a.y + a.height / 2, b.x + b.width / 2, b.y + b.height / 2);
+  expect(await notes()).toEqual([{ r: 4, s: 5, l: 1, sel: true }]);
+  // esticar pela ponta direita até o passo 8 (tamanho 4)
+  a = await box(4, 5); b = await box(4, 8);
+  await drag(a.x + a.width - 2, a.y + a.height / 2, b.x + b.width * .7, b.y + b.height / 2);
+  expect(await notes()).toEqual([{ r: 4, s: 5, l: 4, sel: true }]);
+  // esticar pela ponta esquerda: o começo vai para o passo 3, o fim fica no 8
+  a = await box(4, 5); b = await box(4, 3);
+  await drag(a.x + 2, a.y + a.height / 2, b.x + b.width * .3, b.y + b.height / 2);
+  expect(await notes()).toEqual([{ r: 4, s: 3, l: 6, sel: true }]);
+  // nota nova nasce com o último tamanho usado (6)
+  await tap(8, 10);
+  expect(await notes()).toEqual([{ r: 4, s: 3, l: 6, sel: false }, { r: 8, s: 10, l: 6, sel: true }]);
+  // toque marca; dois toques apagam
+  await tap(4, 5); await page.waitForTimeout(450);
+  expect((await notes()).find(n => n.r === 4)!.sel).toBe(true);
+  await tap(4, 5); await tap(4, 5);
+  expect(await notes()).toEqual([{ r: 8, s: 10, l: 6, sel: false }]);
+  // botão Apagar nota e tecla Delete
+  await expect(page.locator('#rlDelNote')).toBeDisabled();
+  await tap(8, 12); await expect(page.locator('#rlDelNote')).toBeEnabled();
+  await page.keyboard.press('Delete');
+  expect(await notes()).toEqual([]);
+  // no baixo, uma nota por vez: soltar uma nota em cima de outra corta a de baixo
+  await page.waitForTimeout(450);
+  await tap(5, 0); await page.waitForTimeout(450); await tap(9, 8); await page.waitForTimeout(450);
+  a = await box(9, 8); b = await box(9, 2);
+  await drag(a.x + a.width / 2, a.y + a.height / 2, b.x + b.width / 2, b.y + b.height / 2);
+  expect(await notes()).toEqual([{ r: 5, s: 0, l: 2, sel: false }, { r: 9, s: 2, l: 6, sel: true }]);
+});
+
 // ---------- 1.7.9.8 ----------
 test('Remix FX: o eco de dub some sozinho depois de soltar (corrigido na 1.7.9.8)', async ({ page }, info) => {
   test.skip(!isMainView(info) || TARGET === 'legacy', 'só na versão nova: na 1.7.8.1 o eco cresce sem parar');

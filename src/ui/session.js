@@ -20,6 +20,15 @@ function padTap(ci,pi){
 }
 // o motor avisa o que está tocando e na fila (e a cena ativa); a tela guarda o mesmo estado para desenhar os pads
 engine.on('clips',e=>{LATE.sceneOn=e.scene;ALL().forEach(c=>{const s=e.lanes[c.key];if(s){c.active=s.active;c.queued=s.queued}})});
+// pads e cenas (1.7.11.3): o que toca dispara ao encostar (sem atraso ao vivo); o que abriria um editor (pad ou
+// cena vazia, modo Editar) só abre ao soltar, e só se o dedo não andou: rolar ou escorregar não abre nada.
+function pressPad(el,opens,run){
+  let p=null;
+  el.addEventListener('pointerdown',e=>{e.preventDefault();if(!opens()){p=null;run();return}p={id:e.pointerId,x:e.clientX,y:e.clientY}});
+  el.addEventListener('pointermove',e=>{if(p&&e.pointerId===p.id&&Math.hypot(e.clientX-p.x,e.clientY-p.y)>10)p=null});
+  el.addEventListener('pointerup',e=>{if(p&&e.pointerId===p.id){p=null;if(opens())run()}});
+  el.addEventListener('pointercancel',()=>{p=null});
+}
 // arrastar alças: altura de linha e largura de coluna
 function dragger(el,{down,move,up}){
   let on=false,sx=0,sy=0;
@@ -37,6 +46,8 @@ function applyCols(){
 }
 const MINI={fx:1,lead:1,tom:1};
 function isMini(t){return !!MINI[t]&&!(((STYLES[style]||{}).big)||[]).includes(t)}
+// a grade da sessão só rola quando as linhas não cabem; sobra de 1 ou 2 px (borda de um knob) não vira rolagem (1.7.11.3)
+function fitGrid(g){if(g&&g.isConnected)g.classList.toggle('fit',g.scrollHeight-g.clientHeight<=2)}
 function layoutRows(){
   const g=$('#grid');if(!g||!g._spec)return;
   const mn=CFG.size==='l'?46:CFG.size==='s'?24:30,auto=screen!=='main'?'minmax('+(mn+14)+'px,'+(mn*3)+'px)':'minmax('+mn+'px,1fr)';
@@ -46,6 +57,7 @@ function layoutRows(){
   // mínimo de cada linha cai para 22 px (16 nas pequenas), para dar espaço de crescer também nos iPads menores, onde as
   // linhas já ficam no mínimo. Sem gw (o padrão), tudo fica como sempre foi.
   const gwOn=screen==='main'&&!!LAY.gw&&!fix,fr=x=>{const w=x.kind==='drum'?LAY.gw:1;return isMini(x.type)?'minmax(16px,'+(.55*w).toFixed(3)+'fr)':'minmax(22px,'+w.toFixed(3)+'fr)'};
+  requestAnimationFrame(()=>fitGrid(g));
   g.style.gridTemplateRows=g._spec.map(x=>typeof x==='string'?x:(x.h?x.h+'px':fix?fix(x.type):gwOn?fr(x):isMini(x.type)?mini:auto)).join(' ');
 }
 // a linha entre os grupos: arrastar muda o tamanho de todas as linhas de Drums e de Synth juntas; dois toques voltam ao automático
@@ -104,7 +116,7 @@ function buildLane(c,ci){
   for(let pi=0;pi<8;pi++){
     const b=document.createElement('button');b.className='clip';b.dataset.slot=pi;
     b.innerHTML='<span class="nm"></span><span class="pg"></span>';
-    b.addEventListener('pointerdown',e=>{e.preventDefault();act('clip.pad',ci,pi)});
+    pressPad(b,()=>editMode||!getPat(cols[ci],pi),()=>act('clip.pad',ci,pi));
     c.padEls.push(b);c.padNm.push(b.querySelector('.nm'));c.padPg.push(b.querySelector('.pg'));
     row.appendChild(b);
   }
@@ -122,6 +134,7 @@ function buildSession(){
   root.appendChild(ru);
   colResizer(ru.querySelector('.rz-w'),'hw');colResizer(ru.querySelector('.rz-s'),'sw');
   const g=document.createElement('div');g.className='grid';g.id='grid';root.appendChild(g);
+  if(window.ResizeObserver)new ResizeObserver(()=>fitGrid(g)).observe(g);
   const spec=[];let r=1;
   [['Drums',cols.filter(c=>c.kind==='drum')],[screen==='novo'?tr('novo.sounds'):'Synth',cols.filter(c=>c.kind!=='drum')]].filter(x=>x[1].length).forEach(([label,ls],gi)=>{
     if(gi>0){spec.push('6px');
@@ -143,4 +156,4 @@ function buildSession(){
   }
   g._spec=spec;layoutRows();applyCols();refreshPads();refreshFx();
 }
-export { applyCols, buildSession, layoutRows, padTap, refreshPads, updSoloUI };
+export { applyCols, buildSession, layoutRows, padTap, pressPad, refreshPads, updSoloUI };

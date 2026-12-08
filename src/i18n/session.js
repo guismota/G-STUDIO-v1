@@ -87,6 +87,7 @@ const TX_SESSION={
  'roll.countIn':{pt:'Contagem',en:'Count-in'},
  'roll.octDown':{pt:'− Oitava',en:'− Octave'},
  'roll.octUp':{pt:'+ Oitava',en:'+ Octave'},
+ 'roll.delNote':{pt:'Apagar nota',en:'Delete note'},
  'roll.octave':{pt:'Oitava {note} · Vel {vel}',en:'Octave {note} · Vel {vel}'},
  'roll.stopped':{pt:'Parado',en:'Stopped'},
  'roll.ready':{pt:'Se prepara',en:'Get ready'},
