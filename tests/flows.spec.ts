@@ -311,86 +311,23 @@ test('piano roll: criar, marcar, mover, esticar e apagar notas como numa DAW (1.
   await expect(page.locator('#bkModal')).not.toHaveClass(/open/);
 });
 
-test('layouts da sessão: Clássico, Performance e Edição trocam e ficam guardados (1.7.11.5)', async ({ page }, info) => {
+test('layouts da sessão: Clássico e Ao vivo trocam e ficam guardados; Performance e Edição antigos voltam ao Clássico (1.7.11.8)', async ({ page }, info) => {
   test.skip(!isMainView(info) || TARGET === 'legacy', 'só na versão nova');
-  await prepare(page, info);
+  await prepare(page, info, { extra: { gstudio_view: 'perf' } }); // guardado pela 1.7.11.6 ou 1.7.11.7
   await enterHouse(page);
   const cls = () => page.evaluate(() => document.body.className.match(/view-\w+/g));
   expect(await cls()).toEqual(['view-classic']);
-  await expect(page.locator('#viewSel button.on')).toHaveAttribute('data-v', 'classic');
-  await page.locator('#viewSel button[data-v="edit"]').click();
-  expect(await cls()).toEqual(['view-edit']);
-  await expect(page.locator('#viewSel button.on')).toHaveAttribute('data-v', 'edit');
-  expect(await page.evaluate(() => localStorage.getItem('gstudio_view'))).toBe('edit');
-  await gs(page, 'act', 'view.set', 'perf'); // a mesma ação que o MIDI e os atalhos vão usar
-  expect(await cls()).toEqual(['view-perf']);
+  expect(await page.evaluate(() => localStorage.getItem('gstudio_view'))).toBe('classic');
+  await expect(page.locator('#viewSel')).toBeHidden(); // até o Ao vivo chegar (V2)
+  for (const id of ['#edDock']) expect(await page.locator(id).count(), id).toBe(0);
+  await gs(page, 'act', 'view.set', 'edit'); // nome antigo: ignorado
+  expect(await cls()).toEqual(['view-classic']);
+  await gs(page, 'act', 'view.set', 'live'); // a mesma ação que o MIDI e os atalhos vão usar
+  expect(await cls()).toEqual(['view-live']);
   await page.reload();
-  await page.waitForFunction(() => document.body.classList.contains('view-perf'));
-  await expect(page.locator('#viewSel button.on')).toHaveAttribute('data-v', 'perf');
-});
-
-test('layout Performance: só nome e loops, colunas M só com loop seu, sem rolagem (1.7.11.6)', async ({ page }, info) => {
-  test.skip(TARGET === 'legacy', 'só na versão nova');
-  await prepare(page, info);
-  await enterHouse(page);
-  await page.locator('#editTog').click(); // modo editar ligado: o Performance desliga
-  await gs(page, 'act', 'view.set', 'perf');
-  await expect(page.locator('body')).not.toHaveClass(/editing/);
-  const vis = (sel: string) => page.locator(sel).first().isVisible();
-  for (const sel of ['#session .lane .ms', '#session .lane [data-kv]', '#session .lane .strip', '#session > .ruler', '#editTog', '.top .fxc', '#mixBtn', '#saveBtn']) expect(await vis(sel), sel).toBe(false);
-  for (const sel of ['#play', '#recBtn', '#rmxBtn', '#viewSel', '#session .lane .lh b', '#scenes']) expect(await vis(sel), sel).toBe(true);
-  // M1 a M4 escondidas; com um loop seu em M2, só a coluna M2 aparece
-  expect(await page.locator('#session .lane .clip:visible').count()).toBe(await page.locator('#session .lane').count() * 4);
-  await gs(page, 'setUserPat', 'kick', 1, { name: 'Meu 2', len: 16, data: [0, 4, 8, 12], syn: undefined });
-  const lanes = await page.locator('#session .lane').count();
-  expect(await page.locator('#session .lane .clip:visible').count()).toBe(lanes * 5);
-  await expect(page.locator('#session .lane .clip[data-slot="5"]').first()).toBeVisible();
-  await expect(page.locator('#session .lane .clip[data-slot="4"]').first()).toBeHidden();
-  // tudo cabe sem rolar e os pads ficam maiores que no Clássico
-  expect(await page.evaluate(() => { const g = document.querySelector('#grid') as HTMLElement; return g.scrollHeight - g.clientHeight })).toBeLessThanOrEqual(2);
-  const hPerf = (await page.locator('#session .lane .clip').first().boundingBox())!.height;
+  await page.waitForFunction(() => document.body.classList.contains('view-live'));
   await gs(page, 'act', 'view.set', 'classic');
-  const hCls = (await page.locator('#session .lane .clip').first().boundingBox())!.height;
-  expect(hPerf).toBeGreaterThanOrEqual(hCls);
-  await expect(page.locator('#session .lane .ms').first()).toBeVisible();
-});
-
-test('layout Edição: tocar no nome da linha abre o editor no painel ao lado, e trocar de linha pergunta (1.7.11.7)', async ({ page }, info) => {
-  test.skip(TARGET === 'legacy', 'só na versão nova');
-  await prepare(page, info);
-  await enterHouse(page);
-  await gs(page, 'act', 'view.set', 'edit');
-  await expect(page.locator('#edDock')).toBeVisible(); // sem linha escolhida, o aviso
-  const bass = page.locator('#session .lane[data-lane="bass"]');
-  await bass.locator('.lh b').click();
-  await expect(page.locator('#roll')).toHaveClass(/open/);
-  await expect(bass).toHaveClass(/edsel/);
-  await expect(page.locator('#edDock')).toBeHidden();
-  // encaixado à direita, sem cobrir a sessão, e a grade de notas com boa altura
-  const ses = (await page.locator('#session').boundingBox())!, rl = (await page.locator('#roll').boundingBox())!;
-  expect(rl.x).toBeGreaterThanOrEqual(ses.x + ses.width);
-  expect((await page.locator('#rlGrid').boundingBox())!.height).toBeGreaterThan(rl.height * .35);
-  // os pads da sessão continuam respondendo com o editor aberto
-  await bass.locator('.clip').first().click();
-  // mexer numa nota e trocar de linha: pergunta; Cancelar fica, Sair sem salvar troca
-  const c = await page.evaluate(() => { // uma casa vazia que esteja à vista na grade
-    const g = document.querySelector('#rlGrid')!.getBoundingClientRect();
-    const e = [...document.querySelectorAll('#rlGrid .ncell:not(.on)')].map(x => x.getBoundingClientRect()).find(r => r.top > g.top + 4 && r.bottom < g.bottom - 4 && r.left > g.left + 60)!;
-    return { x: e.left + e.width / 2, y: e.top + e.height / 2 };
-  });
-  await page.mouse.click(c.x, c.y);
-  const kick = page.locator('#session .lane[data-lane="kick"]');
-  await kick.locator('.lh b').click();
-  await expect(page.locator('#bkModal')).toHaveClass(/open/);
-  await page.locator('#bkFoot button').first().click();
-  await expect(page.locator('#roll')).toHaveClass(/open/);
-  await expect(bass).toHaveClass(/edsel/);
-  await kick.locator('.lh b').click();
-  await page.locator('#bkFoot button.dz').click();
-  await expect(page.locator('#roll')).not.toHaveClass(/open/);
-  await expect(page.locator('#clipEd')).toHaveClass(/open/);
-  await expect(kick).toHaveClass(/edsel/);
-  await expect(bass).not.toHaveClass(/edsel/);
+  expect(await page.evaluate(() => localStorage.getItem('gstudio_view'))).toBe('classic');
 });
 
 // ---------- 1.7.9.8 ----------
