@@ -391,6 +391,36 @@ test('layout Ao vivo: canais em pé com loops, fader, medidor, FX e M/S; menu co
   for (const sel of ['#lvMenu', '#session .lane .lfd', '#session .lane .lfx']) expect(await vis(sel), sel).toBe(false);
 });
 
+test('Ao vivo: Editar abre o editor em tela cheia, com Voltar e Salvar (1.7.12)', async ({ page }, info) => {
+  test.skip(TARGET === 'legacy', 'só na versão nova');
+  await prepare(page, info, { extra: { gstudio_view: 'live' } });
+  await enterHouse(page);
+  const vp = page.viewportSize()!;
+  await page.locator('#editTog').click();
+  // bateria: a grade de passos ocupa a tela inteira
+  await page.locator('#session .lane[data-lane="kick"] .clip[data-slot="0"]').click();
+  await expect(page.locator('#clipEd')).toHaveClass(/open/);
+  await expect.poll(async () => (await page.locator('#clipEd .sheet').boundingBox())!.width).toBeGreaterThanOrEqual(vp.width - 2); // depois da animação de abrir
+  expect((await page.locator('#clipEd .sheet').boundingBox())!.height).toBeGreaterThanOrEqual(vp.height - 2);
+  await expect(page.locator('#ceCancel')).toHaveText(/Voltar|Back/);
+  await expect(page.locator('#ceSave')).toBeVisible();
+  await page.locator('#ceCancel').click();
+  await expect(page.locator('#clipEd')).not.toHaveClass(/open/);
+  // instrumento: o piano roll, também com Voltar
+  await page.locator('#session .lane[data-lane="sub"] .clip[data-slot="0"]').click();
+  await expect(page.locator('#roll')).toHaveClass(/open/);
+  await expect(page.locator('#rlClose')).toHaveText(/Voltar|Back/);
+  await page.locator('#rlClose').click();
+  await expect(page.locator('#roll')).not.toHaveClass(/open/);
+  // no Clássico o editor de passos continua janelinha, com Cancelar
+  await page.locator('#viewSel button[data-v="classic"]').click();
+  await page.locator('#session .lane[data-lane="kick"] .clip[data-slot="0"]').click();
+  await expect(page.locator('#clipEd')).toHaveClass(/open/);
+  await page.waitForTimeout(400);
+  expect((await page.locator('#clipEd .sheet').boundingBox())!.width).toBeLessThan(vp.width - 20);
+  await expect(page.locator('#ceCancel')).toHaveText(/Cancelar|Cancel/);
+});
+
 // ---------- 1.7.9.8 ----------
 test('Remix FX: o eco de dub some sozinho depois de soltar (corrigido na 1.7.9.8)', async ({ page }, info) => {
   test.skip(!isMainView(info) || TARGET === 'legacy', 'só na versão nova: na 1.7.8.1 o eco cresce sem parar');
