@@ -318,7 +318,7 @@ test('layouts da sessão: Clássico e Ao vivo trocam e ficam guardados; Performa
   const cls = () => page.evaluate(() => document.body.className.match(/view-\w+/g));
   expect(await cls()).toEqual(['view-classic']);
   expect(await page.evaluate(() => localStorage.getItem('gstudio_view'))).toBe('classic');
-  await expect(page.locator('#viewSel')).toBeHidden(); // até o Ao vivo chegar (V2)
+  await expect(page.locator('#viewSel')).toBeVisible(); // desde a 1.7.11.9 (V2), com o Ao vivo
   for (const id of ['#edDock']) expect(await page.locator(id).count(), id).toBe(0);
   await gs(page, 'act', 'view.set', 'edit'); // nome antigo: ignorado
   expect(await cls()).toEqual(['view-classic']);
@@ -328,6 +328,67 @@ test('layouts da sessão: Clássico e Ao vivo trocam e ficam guardados; Performa
   await page.waitForFunction(() => document.body.classList.contains('view-live'));
   await gs(page, 'act', 'view.set', 'classic');
   expect(await page.evaluate(() => localStorage.getItem('gstudio_view'))).toBe('classic');
+});
+
+test('layout Ao vivo: canais em pé com loops, fader, medidor, FX e M/S; menu com os botões da fileira (1.7.11.9)', async ({ page }, info) => {
+  test.skip(TARGET === 'legacy', 'só na versão nova');
+  await prepare(page, info, { extra: { gstudio_view: 'live' } });
+  await enterHouse(page);
+  await expect(page.locator('body')).toHaveClass(/view-live/);
+  const vis = (sel: string) => page.locator(sel).first().isVisible();
+  for (const sel of ['.stape', '.tabs .tab', '#undoBtn', '#mixBtn', '#qBtn', '#sizeBtn', '#saveBtn', '#session > .ruler', '#session .lane .strip', '#session .lane [data-kv]']) expect(await vis(sel), sel).toBe(false);
+  for (const sel of ['#viewSel', '#lvMenu', '#rmxBtn', '#play', '#editTog', '#scenes', '#session .lane .lfd', '#session .lane .lfx', '#session .lane .mute']) expect(await vis(sel), sel).toBe(true);
+  // cada canal em pé: nome em cima, os 4 loops, depois o fader, o FX e M/S; tudo cabe sem rolar para baixo
+  const kick = page.locator('#session .lane[data-lane="kick"]');
+  const nmB = (await kick.locator('.lh b').boundingBox())!, c0 = (await kick.locator('.clip[data-slot="0"]').boundingBox())!, c3 = (await kick.locator('.clip[data-slot="3"]').boundingBox())!;
+  const fd = (await kick.locator('.lfd').boundingBox())!, fx = (await kick.locator('.lfx').boundingBox())!, ms = (await kick.locator('.mute').boundingBox())!;
+  expect(nmB.y + nmB.height).toBeLessThanOrEqual(c0.y + 1);
+  expect(c0.y + c0.height).toBeLessThanOrEqual(c3.y);
+  expect(c3.y + c3.height).toBeLessThanOrEqual(fd.y + 1);
+  expect(fd.y + fd.height).toBeLessThanOrEqual(fx.y + 1);
+  expect(fx.y + fx.height).toBeLessThanOrEqual(ms.y + 1);
+  expect(fd.height).toBeGreaterThan(60);
+  expect(c0.height).toBeGreaterThanOrEqual(34);
+  expect(await kick.locator('.clip:visible').count()).toBe(4);
+  const vp = page.viewportSize()!;
+  expect(ms.y + ms.height).toBeLessThanOrEqual(vp.height);
+  // os canais ficam lado a lado, sem passar da tela quando cabem (house tem 14)
+  const lanes = page.locator('#session .lane');
+  const first = (await lanes.first().boundingBox())!, last = (await lanes.last().boundingBox())!;
+  expect(last.x).toBeGreaterThan(first.x);
+  expect(last.x + last.width).toBeLessThanOrEqual(vp.width);
+  // fader: arrastar para baixo abaixa o volume da linha; dois toques voltam ao de fábrica
+  const vol = () => kick.locator('.lfd').evaluate(e => parseFloat(getComputedStyle(e).getPropertyValue('--v')));
+  const v0 = await vol();
+  await page.mouse.move(fd.x + fd.width / 2, fd.y + fd.height / 2); await page.mouse.down();
+  await page.mouse.move(fd.x + fd.width / 2, fd.y + fd.height / 2 + fd.height * .3, { steps: 6 }); await page.mouse.up();
+  const v1 = await vol();
+  expect(v1).toBeLessThan(v0 - .2);
+  await page.mouse.click(fd.x + fd.width / 2, fd.y + 10); await page.mouse.click(fd.x + fd.width / 2, fd.y + 10);
+  expect(Math.abs((await vol()) - v0)).toBeLessThan(.02);
+  // FX do canal: liga e desliga o Reverb só nesta linha
+  await kick.locator('.lfx').click();
+  await expect(page.locator('#lfxPop')).toHaveClass(/open/);
+  await page.locator('#lfxPop [data-fx="rev"]').click();
+  await expect(kick.locator('.lfx')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#lfxPop [data-fx="rev"]')).toHaveClass(/\bon\b/);
+  await page.locator('#lfxPop [data-fx="rev"]').click();
+  await expect(kick.locator('.lfx')).not.toHaveClass(/\bon\b/);
+  await page.mouse.click(vp.width / 2, 5); // tocar fora fecha
+  await expect(page.locator('#lfxPop')).not.toHaveClass(/open/);
+  // menu: os botões que saíram da fileira; o Mixer abre o de sempre
+  await page.locator('#lvMenu').click();
+  await expect(page.locator('#lvPop')).toHaveClass(/open/);
+  expect(await page.locator('#lvPop button').count()).toBe(6);
+  await page.locator('#lvPop button').nth(2).click();
+  await expect(page.locator('#mixer')).toHaveClass(/open/);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#mixer')).not.toHaveClass(/open/);
+  // de volta ao Clássico: tudo como antes
+  await page.locator('#viewSel button[data-v="classic"]').click();
+  await expect(page.locator('body')).toHaveClass(/view-classic/);
+  for (const sel of ['#undoBtn', '#mixBtn', '#session > .ruler']) expect(await vis(sel), sel).toBe(true);
+  for (const sel of ['#lvMenu', '#session .lane .lfd', '#session .lane .lfx']) expect(await vis(sel), sel).toBe(false);
 });
 
 // ---------- 1.7.9.8 ----------

@@ -1,5 +1,5 @@
 import { LATE } from '../app/late.js';
-import { $, ALL, CFG, HW, ICON, LAY, LN, STYLES, SW, act, cols, editMode, engine, flash, getPat, makeKnob, nm, openClipEditor, openExplore, openPicker, refreshFx, removeLane, saveLay, screen, style, tr } from '../app/all.js';
+import { $, ALL, CFG, HW, ICON, LAY, LN, STYLES, SW, act, cols, editMode, engine, flash, getPat, liveFader, makeKnob, nm, openClipEditor, openExplore, openLaneFx, openPicker, refreshFx, removeLane, saveLay, screen, style, tr } from '../app/all.js';
 // ---------- Interface ----------
 function refreshPads(){
   cols.forEach(c=>c.padEls.forEach((el,pi)=>{
@@ -107,7 +107,7 @@ function buildLane(c,ci){
   lh.querySelector('b').textContent=LN(c);c.fxEl=lh.querySelector('.fxt');
   const lm=document.createElement('span');lm.className='lm';lm.innerHTML='<span></span>';lh.appendChild(lm);c.lmEl=lm.firstChild;c.lvS=null;
   const kvEl=lh.querySelector('.kv');kvEl.dataset.kv='1'; // o knob troca a classe; data-kv marca o volume da linha para o MIDI Learn
-  c.kvKnob=makeKnob(kvEl,{v:c.vol,small:true,onChange:v=>{c.vol=v;engine.send({type:'mixer.volume',lane:c.key,value:v})}}); // o MIDI também move este knob
+  c.kvKnob=makeKnob(kvEl,{v:c.vol,small:true,onChange:v=>{c.vol=v;engine.send({type:'mixer.volume',lane:c.key,value:v});if(c.fdEl)c.fdEl.style.setProperty('--v',String(v))}}); // o MIDI também move este knob
   const mb=lh.querySelector('.mute');
   mb.addEventListener('pointerdown',e=>{e.preventDefault();act('lane.mute',c.key)});
   lh.querySelector('.solo').addEventListener('pointerdown',e=>{e.preventDefault();act('lane.solo',c.key)});
@@ -122,6 +122,12 @@ function buildLane(c,ci){
     c.padEls.push(b);c.padNm.push(b.querySelector('.nm'));c.padPg.push(b.querySelector('.pg'));
     row.appendChild(b);
   }
+  // layout Ao vivo (1.7.11.9): fader com medidor e botão FX do canal; no Clássico ficam escondidos (CSS 39-layout-ao-vivo.css)
+  const fw=document.createElement('div');fw.className='lfw';
+  fw.innerHTML='<div class="lfd" role="slider" aria-valuemin="0" aria-valuemax="100"><i class="th"></i></div><span class="lm2"><span></span></span>';
+  fw.firstChild.setAttribute('aria-label',tr('live.vol')+' '+LN(c));c.fdEl=fw.firstChild;c.lm2El=fw.querySelector('.lm2 span');liveFader(c);row.appendChild(fw);
+  const fb=document.createElement('button');fb.className='lfx';fb.textContent='FX';fb.setAttribute('aria-label',tr('live.fx')+' '+LN(c));
+  fb.addEventListener('click',e=>{e.stopPropagation();openLaneFx(c,fb)});c.fxBtn=fb;row.appendChild(fb);
   const st=document.createElement('div');st.className='strip';
   for(let i=0;i<16;i++){const e=document.createElement('i');st.appendChild(e);c.cells.push(e)}
   row.appendChild(st);
@@ -130,7 +136,7 @@ function buildLane(c,ci){
 }
 function buildSession(){
   const root=$('#session');root.innerHTML='';
-  root.classList.toggle('free',screen!=='main');
+  root.classList.toggle('free',screen!=='main');document.body.classList.toggle('sess-sub',screen!=='main'); // o Ao vivo vale só na tela principal
   const ru=document.createElement('div');ru.className='ruler';
   ru.innerHTML='<div></div><div class="rl"><span class="c0">'+tr('sess.instrument')+'<i class="rz-w"></i></span>'+['1','2','3','4','M1','M2','M3','M4'].map(t=>'<span>'+t+'</span>').join('')+'<span class="cs"><i class="rz-s"></i>'+tr('sess.steps')+'</span></div>';
   root.appendChild(ru);

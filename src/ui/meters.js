@@ -20,7 +20,7 @@ function drawViz(){
     if(!CFG.eco)cols.forEach(c=>{
       const pk=M.lanes[c.key];if(pk==null||!c.lmEl)return;
       const v=Math.max(dbv(pk),(c.lv||0)-.03);c.lv=v;
-      if(Math.abs(v-(c.lvS==null?-1:c.lvS))>.008){c.lvS=v;setLvl(c.lmEl,v)}
+      if(Math.abs(v-(c.lvS==null?-1:c.lvS))>.008){c.lvS=v;setLvl(c.lmEl,v);if(c.lm2El)setLvl(c.lm2El,v)}
     });
   }
   if(CFG.eco){VZ.pend.length=0;return}

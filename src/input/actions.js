@@ -34,7 +34,7 @@ const ACT={
   'lane.solo':key=>{const c=cols.find(x=>x.key===key);if(!c)return;c.solo=!c.solo;engine.send({type:'mixer.solo',lane:key,on:c.solo});updSoloUI()},
   'mixer.toggle':()=>toggleMixer(),
   'view.set':v=>setView(v), // layout da sessão: classic ou live (1.7.11.8)
-  'lane.volume':(key,v)=>{const c=cols.find(x=>x.key===key);if(!c)return;c.vol=v;engine.send({type:'mixer.volume',lane:key,value:v});if(c.kvKnob)c.kvKnob.set(v)},
+  'lane.volume':(key,v)=>{const c=cols.find(x=>x.key===key);if(!c)return;c.vol=v;engine.send({type:'mixer.volume',lane:key,value:v});if(c.kvKnob)c.kvKnob.set(v);if(c.fdEl)c.fdEl.style.setProperty('--v',String(v))},
   'master.knob':(k,v)=>{
     if(k==='sc'){K.sc=v;engine.send({type:'master.pump',value:v});kPump.set(v)}
     else if(k==='fv'){K.fv=v;engine.send({type:'master.filter',value:v});kFiltK.set(v)}

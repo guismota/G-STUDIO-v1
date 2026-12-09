@@ -79,5 +79,3 @@ body.editing .clip:not(.empty){border-style:dashed;border-color:#6a6b70}
 .grid>.lane:last-child .rz-h{bottom:0}
 #session #grid.fit{overflow-y:hidden}
 .tabs .vwsel{margin-left:14px;align-self:center;flex:none}
-/* 1.7.11.8: o seletor de layout fica escondido até o Ao vivo chegar (etapa V2) */
-#viewSel{display:none!important}

@@ -1,4 +1,4 @@
-import { ALL, DLYST, ECHB, ECHL, FX, FXDEF, FXKEYS, LN, cols, dlyTime, echIdx, echTime, fltHz, fmtHz, fxActive, fxOn, fxSend, nm, revLen, saveFx, tr } from '../app/all.js';
+import { ALL, DLYST, ECHB, ECHL, FX, FXDEF, FXKEYS, LN, cols, dlyTime, echIdx, echTime, fltHz, fmtHz, fxActive, fxOn, fxSend, nm, paintLaneFx, revLen, saveFx, tr } from '../app/all.js';
 // --- interface do plugin
 function bigKnobSVG(id){
   let ticks='',labels='',knurl='';
@@ -80,7 +80,8 @@ function updFxUI(k){
 }
 function refreshFx(){FXKEYS.forEach(updFxUI);refreshFxTags()}
 function refreshFxTags(){
-  ALL().forEach(c=>{if(c.fxEl)c.fxEl.textContent=FXKEYS.filter(k=>fxOn(k,c)).map(k=>FXDEF[k].tag).join(' · ')});
+  ALL().forEach(c=>{if(c.fxEl)c.fxEl.textContent=FXKEYS.filter(k=>fxOn(k,c)).map(k=>FXDEF[k].tag).join(' · ');if(c.fxBtn)c.fxBtn.classList.toggle('on',FXKEYS.some(k=>fxOn(k,c)))});
+  paintLaneFx(); // a janelinha FX do canal no Ao vivo, se estiver aberta
 }
 function toggleLink(k,c){
   const L=FX[k].links,i=L.indexOf(c.key);FX[k].master=false;

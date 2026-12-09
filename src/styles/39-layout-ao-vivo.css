@@ -1,0 +1,96 @@
+/* ===== Layout Ao vivo (1.7.11.9, V2 do novo plano dos layouts; versão "A · Mesa" escolhida pelo dono) =====
+   A sessão vira uma mesa: cada linha é um canal em pé, de cima para baixo: nome, loops 1 a 4 (e M1 a M4 só se alguma
+   linha tiver um loop seu ali: #session.pm4 a .pm7), fader com medidor, botão FX do canal e M/S. Somem a faixa de
+   letreiro, as abas Principal/Livre e os botões da fileira (desfazer, refazer, mixer, Q, tamanho, salvar), que vão para
+   o menu ≡ (#lvMenu). Ficam o alto da sessão (transporte, efeitos, Pump, Master), o Remix FX e as cenas.
+   Vale só na tela principal: nas telas Livre e Criar novo (body.sess-sub) a sessão segue no Clássico.
+   Os temas dos gêneros usam !important em .lh e .clip; por isso os ajustes daqui também usam. */
+#lvMenu,.lane>.lfw,.lane>.lfx{display:none}
+#lvMenu svg{width:16px;height:16px}
+
+/* fileira das abas */
+body.view-live:not(.sess-sub) .stape,
+body.view-live:not(.sess-sub) .tabs .tab,
+body.view-live:not(.sess-sub) .tabs .urgrp,
+body.view-live:not(.sess-sub) .tabs #mixBtn,
+body.view-live:not(.sess-sub) .tabs #qBtn,
+body.view-live:not(.sess-sub) .tabs #sizeBtn,
+body.view-live:not(.sess-sub) .tabs #saveBtn{display:none!important}
+body.view-live:not(.sess-sub) .tabs .vwsel{margin-left:0}
+body.view-live:not(.sess-sub) #lvMenu{display:inline-flex;align-items:center;justify-content:center;min-width:44px;padding:0 12px}
+body.view-live:not(.sess-sub) #lvMenu.open{border-color:var(--yel,#ffe100);color:var(--yel,#ffe100)}
+
+/* a mesa: os canais lado a lado; com muitos canais, a mesa desliza para o lado */
+body.view-live:not(.sess-sub) #session>.ruler,
+body.view-live:not(.sess-sub) #session .gl,
+body.view-live:not(.sess-sub) #session .gdiv{display:none!important}
+body.view-live:not(.sess-sub) #session #grid{display:flex!important;flex-direction:row;align-items:stretch;gap:6px;overflow-x:auto!important;overflow-y:hidden!important;grid-template-rows:none!important;padding-bottom:2px;scrollbar-width:thin}
+body.view-live:not(.sess-sub) #session #grid>.gdiv+.gl+.lane{margin-left:10px} /* um respiro entre Drums e Synth */
+body.view-live:not(.sess-sub) #session .lane{display:flex!important;flex-direction:column;flex:1 0 62px;min-width:62px;gap:5px;padding:6px 5px 5px;border-radius:6px;background:#121315;border:1px solid #222326;grid-template-columns:none!important;--lh:clamp(40px,7.4vh,64px)}
+body.view-live:not(.sess-sub) #session .lane>.strip,
+body.view-live:not(.sess-sub) #session .lane>.rz-h{display:none!important}
+
+/* cabeça: só o nome em cima e M/S embaixo (o .lh se desfaz e cada parte vai para o seu lugar na coluna) */
+body.view-live:not(.sess-sub) #session .lane>.lh{display:contents!important}
+body.view-live:not(.sess-sub) #session .lh .tab,
+body.view-live:not(.sess-sub) #session .lh .ix,
+body.view-live:not(.sess-sub) #session .lh .fxt,
+body.view-live:not(.sess-sub) #session .lh .kv,
+body.view-live:not(.sess-sub) #session .lh [data-kv],
+body.view-live:not(.sess-sub) #session .lh .lm,
+body.view-live:not(.sess-sub) #session .lh .rm{display:none!important}
+body.view-live:not(.sess-sub) #session .lh .nmw{order:0;display:flex;align-items:center;gap:5px;height:24px;flex:none;padding:0 2px;min-width:0}
+body.view-live:not(.sess-sub) #session .lh .nmw::before{content:"";flex:none;width:7px;height:7px;background:var(--c);transform:rotate(45deg)}
+body.view-live:not(.sess-sub) #session .lh b{flex:1;min-width:0;font-size:12.5px!important;letter-spacing:.06em;opacity:1!important;color:#f2f2f2}
+body.view-live:not(.sess-sub) #session .lh .ms{order:4;display:flex;gap:4px;flex:none}
+body.view-live:not(.sess-sub) #session .lh .ms button{flex:1;min-width:0;width:auto!important;height:32px!important}
+
+/* loops */
+body.view-live:not(.sess-sub) #session .lane>.clip{order:1;flex:none;height:var(--lh);padding:0 3px!important;justify-content:center;text-align:center;font-size:clamp(11px,1.12vw,14px)!important;letter-spacing:.01em!important}
+body.view-live:not(.sess-sub) #session .lane>.clip .nm{letter-spacing:.01em!important}
+body.view-live:not(.sess-sub) #session .lane>.clip .nm{max-width:100%}
+body.view-live:not(.sess-sub) #session .lane>.clip[data-slot="4"],
+body.view-live:not(.sess-sub) #session .lane>.clip[data-slot="5"],
+body.view-live:not(.sess-sub) #session .lane>.clip[data-slot="6"],
+body.view-live:not(.sess-sub) #session .lane>.clip[data-slot="7"]{display:none}
+body.view-live:not(.sess-sub) #session.pm4 .lane>.clip[data-slot="4"],
+body.view-live:not(.sess-sub) #session.pm5 .lane>.clip[data-slot="5"],
+body.view-live:not(.sess-sub) #session.pm6 .lane>.clip[data-slot="6"],
+body.view-live:not(.sess-sub) #session.pm7 .lane>.clip[data-slot="7"]{display:flex}
+body.view-live:not(.sess-sub) #session .lane.muted .nmw{opacity:.4}
+
+/* fader com medidor (o medidor é o mesmo da linha, que o motor manda) */
+body.view-live:not(.sess-sub) #session .lane>.lfw{order:2;display:flex;justify-content:center;gap:6px;flex:1 1 auto;min-height:70px;padding:6px 0 2px}
+.lfd{position:relative;flex:none;width:30px;height:100%;touch-action:none;cursor:ns-resize;--v:.8}
+.lfd::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:5px;margin-left:-2.5px;border-radius:3px;background:#2a2b2f}
+.lfd::after{content:"";position:absolute;left:50%;bottom:0;width:5px;margin-left:-2.5px;border-radius:3px;background:var(--c);opacity:.75;height:calc(var(--v) * 100%)}
+.lfd .th{position:absolute;left:50%;bottom:calc(var(--v) * 100%);z-index:1;width:30px;height:15px;margin:0 0 -7px -15px;border-radius:3px;background:#d9d9d9;border-top:2px solid #fff;box-shadow:0 2px 5px rgba(0,0,0,.7)}
+.lfd .th::after{content:"";position:absolute;left:5px;right:5px;top:5px;height:2px;background:#5a5a5a}
+.lm2{position:relative;flex:none;width:4px;height:100%;border-radius:2px;background:#1d1e21;overflow:hidden}
+.lm2>span{position:absolute;inset:0;background:linear-gradient(to top,#3bd16f 0%,#3bd16f 62%,#ffd400 82%,#ff3b30 100%);clip-path:inset(100% 0 0 0)}
+body.eco .lm2{visibility:hidden} /* no Modo economia os medidores param: escondidos */
+
+/* botão FX do canal */
+body.view-live:not(.sess-sub) #session .lane>.lfx{order:3;display:block;flex:none;height:28px;border-radius:4px;border:1px solid #2c2d31;background:#1a1b1e;color:#8d8f94;font:800 10.5px "Archivo",sans-serif;letter-spacing:.14em;cursor:pointer}
+body.view-live:not(.sess-sub) #session .lane>.lfx.on{border-color:var(--yel,#ffe100);color:var(--yel,#ffe100)}
+body.view-live:not(.sess-sub) #session .lane>.lfx.open{background:#26272b}
+
+/* janelinha FX do canal */
+#lfxPop{position:fixed;z-index:2700;display:none;flex-direction:column;gap:10px;padding:12px;background:#0b0b0b;border:1px solid #333;border-top:3px solid var(--c);box-shadow:0 14px 40px rgba(0,0,0,.7);min-width:200px}
+#lfxPop.open{display:flex}
+#lfxPop b{font:800 11px "Archivo",sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#fff}
+#lfxPop .lfxl{display:grid;grid-template-columns:repeat(5,minmax(44px,1fr));gap:6px}
+#lfxPop .lfxl button{height:44px;display:flex;align-items:center;justify-content:center;gap:5px;font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+#lfxPop .lfxl button .fl{width:6px;height:6px;background:#444;flex:none}
+#lfxPop .lfxl button.on{border-color:var(--yel,#ffe100);color:var(--yel,#ffe100)}
+#lfxPop .lfxl button.on .fl{background:var(--yel,#ffe100)}
+
+/* menu ≡ */
+#lvPop{position:fixed;z-index:2700;display:none;flex-direction:column;min-width:230px;padding:6px;background:#0b0b0b;border:1px solid #333;box-shadow:0 14px 40px rgba(0,0,0,.7)}
+#lvPop.open{display:flex}
+#lvPop button{height:44px;padding:0 14px;text-align:left;border:0;background:none;color:#e8e8e8;font:700 13px "Archivo",sans-serif;letter-spacing:.04em;border-radius:4px;cursor:pointer}
+#lvPop button:active,#lvPop button:hover{background:#1c1d20}
+#lvPop button:disabled{color:#555;cursor:default;background:none}
+
+/* nas telas Livre e Criar novo a sessão é sempre a clássica: o seletor some para não mostrar "Ao vivo" sem mesa */
+body.sess-sub #viewSel{display:none!important}
